@@ -52,5 +52,8 @@ class Settings(BaseSettings):
     DOCKER_CONTAINER_NAME: str = "easeinv-sandbox"
     DOCKER_WORKSPACE_PATH: str = "/workspace"
 
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = ""
+
 
 settings = Settings()

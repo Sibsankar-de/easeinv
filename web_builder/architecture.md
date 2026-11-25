@@ -48,6 +48,11 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 - **Configuration Layer:** `src/config/exa.py` provides `ExaConfig` (implementing `ExaClientProvider` protocol) and client factory functions (`get_exa_config`, `get_exa_client`).
 - **Settings:** Configured via `EXA_API_KEY` in `src/settings.py`.
 
+### OpenRouter LLM
+- **SDK:** `langchain-openrouter` (official `ChatOpenRouter` integration)
+- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=10)` to run tool-calling reasoning loops. Factory function `get_openrouter_llm()` constructs from settings.
+- **Settings:** Configured via `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in `src/settings.py`.
+
 ---
 
 ## 4. Messaging & Job Processing Architecture
@@ -68,7 +73,7 @@ Each logical queue asserts a 3-queue topology with dead-letter exchange (DLX) ro
 ### Job Data Models (`src/schemas/job.py`)
 - `JobType`: Enum defining supported jobs:
   - `WEB_BUILDER_STORE_INIT`: Initial creation and setup of the store codebase.
-  - `WEB_BUILDER_STORE_DEVELOP`: Ongoing iterative feature development.
+  - `WEB_BUILDER_STORE_DEVELOP`: Ongoing iterative feature development driven by the Agent Manager.
 - `JobPayload`: DTO carrying user prompt and context.
 - `Job`: Envelope DTO containing `job_id`, `store_id`, `type`, `retry_count`, `max_retries`, `expiry`, and `payload`.
 
@@ -81,7 +86,57 @@ Each logical queue asserts a 3-queue topology with dead-letter exchange (DLX) ro
 
 ---
 
-## 5. Command Execution & Worker Architecture
+## 5. Agent Manager Architecture
+
+The Agent Manager is the AI orchestration layer responsible for building and planning a LangGraph workflow for each `WEB_BUILDER_STORE_DEVELOP` job. It operates in three sequential stages: workspace bootstrap → context assembly → workflow planning.
+
+### LLM Provider (`src/llm/`)
+- `OpenRouterLLM`: Wrapper around `ChatOpenRouter` from `langchain-openrouter`, sourcing `model` and `openrouter_api_key` from settings via `get_chat_model()`. Factory function `get_openrouter_llm()` constructs from settings.
+
+### Prompt Assets (`src/prompt/`)
+- `agent-guidelines.md`: Shared behavioral guidelines injected into every agent node's context. Covers role boundaries, task completion criteria, output format constraints, error handling, and safety rules.
+- `planner-system.md`: Master workflow planner system prompt loaded via `PromptLoader`, embedding linear planning rules along with store context sections (`design.md`, `changelog.md`, `architecture.md`, and `agent-guidelines.md`).
+- `planner-human.md`: Human message template holding the initial starter user prompt (`prompt`).
+- `loader.py`: `PromptLoader` static utility to read prompt files from the prompt directory.
+
+### Agent Manager (`src/agent_manager/manager.py`)
+`AgentManager` coordinates the full startup lifecycle for a store:
+1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction.
+2. **Context Build:** Delegates to `ContextBuilder`.
+3. **Workflow Planning:** Delegates to `Planner`.
+
+### Context Builder (`src/agent_manager/context_builder.py`)
+`ContextBuilder` assembles a `StoreContext` by reading four files:
+- `workspace/store-{id}/repository/design.md`
+- `workspace/store-{id}/repository/changelog.md`
+- `workspace/store-{id}/repository/architecture.md`
+- `src/prompt/agent-guidelines.md`
+
+Raises `ContextBuildError` with a precise message if any required file is absent.
+
+### Planner (`src/agent_manager/planner.py`)
+`Planner` coordinates workflow generation using `OpenRouterLLM.invoke_loop` with structured output (`WorkflowPlan`):
+- **Input:** Contexts (`design.md`, `changelog.md`, `architecture.md`, `agent-guidelines.md`) embedded in the system prompt alongside linear graph rules, and the starter user request (`prompt`) in the human prompt.
+- **Loop Execution:** Delegates to `OpenRouterLLM.invoke_loop(...)` supporting tool calling and automatic conclusion parsing.
+- **Output:** Returns a `PlanResult` containing both:
+  1. `graph`: A LangGraph `StateGraph` with a dynamically typed state schema (all context keys → `str`), connected sequentially `START → node_0 → … → node_N → END`.
+  2. `task_list`: A transformed list of `Task` objects derived from `WorkflowPlan.nodes`, each with `status: TaskStatus = TaskStatus.PENDING` and `completed: bool = False`.
+- Raises `PlannerError` on unexpected LLM output type or empty plan.
+
+### Agent Manager Schemas (`src/agent_manager/schemas.py`)
+- `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.
+- `WorkflowNode`: Single graph node descriptor with `node_id`, `name`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`.
+- `WorkflowPlan`: Wrapper holding the ordered list of `WorkflowNode` objects returned by the Planner LLM.
+- `TaskStatus`: StrEnum with `PENDING = "pending"` and `COMPLETED = "completed"`.
+- `Task`: Task model transformed from `WorkflowNode` carrying `task_id`, `name`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
+- `PlanResult`: Envelope containing `graph` (`StateGraph`) and `task_list` (`list[Task]`). Supports iterable unpacking (`graph, tasks = result`).
+
+### Store Develop Worker (`src/workers/develop_worker.py`)
+`StoreDevelopWorker` implements `BaseJobWorker` for `WEB_BUILDER_STORE_DEVELOP` jobs. It instantiates `AgentManager` and calls `run(job)`, which returns `PlanResult` holding the unexecuted `StateGraph` and initial `task_list`.
+
+---
+
+## 6. Command Execution & Worker Architecture
 
 ### Command Execution Container Architecture
 Command execution is sandboxed within a dedicated Docker container defined in `docker/Dockerfile` and managed via `docker-compose.yml`:
@@ -178,17 +233,31 @@ web_builder/
 ├── src/
 │   ├── app.py                     # FastAPI application instance and lifecycle
 │   ├── settings.py                # Configuration and environment settings
+│   ├── agent_manager/             # Agent Manager orchestration module
+│   │   ├── __init__.py            # Agent Manager module exports
+│   │   ├── manager.py             # AgentManager: workspace bootstrap, context build, graph planning
+│   │   ├── context_builder.py     # ContextBuilder: assembles StoreContext from workspace md files
+│   │   ├── planner.py             # Planner: LLM call → WorkflowPlan → LangGraph StateGraph
+│   │   └── schemas.py             # StoreContext, WorkflowNode, WorkflowPlan DTOs
 │   ├── config/                    # Infrastructure and client connection configurations
 │   │   ├── __init__.py            # Config module exports
 │   │   ├── exa.py                 # Exa API configuration and async client provider
 │   │   ├── qdrant.py              # Qdrant vector DB connection configuration and async client provider
 │   │   ├── rabbitmq.py            # RabbitMQ connection configuration and queue declarations
 │   │   └── s3.py                  # S3/SeaweedFS connection configuration and client provider
+│   ├── llm/                       # LLM provider layer
+│   │   ├── __init__.py            # LLM module exports
+│   │   └── openrouter.py          # OpenRouterLLM: ChatOpenRouter integration for OpenRouter API
 │   ├── mcp/                       # FastMCP server and client infrastructure
 │   │   ├── __init__.py            # MCP module exports
 │   │   ├── client.py              # MCP client manager and lifecycle connection provider
 │   │   ├── registry.py            # Tool mapping, registry, and FastMCP registration
 │   │   └── server.py              # FastMCP server provider and instance configuration
+│   ├── prompt/                    # Shared prompt assets and loader
+│   │   ├── agent-guidelines.md    # Common behavioral guidelines for all agent nodes
+│   │   ├── loader.py              # PromptLoader utility
+│   │   ├── planner-human.md       # Human message template
+│   │   └── planner-system.md      # Planner system prompt
 │   ├── schemas/                   # Data transfer objects and validation schemas
 │   │   ├── __init__.py            # Schemas module exports
 │   │   └── job.py                 # Job, JobType, and JobPayload DTOs
@@ -205,15 +274,19 @@ web_builder/
 │   │   └── web_search.py          # Exa web search tool implementation
 │   ├── utils/                     # Shared utilities and logging
 │   │   ├── __init__.py
-│   │   └── logger.py              # Logging setup
+│   │   ├── logger.py              # Logging setup
+│   │   ├── parser.py              # Output schema parsing utility
+│   │   └── store.py               # Store identifier, folder, and S3 key normalization utilities
 │   └── workers/                   # Job workers implementing BaseJobWorker
 │       ├── __init__.py            # Workers module exports
 │       ├── base.py                # BaseJobWorker abstract base class
+│       ├── develop_worker.py      # StoreDevelopWorker: delegates to AgentManager
 │       └── init_worker.py         # StoreInitWorker implementation
 └── tests/                         # Unit and integration test suite
     ├── test_command_execution.py  # Command execution manager unit and integration tests
     ├── test_init_worker.py        # StoreInitWorker unit tests
     ├── test_job_manager.py        # JobManager unit tests
+    ├── test_planner.py            # Planner live LLM, task list, and graph verification tests
     ├── test_rabbitmq_config.py    # RabbitMQConfig unit tests
     ├── test_schemas.py            # Job schema validation tests
     └── test_tools.py              # Tool unit tests

@@ -7,6 +7,7 @@ from src.config.rabbitmq import RabbitMQConfig
 from src.schemas.job import Job, JobPayload, JobType
 from src.services.job_manager import JobManager, WORKER_MAP
 from src.workers.base import BaseJobWorker
+from src.workers.develop_worker import StoreDevelopWorker
 from src.workers.init_worker import StoreInitWorker
 
 
@@ -200,9 +201,8 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
 
     def test_get_worker_unimplemented_type_raises(self) -> None:
         manager = JobManager(rabbitmq_config=self.rabbitmq_config)
-        with self.assertRaises(NotImplementedError) as ctx:
-            manager._get_worker(JobType.WEB_BUILDER_STORE_DEVELOP)
-        self.assertIn("WEB_BUILDER_STORE_DEVELOP worker is not implemented yet", str(ctx.exception))
+        worker = manager._get_worker(JobType.WEB_BUILDER_STORE_DEVELOP)
+        self.assertIsInstance(worker, StoreDevelopWorker)
 
     def test_get_worker_unsupported_type_raises(self) -> None:
         manager = JobManager(

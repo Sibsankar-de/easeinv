@@ -1,0 +1,60 @@
+from enum import StrEnum
+from typing import Any
+from pydantic import BaseModel, Field
+
+
+class TaskStatus(StrEnum):
+    PENDING = "pending"
+    COMPLETED = "completed"
+
+
+class StoreContext(BaseModel):
+    store_id: str
+    prompt: str
+    design: str
+    changelog: str
+    architecture: str
+    agent_guidelines: str
+
+
+class WorkflowNode(BaseModel):
+    node_id: str
+    name: str
+    work_context: str
+    input_context_keys: list[str]
+    output_context_keys: list[str]
+    depends_on: list[str]
+
+
+class WorkflowPlan(BaseModel):
+    nodes: list[WorkflowNode]
+
+
+class Task(BaseModel):
+    task_id: str
+    name: str
+    work_context: str
+    input_context_keys: list[str] = Field(default_factory=list)
+    output_context_keys: list[str] = Field(default_factory=list)
+    depends_on: list[str] = Field(default_factory=list)
+    status: TaskStatus = TaskStatus.PENDING
+    completed: bool = False
+
+    @property
+    def node_id(self) -> str:
+        return self.task_id
+
+
+class PlanResult(BaseModel):
+    model_config = {"arbitrary_types_allowed": True}
+
+    graph: Any
+    task_list: list[Task]
+
+    @property
+    def tasks(self) -> list[Task]:
+        return self.task_list
+
+    def __iter__(self) -> Any:
+        yield self.graph
+        yield self.task_list

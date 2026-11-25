@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,8 +49,6 @@ class MockCommandExecutionManager(CommandExecutionManager):
             elif command == ["git", "clean", "-fdX"] and cwd:
                 ignored_dir = Path(cwd) / "node_modules"
                 if ignored_dir.exists():
-                    import shutil
-
                     shutil.rmtree(ignored_dir)
 
         return CommandExecutionResult(

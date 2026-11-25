@@ -1,0 +1,76 @@
+from collections.abc import Sequence
+import io
+from pathlib import Path
+import shutil
+import zipfile
+
+from botocore.client import BaseClient
+from botocore.exceptions import BotoCoreError, ClientError
+
+from src.agent_manager.context_builder import ContextBuilder
+from src.agent_manager.planner import Planner
+from src.agent_manager.schemas import PlanResult
+from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
+from src.schemas.job import Job
+from src.settings import Settings, settings
+from src.utils.logger import get_logger
+from src.utils.store import get_store_s3_key, normalize_store_id
+
+logger = get_logger(__name__)
+
+
+class AgentManagerError(Exception):
+    pass
+
+
+class AgentManager:
+    def __init__(
+        self,
+        s3_client: BaseClient,
+        llm: OpenRouterLLM | None = None,
+        tools: Sequence[object] | None = None,
+        app_settings: Settings = settings,
+    ) -> None:
+        self._s3_client = s3_client
+        self._settings = app_settings
+        self._llm = llm if llm is not None else get_openrouter_llm(app_settings)
+        self._context_builder = ContextBuilder(app_settings=app_settings)
+        self._planner = Planner(llm=self._llm, tools=tools)
+
+    async def run(self, job: Job) -> PlanResult:
+        await self._setup_workspace(job.store_id)
+        context = await self._context_builder.build(job.store_id, job.payload.prompt)
+        return await self._planner.plan(context)
+
+    async def _setup_workspace(self, store_id: str) -> None:
+        store_folder = normalize_store_id(store_id)
+        workspace_root = Path(self._settings.WORKSPACE_DIR).resolve()
+        store_workspace = workspace_root / store_folder
+        store_workspace.mkdir(parents=True, exist_ok=True)
+
+        repo_dir = store_workspace / "repository"
+        s3_key = get_store_s3_key(store_id)
+
+        logger.info(f"Downloading {s3_key} from S3 for store {store_id}")
+        zip_buffer = io.BytesIO()
+        try:
+            self._s3_client.download_fileobj(
+                Bucket=self._settings.S3_BUCKET_NAME,
+                Key=s3_key,
+                Fileobj=zip_buffer,
+            )
+        except (BotoCoreError, ClientError) as error:
+            raise AgentManagerError(
+                f"Failed to download repository zip for store {store_id} "
+                f"from S3 key '{s3_key}': {error}"
+            ) from error
+
+        zip_buffer.seek(0)
+        if repo_dir.exists():
+            shutil.rmtree(repo_dir)
+        repo_dir.mkdir(parents=True, exist_ok=True)
+
+        with zipfile.ZipFile(zip_buffer) as zf:
+            zf.extractall(repo_dir)
+
+        logger.info(f"Repository extracted to {repo_dir} for store {store_id}")

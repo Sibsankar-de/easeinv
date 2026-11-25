@@ -5,6 +5,7 @@ import re
 from pydantic import BaseModel
 
 from src.settings import Settings, settings
+from src.utils.store import normalize_store_id
 
 
 class CommandExecutionResult(BaseModel):
@@ -49,8 +50,7 @@ class DockerCommandExecutionManager(CommandExecutionManager):
 
     @staticmethod
     def normalize_store_id(store_id: str) -> str:
-        cleaned = store_id.strip()
-        return cleaned if cleaned.lower().startswith("store-") else f"store-{cleaned}"
+        return normalize_store_id(store_id)
 
     @classmethod
     def get_store_username(cls, store_id: str) -> str:

@@ -8,6 +8,7 @@ from src.services.command_execution import CommandExecutionManager
 from src.settings import Settings, settings
 from src.tools.create_zip import CreateZipTool
 from src.utils.logger import get_logger
+from src.utils.store import get_store_s3_key, normalize_store_id
 from src.workers.base import BaseJobWorker
 
 logger = get_logger(__name__)
@@ -35,11 +36,7 @@ class StoreInitWorker(BaseJobWorker):
             raise StoreInitError("STARTER_REPO_URL is not configured")
 
         workspace_root = Path(self.settings.WORKSPACE_DIR).resolve()
-        store_folder_name = (
-            job.store_id
-            if job.store_id.startswith("store-")
-            else f"store-{job.store_id}"
-        )
+        store_folder_name = normalize_store_id(job.store_id)
         store_workspace = workspace_root / store_folder_name
         store_workspace.mkdir(parents=True, exist_ok=True)
 
@@ -145,7 +142,7 @@ class StoreInitWorker(BaseJobWorker):
 
         await self.zip_tool(source_dir=repo_dir, output_zip=zip_path)
 
-        s3_key = f"web_stores/{store_folder_name}/draft/repository.zip"
+        s3_key = get_store_s3_key(job.store_id)
         try:
             self.s3_client.upload_file(
                 Filename=str(zip_path),

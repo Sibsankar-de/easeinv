@@ -20,12 +20,14 @@ from src.services.command_execution import CommandExecutionManager
 from src.settings import Settings, settings
 from src.utils.logger import get_logger
 from src.workers.base import BaseJobWorker
+from src.workers.develop_worker import StoreDevelopWorker
 from src.workers.init_worker import StoreInitWorker
 
 logger = get_logger(__name__)
 
 WORKER_MAP: dict[JobType, type[BaseJobWorker]] = {
     JobType.WEB_BUILDER_STORE_INIT: StoreInitWorker,
+    JobType.WEB_BUILDER_STORE_DEVELOP: StoreDevelopWorker,
 }
 
 
@@ -159,8 +161,6 @@ class JobManager:
 
         worker_class = self.worker_map.get(job_type)
         if worker_class is None:
-            if job_type == JobType.WEB_BUILDER_STORE_DEVELOP:
-                raise NotImplementedError("WEB_BUILDER_STORE_DEVELOP worker is not implemented yet")
             raise ValueError(f"Unsupported job type: {job_type}")
 
         return self._instantiate_worker(worker_class)
@@ -177,6 +177,10 @@ class JobManager:
                 s3_client=client,
                 app_settings=self.settings,
             )
+
+        if issubclass(worker_class, StoreDevelopWorker):
+            client = self.s3_client if self.s3_client is not None else get_s3_client()
+            return worker_class(s3_client=client, app_settings=self.settings)
 
         try:
             return worker_class()
