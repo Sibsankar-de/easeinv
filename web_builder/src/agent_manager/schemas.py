@@ -1,5 +1,7 @@
 from enum import StrEnum
 from typing import Any
+
+from langgraph.graph import StateGraph
 from pydantic import BaseModel, Field
 
 
@@ -48,7 +50,7 @@ class Task(BaseModel):
 class PlanResult(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
-    graph: Any
+    graph: StateGraph | None
     task_list: list[Task]
 
     @property
@@ -58,3 +60,19 @@ class PlanResult(BaseModel):
     def __iter__(self) -> Any:
         yield self.graph
         yield self.task_list
+
+
+class NodeOutput(BaseModel):
+    outputs: dict[str, str] = Field(
+        default_factory=dict,
+        description="Key-value mapping for each declared output context key.",
+    )
+    summary: str = Field(
+        default="",
+        description="Summary of work completed by the agent in this stage.",
+    )
+
+
+class GraphExecutionResult(BaseModel):
+    final_state: dict[str, Any] = Field(default_factory=dict)
+    task_list: list[Task] = Field(default_factory=list)

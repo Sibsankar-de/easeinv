@@ -4,6 +4,7 @@ from typing import Any, TypedDict
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 
+from src.agent_manager.agent_worker import AgentWorker
 from src.agent_manager.schemas import (
     PlanResult,
     StoreContext,
@@ -14,6 +15,7 @@ from src.agent_manager.schemas import (
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.utils.logger import get_logger
+from src.utils.message_builder import build_message
 
 logger = get_logger(__name__)
 
@@ -35,7 +37,12 @@ class Planner:
 
     async def plan(self, context: StoreContext) -> PlanResult:
         workflow_plan = await self._call_llm(context)
-        graph = self._build_graph(workflow_plan)
+        graph = self._build_graph(
+            plan=workflow_plan,
+            context=context,
+            llm=self._llm,
+            tools=self._tools,
+        )
         task_list = self.transform_task_list(workflow_plan)
         logger.info(
             f"Workflow graph and task list built for store {context.store_id} "
@@ -65,15 +72,18 @@ class Planner:
         return result
 
     def _build_system_message(self, context: StoreContext) -> str:
-        return (
-            self._system_template.replace("{design}", context.design)
-            .replace("{changelog}", context.changelog)
-            .replace("{architecture}", context.architecture)
-            .replace("{agent_guidelines}", context.agent_guidelines)
+        return build_message(
+            self._system_template,
+            {
+                "design": context.design,
+                "changelog": context.changelog,
+                "architecture": context.architecture,
+                "agent_guidelines": context.agent_guidelines,
+            },
         )
 
     def _build_human_message(self, context: StoreContext) -> str:
-        return self._human_template.replace("{prompt}", context.prompt)
+        return build_message(self._human_template, {"prompt": context.prompt})
 
     @staticmethod
     def transform_task_list(plan: WorkflowPlan) -> list[Task]:
@@ -93,8 +103,14 @@ class Planner:
 
     _build_task_list = transform_task_list
 
-    @staticmethod
-    def _build_graph(plan: WorkflowPlan) -> StateGraph:
+    @classmethod
+    def _build_graph(
+        cls,
+        plan: WorkflowPlan,
+        context: StoreContext | None = None,
+        llm: OpenRouterLLM | None = None,
+        tools: Sequence[Any] | None = None,
+    ) -> StateGraph:
         all_keys: set[str] = set()
         for node in plan.nodes:
             all_keys.update(node.input_context_keys)
@@ -107,7 +123,16 @@ class Planner:
             return state
 
         for node in plan.nodes:
-            graph.add_node(node.node_id, _stub_node)
+            if context is not None and llm is not None:
+                worker = AgentWorker(
+                    node=node,
+                    context=context,
+                    llm=llm,
+                    tools=tools,
+                )
+                graph.add_node(node.node_id, worker)
+            else:
+                graph.add_node(node.node_id, _stub_node)
 
         node_ids = [n.node_id for n in plan.nodes]
         graph.add_edge(START, node_ids[0])

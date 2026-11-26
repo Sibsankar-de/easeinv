@@ -8,8 +8,9 @@ from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 
 from src.agent_manager.context_builder import ContextBuilder
+from src.agent_manager.graph_executor import GraphExecutor
 from src.agent_manager.planner import Planner
-from src.agent_manager.schemas import PlanResult
+from src.agent_manager.schemas import GraphExecutionResult
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
 from src.schemas.job import Job
 from src.settings import Settings, settings
@@ -36,11 +37,13 @@ class AgentManager:
         self._llm = llm if llm is not None else get_openrouter_llm(app_settings)
         self._context_builder = ContextBuilder(app_settings=app_settings)
         self._planner = Planner(llm=self._llm, tools=tools)
+        self._graph_executor = GraphExecutor()
 
-    async def run(self, job: Job) -> PlanResult:
+    async def run(self, job: Job) -> GraphExecutionResult:
         await self._setup_workspace(job.store_id)
         context = await self._context_builder.build(job.store_id, job.payload.prompt)
-        return await self._planner.plan(context)
+        plan_result = await self._planner.plan(context)
+        return await self._graph_executor.execute(plan_result, store_id=job.store_id)
 
     async def _setup_workspace(self, store_id: str) -> None:
         store_folder = normalize_store_id(store_id)

@@ -22,6 +22,6 @@ class StoreDevelopWorker(BaseJobWorker):
     async def execute(self, job: Job) -> None:
         result = await self._agent_manager.run(job)
         logger.info(
-            f"Workflow graph and task list generated for store {job.store_id} "
+            f"Workflow execution completed for store {job.store_id} "
             f"(job {job.job_id}): {len(result.task_list)} task(s)"
         )

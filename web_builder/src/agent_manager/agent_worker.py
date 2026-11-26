@@ -1,0 +1,112 @@
+from collections.abc import Sequence
+from typing import Any
+
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+
+from src.agent_manager.schemas import NodeOutput, StoreContext, WorkflowNode
+from src.llm.openrouter import OpenRouterLLM
+from src.prompt.loader import PromptLoader
+from src.utils.logger import get_logger
+from src.utils.message_builder import build_message
+
+logger = get_logger(__name__)
+
+
+class AgentWorkerError(Exception):
+    pass
+
+
+class AgentWorker:
+    def __init__(
+        self,
+        node: WorkflowNode,
+        context: StoreContext,
+        llm: OpenRouterLLM,
+        tools: Sequence[Any] | None = None,
+    ) -> None:
+        self.node: WorkflowNode = node
+        self.context: StoreContext = context
+        self.llm: OpenRouterLLM = llm
+        self.tools: Sequence[Any] | None = tools
+        self._instruction_template: str = PromptLoader.load("agent-instruction.md")
+        self._human_template: str = PromptLoader.load("agent-human.md")
+
+    async def __call__(self, state: dict[str, Any]) -> dict[str, Any]:
+        return await self.execute(state)
+
+    async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
+        logger.info(
+            f"AgentWorker [{self.node.node_id}] starting execution for stage '{self.node.name}'"
+        )
+        system_message = self._build_system_message()
+        human_message = self._build_human_message(state)
+
+        messages: list[BaseMessage] = [
+            SystemMessage(content=system_message),
+            HumanMessage(content=human_message),
+        ]
+
+        result = await self.llm.invoke_loop(
+            messages=messages,
+            tools=self.tools,
+            output_schema=NodeOutput,
+        )
+
+        outputs = self._extract_outputs(result)
+        logger.info(
+            f"AgentWorker [{self.node.node_id}] finished stage '{self.node.name}' "
+            f"with keys: {list(outputs.keys())}"
+        )
+        return outputs
+
+    def _build_system_message(self) -> str:
+        return build_message(
+            self._instruction_template,
+            {
+                "design": self.context.design,
+                "changelog": self.context.changelog,
+                "architecture": self.context.architecture,
+                "agent_guidelines": self.context.agent_guidelines,
+            },
+        )
+
+    def _build_human_message(self, state: dict[str, Any]) -> str:
+        input_data: dict[str, str] = {
+            key: str(state[key]) for key in self.node.input_context_keys if key in state
+        }
+        if input_data:
+            input_contexts_str = "\n\n".join(
+                f"#### {key}\n{val}" for key, val in input_data.items()
+            )
+        else:
+            input_contexts_str = "None (initial stage or no input dependencies)"
+
+        output_keys_str = (
+            ", ".join(self.node.output_context_keys)
+            if self.node.output_context_keys
+            else "None"
+        )
+
+        return build_message(
+            self._human_template,
+            {
+                "name": self.node.name,
+                "node_id": self.node.node_id,
+                "work_context": self.node.work_context,
+                "output_context_keys": output_keys_str,
+                "input_contexts": input_contexts_str,
+                "prompt": self.context.prompt,
+            },
+        )
+
+    def _extract_outputs(self, result: Any) -> dict[str, Any]:
+        if isinstance(result, NodeOutput):
+            outputs = dict(result.outputs)
+        elif isinstance(result, dict):
+            outputs = dict(result)
+        else:
+            outputs = {key: str(result) for key in self.node.output_context_keys}
+
+        for key in self.node.output_context_keys:
+            outputs.setdefault(key, "")
+        return outputs

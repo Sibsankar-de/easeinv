@@ -95,15 +95,18 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 
 ### Prompt Assets (`src/prompt/`)
 - `agent-guidelines.md`: Shared behavioral guidelines injected into every agent node's context. Covers role boundaries, task completion criteria, output format constraints, error handling, and safety rules.
+- `agent-instruction.md`: Common base instruction prompt for all node agent workers defining execution loop, scope adherence, context ingestion, and output contracts.
+- `agent-human.md`: Human message template for node agent workers specifying stage details, assigned work context, input contexts from prior stages, and overall store objective.
 - `planner-system.md`: Master workflow planner system prompt loaded via `PromptLoader`, embedding linear planning rules along with store context sections (`design.md`, `changelog.md`, `architecture.md`, and `agent-guidelines.md`).
 - `planner-human.md`: Human message template holding the initial starter user prompt (`prompt`).
 - `loader.py`: `PromptLoader` static utility to read prompt files from the prompt directory.
 
 ### Agent Manager (`src/agent_manager/manager.py`)
-`AgentManager` coordinates the full startup lifecycle for a store:
+`AgentManager` coordinates the full lifecycle for a store:
 1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction.
 2. **Context Build:** Delegates to `ContextBuilder`.
 3. **Workflow Planning:** Delegates to `Planner`.
+4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph.
 
 ### Context Builder (`src/agent_manager/context_builder.py`)
 `ContextBuilder` assembles a `StoreContext` by reading four files:
@@ -123,6 +126,19 @@ Raises `ContextBuildError` with a precise message if any required file is absent
   2. `task_list`: A transformed list of `Task` objects derived from `WorkflowPlan.nodes`, each with `status: TaskStatus = TaskStatus.PENDING` and `completed: bool = False`.
 - Raises `PlannerError` on unexpected LLM output type or empty plan.
 
+### Agent Worker (`src/agent_manager/agent_worker.py`)
+`AgentWorker` is the callable execution worker associated with each node in the LangGraph graph (`StateGraph`):
+- **Role:** Executes a single workflow stage using `OpenRouterLLM.invoke_loop(...)`.
+- **Inputs:** Ingests input context values from the shared graph `state` matching `node.input_context_keys`.
+- **Prompts:** Formats the common base instruction prompt (`agent-instruction.md`) embedding the full store context, and the stage human prompt (`agent-human.md`) embedding stage details, assigned work context, and prior stage input contexts.
+- **Outputs:** Concludes with `NodeOutput(outputs=..., summary=...)`, extracting and returning a state dictionary mapping each required `output_context_key` to its computed value, propagating outputs to subsequent nodes.
+
+### Graph Executor (`src/agent_manager/graph_executor.py`)
+`GraphExecutor` compiles and runs the LangGraph `StateGraph` produced by `Planner`:
+- **Execution:** Streams node updates asynchronously via `compiled_graph.astream(..., stream_mode="updates")`.
+- **State & Task Tracking:** Accumulates state updates across stages and updates each corresponding `Task` in `task_list` to `TaskStatus.COMPLETED` (`completed=True`) upon node completion.
+- **Output:** Returns `GraphExecutionResult(final_state=..., task_list=...)`. Raises `GraphExecutionError` on missing graph or execution failure.
+
 ### Agent Manager Schemas (`src/agent_manager/schemas.py`)
 - `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.
 - `WorkflowNode`: Single graph node descriptor with `node_id`, `name`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`.
@@ -130,9 +146,11 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - `TaskStatus`: StrEnum with `PENDING = "pending"` and `COMPLETED = "completed"`.
 - `Task`: Task model transformed from `WorkflowNode` carrying `task_id`, `name`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
 - `PlanResult`: Envelope containing `graph` (`StateGraph`) and `task_list` (`list[Task]`). Supports iterable unpacking (`graph, tasks = result`).
+- `NodeOutput`: Structured output schema for `AgentWorker` containing `outputs: dict[str, str]` and `summary: str`.
+- `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `final_state: dict[str, Any]` and `task_list: list[Task]`.
 
 ### Store Develop Worker (`src/workers/develop_worker.py`)
-`StoreDevelopWorker` implements `BaseJobWorker` for `WEB_BUILDER_STORE_DEVELOP` jobs. It instantiates `AgentManager` and calls `run(job)`, which returns `PlanResult` holding the unexecuted `StateGraph` and initial `task_list`.
+`StoreDevelopWorker` implements `BaseJobWorker` for `WEB_BUILDER_STORE_DEVELOP` jobs. It instantiates `AgentManager` and calls `run(job)`, which returns `GraphExecutionResult` after executing the planned workflow graph.
 
 ---
 
@@ -235,10 +253,12 @@ web_builder/
 │   ├── settings.py                # Configuration and environment settings
 │   ├── agent_manager/             # Agent Manager orchestration module
 │   │   ├── __init__.py            # Agent Manager module exports
-│   │   ├── manager.py             # AgentManager: workspace bootstrap, context build, graph planning
+│   │   ├── agent_worker.py        # AgentWorker: node worker executing stage agent loop
 │   │   ├── context_builder.py     # ContextBuilder: assembles StoreContext from workspace md files
+│   │   ├── graph_executor.py      # GraphExecutor: compiles and executes LangGraph StateGraph
+│   │   ├── manager.py             # AgentManager: workspace bootstrap, context build, planning, execution
 │   │   ├── planner.py             # Planner: LLM call → WorkflowPlan → LangGraph StateGraph
-│   │   └── schemas.py             # StoreContext, WorkflowNode, WorkflowPlan DTOs
+│   │   └── schemas.py             # StoreContext, WorkflowNode, WorkflowPlan, Task, PlanResult, NodeOutput, GraphExecutionResult DTOs
 │   ├── config/                    # Infrastructure and client connection configurations
 │   │   ├── __init__.py            # Config module exports
 │   │   ├── exa.py                 # Exa API configuration and async client provider
@@ -255,6 +275,8 @@ web_builder/
 │   │   └── server.py              # FastMCP server provider and instance configuration
 │   ├── prompt/                    # Shared prompt assets and loader
 │   │   ├── agent-guidelines.md    # Common behavioral guidelines for all agent nodes
+│   │   ├── agent-human.md         # Stage human prompt template for node agent workers
+│   │   ├── agent-instruction.md   # Common base instruction prompt for node agent workers
 │   │   ├── loader.py              # PromptLoader utility
 │   │   ├── planner-human.md       # Human message template
 │   │   └── planner-system.md      # Planner system prompt
@@ -275,6 +297,7 @@ web_builder/
 │   ├── utils/                     # Shared utilities and logging
 │   │   ├── __init__.py
 │   │   ├── logger.py              # Logging setup
+│   │   ├── message_builder.py     # Template message rendering utility
 │   │   ├── parser.py              # Output schema parsing utility
 │   │   └── store.py               # Store identifier, folder, and S3 key normalization utilities
 │   └── workers/                   # Job workers implementing BaseJobWorker
@@ -283,7 +306,9 @@ web_builder/
 │       ├── develop_worker.py      # StoreDevelopWorker: delegates to AgentManager
 │       └── init_worker.py         # StoreInitWorker implementation
 └── tests/                         # Unit and integration test suite
+    ├── test_agent_worker.py       # AgentWorker execution, prompts, and output unit tests
     ├── test_command_execution.py  # Command execution manager unit and integration tests
+    ├── test_graph_executor.py     # GraphExecutor sequential execution, state, and task tracking tests
     ├── test_init_worker.py        # StoreInitWorker unit tests
     ├── test_job_manager.py        # JobManager unit tests
     ├── test_planner.py            # Planner live LLM, task list, and graph verification tests
