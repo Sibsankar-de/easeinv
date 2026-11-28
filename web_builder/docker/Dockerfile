@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     bash \
+    tree \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /workspace && chmod 1777 /workspace

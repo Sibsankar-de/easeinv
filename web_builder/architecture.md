@@ -159,7 +159,7 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 ### Command Execution Container Architecture
 Command execution is sandboxed within a dedicated Docker container defined in `docker/Dockerfile` and managed via `docker-compose.yml`:
 - **Service Name:** `command_executor` (`easeinv-sandbox`).
-- **Base Environment:** Debian-based Node.js runtime (`node:20-bookworm-slim`) containing system-wide tools available under root: `git`, `npm`, `node`, `curl`, and `bash`.
+- **Base Environment:** Debian-based Node.js runtime (`node:20-bookworm-slim`) containing system-wide tools available under root: `git`, `npm`, `node`, `curl`, `bash`, and `tree`.
 - **Security & Privileges:** Runs strictly unprivileged (`privileged: false`) to safeguard the host kernel.
 - **Network Isolation:** Bound to a dedicated custom Docker network (`sandbox-network`).
 - **Resource Constraints:** Hard limits enforced on CPU and memory (e.g. 2.0 CPUs, 2048MB memory limit with 512MB reservation).
@@ -208,13 +208,20 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
 - Connected and disconnected through FastAPI application lifespan context (`src/app.py`), made available at `app.state.mcp_client`.
 
 ### Tool Registry & Tool Abstraction Layer
-- **Tool Protocol / Base Class:** `src/tools/base.py` defines `BaseTool` abstract base class requiring `name`, `description`, and async `run(...)` execution.
-- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`).
+- **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager` and enforcing working-directory-relative path validation.
+- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `update_file`, `get_dir_tree`, `search_files`, `search_content`).
 - **Registry:** `src/mcp/registry.py` defines `TOOLS_MAP` mapping each `ToolName` to its tool implementation, tool lookup utilities, and `register_tools(...)` to expose tools via FastMCP.
 - **Implementations:**
   - `src/tools/web_search.py`: `WebSearchTool` uses Exa API client to search the web.
   - `src/tools/web_fetch.py`: `WebFetchTool` uses Exa API client to fetch web page contents.
   - `src/tools/create_zip.py`: `CreateZipTool` compresses a directory tree into a zip archive.
+  - `src/tools/create_file_or_folder.py`: `CreateFileOrFolderTool` creates files or directories inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/remove_file.py`: `RemoveFileTool` removes files or directories inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/read_file.py`: `ReadFileTool` reads file contents (full or line-sliced) inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/update_file.py`: `UpdateFileTool` updates existing files via exact text replacement or full overwrite inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/get_dir_tree.py`: `GetDirTreeTool` executes `tree` inside the store working directory with depth, hidden-file, directory-only, and exclusion controls.
+  - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
+  - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
 
 ---
 
@@ -290,8 +297,16 @@ web_builder/
 │   ├── tools/                     # MCP tools and execution implementations
 │   │   ├── __init__.py            # Tools module exports
 │   │   ├── base.py                # BaseTool abstract base class
+│   │   ├── command_base.py        # CommandTool base class for CommandExecutionManager-backed tools
+│   │   ├── create_file_or_folder.py # CreateFileOrFolderTool file/directory creation
 │   │   ├── create_zip.py          # CreateZipTool zip compression implementation
 │   │   ├── enums.py               # ToolName Enum definition
+│   │   ├── get_dir_tree.py        # GetDirTreeTool directory tree via tree command
+│   │   ├── read_file.py           # ReadFileTool file reading
+│   │   ├── remove_file.py         # RemoveFileTool file/directory removal
+│   │   ├── search_content.py      # SearchContentTool grep content search
+│   │   ├── search_files.py        # SearchFilesTool find file/folder search
+│   │   ├── update_file.py         # UpdateFileTool file update/patch
 │   │   ├── web_fetch.py           # Exa web content fetching tool implementation
 │   │   └── web_search.py          # Exa web search tool implementation
 │   ├── utils/                     # Shared utilities and logging
