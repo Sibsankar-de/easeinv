@@ -8,6 +8,7 @@ from langchain_openrouter import ChatOpenRouter
 
 from src.settings import Settings, settings
 from src.tools.base import BaseTool
+from src.tools.command_base import reset_current_store_id, set_current_store_id
 from src.utils.logger import get_logger
 from src.utils.parser import parse_output_schema
 
@@ -69,6 +70,7 @@ class OpenRouterLLM:
         tools: Sequence[Any] | None = None,
         output_schema: type[T] | None = None,
         max_iterations: int = 10,
+        store_id: str | None = None,
     ) -> T | AIMessage | str:
         if not tools:
             if output_schema is not None:
@@ -83,46 +85,55 @@ class OpenRouterLLM:
         tool_map = {t.name: t for t in adapted_tools}
         chat_model = self.get_chat_model().bind_tools(adapted_tools)
 
-        current_messages = list(messages)
-        for _ in range(max_iterations):
-            response: AIMessage = await chat_model.ainvoke(current_messages)
-            current_messages.append(response)
+        token = set_current_store_id(store_id) if store_id is not None else None
+        try:
+            current_messages = list(messages)
+            for _ in range(max_iterations):
+                response: AIMessage = await chat_model.ainvoke(current_messages)
+                current_messages.append(response)
 
-            if response.tool_calls:
-                for tc in response.tool_calls:
-                    tool_name = tc.get("name", "")
-                    tool_args = tc.get("args") or {}
-                    tool_id = tc.get("id", "")
-                    if tool_name not in tool_map:
-                        out_str = f"Error: Tool '{tool_name}' not found."
-                    else:
+                if response.tool_calls:
+                    for tc in response.tool_calls:
+                        tool_name = tc.get("name", "")
+                        tool_args = tc.get("args") or {}
+                        tool_id = tc.get("id", "")
+                        if tool_name not in tool_map:
+                            out_str = f"Error: Tool '{tool_name}' not found."
+                        else:
+                            try:
+                                result = await _execute_tool(
+                                    tool_map[tool_name], tool_args
+                                )
+                                out_str = str(result)
+                            except Exception as error:
+                                out_str = f"Error executing tool '{tool_name}': {error}"
+                        current_messages.append(
+                            ToolMessage(content=out_str, tool_call_id=tool_id)
+                        )
+                else:
+                    if output_schema is not None:
                         try:
-                            result = await _execute_tool(tool_map[tool_name], tool_args)
-                            out_str = str(result)
-                        except Exception as error:
-                            out_str = f"Error executing tool '{tool_name}': {error}"
-                    current_messages.append(
-                        ToolMessage(content=out_str, tool_call_id=tool_id)
-                    )
-            else:
-                if output_schema is not None:
-                    try:
-                        content_str = (
-                            response.content
-                            if isinstance(response.content, str)
-                            else str(response.content)
-                        )
-                        return parse_output_schema(content_str, output_schema)
-                    except Exception:
-                        structured_model = self.get_chat_model().with_structured_output(
-                            output_schema, method="json_schema"
-                        )
-                        return await structured_model.ainvoke(current_messages)
-                return response
+                            content_str = (
+                                response.content
+                                if isinstance(response.content, str)
+                                else str(response.content)
+                            )
+                            return parse_output_schema(content_str, output_schema)
+                        except Exception:
+                            structured_model = (
+                                self.get_chat_model().with_structured_output(
+                                    output_schema, method="json_schema"
+                                )
+                            )
+                            return await structured_model.ainvoke(current_messages)
+                    return response
 
-        raise LLMLoopError(
-            f"LLM loop exceeded maximum iterations ({max_iterations}) without concluding."
-        )
+            raise LLMLoopError(
+                f"LLM loop exceeded maximum iterations ({max_iterations}) without concluding."
+            )
+        finally:
+            if token is not None:
+                reset_current_store_id(token)
 
 
 def get_openrouter_llm(app_settings: Settings = settings) -> OpenRouterLLM:

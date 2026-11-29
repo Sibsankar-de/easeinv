@@ -5,6 +5,7 @@ from src.tools.base import BaseTool
 from src.tools.create_file_or_folder import CreateFileOrFolderTool
 from src.tools.create_zip import CreateZipTool
 from src.tools.enums import ToolName
+from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.read_file import ReadFileTool
 from src.tools.remove_file import RemoveFileTool
@@ -25,6 +26,7 @@ TOOLS_MAP: dict[ToolName, BaseTool] = {
     ToolName.GET_DIR_TREE: GetDirTreeTool(),
     ToolName.SEARCH_FILES: SearchFilesTool(),
     ToolName.SEARCH_CONTENT: SearchContentTool(),
+    ToolName.EXECUTE_PYTHON: ExecutePythonTool(),
 }
 
 

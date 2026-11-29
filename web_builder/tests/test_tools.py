@@ -1,9 +1,13 @@
 import tempfile
+from typing import Any
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
+from langchain_core.messages import AIMessage, HumanMessage
+
+from src.llm.openrouter import OpenRouterLLM
 from src.mcp.client import MCPClientManager
 from src.mcp.server import MCPServer
 from src.services.command_execution import CommandExecutionError, CommandExecutionResult
@@ -11,6 +15,7 @@ from src.tools.base import ToolCallResult
 from src.tools.create_file_or_folder import CreateFileOrFolderTool
 from src.tools.create_zip import CreateZipTool
 from src.tools.enums import ToolName
+from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.read_file import ReadFileTool
 from src.tools.remove_file import RemoveFileTool
@@ -74,21 +79,22 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_path_validation_rejects_traversal_and_absolute(self) -> None:
-        tool = ReadFileTool(command_manager=self.mock_manager)
+        tool = ReadFileTool(command_manager=self.mock_manager, store_id="store-1")
         with self.assertRaises(ValueError):
-            await tool(path="../secret.txt", store_id="store-1")
+            await tool(path="../secret.txt")
         with self.assertRaises(ValueError):
-            await tool(path="/etc/passwd", store_id="store-1")
+            await tool(path="/etc/passwd")
         with self.assertRaises(ValueError):
-            await tool(path=".", store_id="store-1")
+            await tool(path=".")
         self.mock_manager.execute.assert_not_called()
 
     async def test_create_directory_and_file(self) -> None:
-        tool = CreateFileOrFolderTool(command_manager=self.mock_manager)
+        tool = CreateFileOrFolderTool(
+            command_manager=self.mock_manager, store_id="store-1"
+        )
 
         dir_res = await tool(
             path="src/components",
-            store_id="store-1",
             is_directory=True,
             cwd="repository",
         )
@@ -103,7 +109,6 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
 
         file_res = await tool(
             path="src/index.ts",
-            store_id="store-1",
             content="export const x = 1;",
             overwrite=False,
             cwd="repository",
@@ -115,13 +120,13 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(called_cmd[5], "export const x = 1;")
 
     async def test_remove_file_and_recursive_dir(self) -> None:
-        tool = RemoveFileTool(command_manager=self.mock_manager)
-        res = await tool(path="src/old.ts", store_id="store-1", recursive=False)
+        tool = RemoveFileTool(command_manager=self.mock_manager, store_id="store-1")
+        res = await tool(path="src/old.ts", recursive=False)
         self.assertEqual(res, ToolCallResult(result="Removed: src/old.ts"))
         called_cmd = self.mock_manager.execute.await_args.kwargs["command"]
         self.assertIn("rm -f", called_cmd[2])
 
-        res_rec = await tool(path="src/old_dir", store_id="store-1", recursive=True)
+        res_rec = await tool(path="src/old_dir", recursive=True)
         self.assertEqual(res_rec, ToolCallResult(result="Removed: src/old_dir"))
         called_cmd_rec = self.mock_manager.execute.await_args.kwargs["command"]
         self.assertIn("rm -rf", called_cmd_rec[2])
@@ -130,22 +135,21 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         self.mock_manager.execute = AsyncMock(
             return_value=CommandExecutionResult(exit_code=0, stdout="line1\nline2\n", stderr="")
         )
-        tool = ReadFileTool(command_manager=self.mock_manager)
+        tool = ReadFileTool(command_manager=self.mock_manager, store_id="store-1")
 
-        out = await tool(path="README.md", store_id="store-1", start_line=1, end_line=2)
+        out = await tool(path="README.md", start_line=1, end_line=2)
         self.assertEqual(out, ToolCallResult(result="line1\nline2\n"))
         called_cmd = self.mock_manager.execute.await_args.kwargs["command"]
         self.assertIn("sed -n \"1,2p\"", called_cmd[2])
 
         with self.assertRaises(ValueError):
-            await tool(path="README.md", store_id="store-1", start_line=5, end_line=2)
+            await tool(path="README.md", start_line=5, end_line=2)
 
     async def test_update_file_patch_and_content(self) -> None:
-        tool = UpdateFileTool(command_manager=self.mock_manager)
+        tool = UpdateFileTool(command_manager=self.mock_manager, store_id="store-1")
 
         res = await tool(
             path="src/app.ts",
-            store_id="store-1",
             old_text="const a = 1;",
             new_text="const a = 2;",
             replace_all=False,
@@ -160,24 +164,22 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
 
         res_full = await tool(
             path="src/app.ts",
-            store_id="store-1",
             content="const b = 3;",
         )
         self.assertEqual(res_full, ToolCallResult(result="Updated file: src/app.ts"))
 
         with self.assertRaises(ValueError):
-            await tool(path="src/app.ts", store_id="store-1")
+            await tool(path="src/app.ts")
 
     async def test_get_dir_tree_flags_and_description(self) -> None:
         self.mock_manager.execute = AsyncMock(
             return_value=CommandExecutionResult(exit_code=0, stdout=".\n└── src\n", stderr="")
         )
-        tool = GetDirTreeTool(command_manager=self.mock_manager)
+        tool = GetDirTreeTool(command_manager=self.mock_manager, store_id="store-1")
         self.assertIn("max_depth", tool.description)
         self.assertIn("token", tool.description.lower())
 
         out = await tool(
-            store_id="store-1",
             path="repository",
             max_depth=2,
             show_hidden=True,
@@ -208,10 +210,9 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
                 exit_code=0, stdout="src/a.ts\nsrc/b.ts\n", stderr=""
             )
         )
-        tool = SearchFilesTool(command_manager=self.mock_manager)
+        tool = SearchFilesTool(command_manager=self.mock_manager, store_id="store-1")
         out = await tool(
             pattern="*.ts",
-            store_id="store-1",
             path="src",
             entry_type="f",
             max_depth=3,
@@ -245,7 +246,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_search_content_matches_no_match_and_error(self) -> None:
-        tool = SearchContentTool(command_manager=self.mock_manager)
+        tool = SearchContentTool(command_manager=self.mock_manager, store_id="store-1")
 
         self.mock_manager.execute = AsyncMock(
             return_value=CommandExecutionResult(
@@ -254,7 +255,6 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         )
         out = await tool(
             query="hello",
-            store_id="store-1",
             path="src",
             is_regex=False,
             case_insensitive=True,
@@ -284,14 +284,67 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         self.mock_manager.execute = AsyncMock(
             return_value=CommandExecutionResult(exit_code=1, stdout="", stderr="")
         )
-        no_match = await tool(query="missing", store_id="store-1")
+        no_match = await tool(query="missing")
         self.assertEqual(no_match, ToolCallResult(result="No matches found."))
 
         self.mock_manager.execute = AsyncMock(
             return_value=CommandExecutionResult(exit_code=2, stdout="", stderr="grep: invalid")
         )
         with self.assertRaises(CommandExecutionError):
-            await tool(query="bad", store_id="store-1")
+            await tool(query="bad")
+
+    async def test_execute_python_inline_code(self) -> None:
+        self.mock_manager.execute = AsyncMock(
+            return_value=CommandExecutionResult(
+                exit_code=0, stdout="hello world\n", stderr=""
+            )
+        )
+        tool = ExecutePythonTool(command_manager=self.mock_manager, store_id="store-1")
+        self.assertEqual(tool.name, ToolName.EXECUTE_PYTHON)
+
+        out_ok = await tool(
+            code="import sys; print(sys.argv[1])",
+            cli_args=["hello"],
+            cwd="repository",
+        )
+        self.assertEqual(
+            out_ok,
+            ToolCallResult(
+                result={"exit_code": 0, "stdout": "hello world\n", "stderr": ""}
+            ),
+        )
+        self.mock_manager.execute.assert_awaited_with(
+            command=["python3", "-c", "import sys; print(sys.argv[1])", "hello"],
+            cwd="repository",
+            store_id="store-1",
+        )
+
+        self.mock_manager.execute = AsyncMock(
+            return_value=CommandExecutionResult(
+                exit_code=1, stdout="", stderr="ZeroDivisionError"
+            )
+        )
+        out_err = await tool(
+            code="print(1 / 0)",
+        )
+        self.assertEqual(
+            out_err,
+            ToolCallResult(
+                result={"exit_code": 1, "stdout": "", "stderr": "ZeroDivisionError"}
+            ),
+        )
+        self.mock_manager.execute.assert_awaited_with(
+            command=["python3", "-c", "print(1 / 0)"],
+            cwd=None,
+            store_id="store-1",
+        )
+
+        with self.assertRaises(ValueError):
+            await tool(code="   ")
+
+        unbound_tool = ExecutePythonTool(command_manager=self.mock_manager)
+        with self.assertRaises(ValueError):
+            await unbound_tool(code="print(1)")
 
     async def test_web_search_and_fetch_return_tool_call_result(self) -> None:
         mock_exa = MagicMock()
@@ -322,12 +375,70 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
             self.assertIn(expected, tool_names)
         for tool in tools:
             props = tool.input_schema.get("properties", {})
+            self.assertNotIn(
+                "store_id",
+                props,
+                f"store_id must not be exposed to LLM in {tool.name}",
+            )
             for param_name, param_schema in props.items():
                 self.assertIn(
                     "description",
                     param_schema,
                     f"Missing description for {tool.name}.{param_name}",
                 )
+
+    async def test_invoke_loop_injects_store_id_and_hides_from_llm_schema(self) -> None:
+        self.mock_manager.execute = AsyncMock(
+            return_value=CommandExecutionResult(exit_code=0, stdout="ok\n", stderr="")
+        )
+        py_tool = ExecutePythonTool(command_manager=self.mock_manager)
+        llm = OpenRouterLLM()
+
+        bound_tools_captured: list[Any] = []
+        mock_bound_model = MagicMock()
+        mock_bound_model.ainvoke = AsyncMock(
+            side_effect=[
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "execute_python",
+                            "args": {"code": "print('ok')"},
+                            "id": "call-1",
+                        }
+                    ],
+                ),
+                AIMessage(content="done"),
+            ]
+        )
+
+        mock_chat_model = MagicMock()
+
+        def _capture_bind_tools(tools: list[Any]) -> MagicMock:
+            bound_tools_captured.extend(tools)
+            return mock_bound_model
+
+        mock_chat_model.bind_tools.side_effect = _capture_bind_tools
+
+        with patch.object(llm, "get_chat_model", return_value=mock_chat_model):
+            res = await llm.invoke_loop(
+                messages=[HumanMessage(content="run python")],
+                tools=[py_tool],
+                store_id="store-injected-123",
+            )
+
+        self.assertIsInstance(res, AIMessage)
+        self.assertEqual(len(bound_tools_captured), 1)
+        llm_schema_props = bound_tools_captured[0].tool_call_schema.model_json_schema()[
+            "properties"
+        ]
+        self.assertNotIn("store_id", llm_schema_props)
+        self.assertIn("code", llm_schema_props)
+        self.mock_manager.execute.assert_awaited_once_with(
+            command=["python3", "-c", "print('ok')"],
+            cwd=None,
+            store_id="store-injected-123",
+        )
 
 
 if __name__ == "__main__":

@@ -15,7 +15,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "pattern": "Filename or glob pattern to match (e.g. '*.tsx', 'package.json').",
-        "store_id": "Store identifier used to isolate and bind execution.",
         "path": "Relative directory path to search within (defaults to '.').",
         "entry_type": "Filter by 'f' (files) or 'd' (directories), or None for both.",
         "max_depth": "Optional maximum directory depth to search.",
@@ -36,10 +35,6 @@ class SearchFilesTool(CommandTool):
         pattern: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["pattern"]),
-        ],
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
         ],
         path: Annotated[
             str,
@@ -100,7 +95,7 @@ class SearchFilesTool(CommandTool):
         name_flag = "-iname" if case_insensitive else "-name"
         command.extend([name_flag, pattern, "-print"])
 
-        result = await self.execute_checked(command, store_id=store_id, cwd=cwd)
+        result = await self.execute_checked(command, cwd=cwd)
         lines = [line for line in result.stdout.splitlines() if line.strip()]
         if not lines:
             return ToolCallResult(result="No matching files found.")

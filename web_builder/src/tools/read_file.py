@@ -14,7 +14,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "path": "Relative path of the file to read.",
-        "store_id": "Store identifier used to isolate and bind execution.",
         "start_line": "Optional 1-based inclusive starting line number.",
         "end_line": "Optional 1-based inclusive ending line number.",
         "cwd": "Optional working directory relative to the store workspace.",
@@ -31,10 +30,6 @@ class ReadFileTool(CommandTool):
         path: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["path"]),
-        ],
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
         ],
         start_line: Annotated[
             int | None,
@@ -72,5 +67,5 @@ class ReadFileTool(CommandTool):
             f"{read_cmd}"
         )
         command = ["bash", "-c", script, "_", safe_path]
-        result = await self.execute_checked(command, store_id=store_id, cwd=cwd)
+        result = await self.execute_checked(command, cwd=cwd)
         return ToolCallResult(result=result.stdout)

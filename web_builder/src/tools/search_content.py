@@ -16,7 +16,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "query": "Text or regex pattern to search for inside files.",
-        "store_id": "Store identifier used to isolate and bind execution.",
         "path": "Relative file or directory path to search within (defaults to '.').",
         "is_regex": "Set True to treat query as an extended regex (-E); False for literal (-F).",
         "case_insensitive": "Set True for case-insensitive matching (-i).",
@@ -37,10 +36,6 @@ class SearchContentTool(CommandTool):
         query: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["query"]),
-        ],
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
         ],
         path: Annotated[
             str,
@@ -90,7 +85,7 @@ class SearchContentTool(CommandTool):
                 command.append(f"--exclude-dir={cleaned}")
         command.extend(["--", query, safe_path])
 
-        result = await self.execute_command(command, store_id=store_id, cwd=cwd)
+        result = await self.execute_command(command, cwd=cwd)
         if result.exit_code == 1:
             return ToolCallResult(result="No matches found.")
         if result.exit_code != 0:

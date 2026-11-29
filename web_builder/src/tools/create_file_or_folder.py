@@ -14,7 +14,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "path": "Relative path of the file or directory to create.",
-        "store_id": "Store identifier used to isolate and bind execution.",
         "is_directory": "Set True to create a directory instead of a file.",
         "content": "Initial text content to write when creating a file.",
         "overwrite": "Set True to overwrite an existing file.",
@@ -32,10 +31,6 @@ class CreateFileOrFolderTool(CommandTool):
         path: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["path"]),
-        ],
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
         ],
         is_directory: Annotated[
             bool,
@@ -58,7 +53,7 @@ class CreateFileOrFolderTool(CommandTool):
 
         if is_directory:
             command: list[str] = ["mkdir", "-p", "--", safe_path]
-            await self.execute_checked(command, store_id=store_id, cwd=cwd)
+            await self.execute_checked(command, cwd=cwd)
             return ToolCallResult(result=f"Created directory: {safe_path}")
 
         if overwrite:
@@ -70,5 +65,5 @@ class CreateFileOrFolderTool(CommandTool):
             )
 
         command = ["bash", "-c", script, "_", safe_path, content]
-        await self.execute_checked(command, store_id=store_id, cwd=cwd)
+        await self.execute_checked(command, cwd=cwd)
         return ToolCallResult(result=f"Created file: {safe_path}")

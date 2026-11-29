@@ -17,7 +17,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "unnecessarily inflate token size."
     ),
     "params": {
-        "store_id": "Store identifier used to isolate and bind execution.",
         "path": "Relative directory path to inspect (defaults to '.').",
         "max_depth": "Maximum directory depth to descend (defaults to 3 to avoid huge output).",
         "show_hidden": "Set True to include hidden files and directories (-a). Keep False by default.",
@@ -34,10 +33,6 @@ class GetDirTreeTool(CommandTool):
 
     async def __call__(
         self,
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
-        ],
         path: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["path"]),
@@ -81,5 +76,5 @@ class GetDirTreeTool(CommandTool):
                 command.extend(["-I", "|".join(cleaned)])
         command.append(safe_path)
 
-        result = await self.execute_checked(command, store_id=store_id, cwd=cwd)
+        result = await self.execute_checked(command, cwd=cwd)
         return ToolCallResult(result=result.stdout)

@@ -50,7 +50,7 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 
 ### OpenRouter LLM
 - **SDK:** `langchain-openrouter` (official `ChatOpenRouter` integration)
-- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=10)` to run tool-calling reasoning loops. Factory function `get_openrouter_llm()` constructs from settings.
+- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=10, store_id=None)` to run tool-calling reasoning loops (setting the async-safe `store_id` execution context via `ContextVar` when provided). Factory function `get_openrouter_llm()` constructs from settings.
 - **Settings:** Configured via `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in `src/settings.py`.
 
 ---
@@ -159,7 +159,7 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 ### Command Execution Container Architecture
 Command execution is sandboxed within a dedicated Docker container defined in `docker/Dockerfile` and managed via `docker-compose.yml`:
 - **Service Name:** `command_executor` (`easeinv-sandbox`).
-- **Base Environment:** Debian-based Node.js runtime (`node:20-bookworm-slim`) containing system-wide tools available under root: `git`, `npm`, `node`, `curl`, `bash`, and `tree`.
+- **Base Environment:** Debian-based Node.js runtime (`node:20-bookworm-slim`) with Python 3.12 and `pip` (from `python:3.12-slim-bookworm`) and system-wide tools available under root: `git`, `npm`, `node`, `python3`, `pip`, `curl`, `bash`, and `tree`.
 - **Security & Privileges:** Runs strictly unprivileged (`privileged: false`) to safeguard the host kernel.
 - **Network Isolation:** Bound to a dedicated custom Docker network (`sandbox-network`).
 - **Resource Constraints:** Hard limits enforced on CPU and memory (e.g. 2.0 CPUs, 2048MB memory limit with 512MB reservation).
@@ -208,8 +208,8 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
 - Connected and disconnected through FastAPI application lifespan context (`src/app.py`), made available at `app.state.mcp_client`.
 
 ### Tool Registry & Tool Abstraction Layer
-- **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager` and enforcing working-directory-relative path validation.
-- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `update_file`, `get_dir_tree`, `search_files`, `search_content`).
+- **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager`, resolving `store_id` from bound instance state or the async `ContextVar` execution context (`set_current_store_id`/`store_execution_context`) so `store_id` is never exposed as an LLM tool parameter, and enforcing working-directory-relative path validation.
+- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`).
 - **Registry:** `src/mcp/registry.py` defines `TOOLS_MAP` mapping each `ToolName` to its tool implementation, tool lookup utilities, and `register_tools(...)` to expose tools via FastMCP.
 - **Implementations:**
   - `src/tools/web_search.py`: `WebSearchTool` uses Exa API client to search the web.
@@ -222,6 +222,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/get_dir_tree.py`: `GetDirTreeTool` executes `tree` inside the store working directory with depth, hidden-file, directory-only, and exclusion controls.
   - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
   - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
+  - `src/tools/execute_python.py`: `ExecutePythonTool` executes inline Python 3.12 `code` directly inside the store working directory via `CommandExecutionManager`.
 
 ---
 
@@ -250,7 +251,7 @@ web_builder/
 ├── .env.example                   # Environment variable template
 ├── Makefile                       # Development, testing, linting, and container build automation
 ├── docker/
-│   └── Dockerfile                 # Command executor container definition (Node, npm, git)
+│   └── Dockerfile                 # Command executor container definition (Node, npm, Python 3.12, pip, git)
 ├── docker-compose.yml             # Docker services (SeaweedFS, Qdrant, Command Executor)
 ├── main.py                        # Service entrypoint
 ├── scripts/                       # Container lifecycle scripts
@@ -301,6 +302,7 @@ web_builder/
 │   │   ├── create_file_or_folder.py # CreateFileOrFolderTool file/directory creation
 │   │   ├── create_zip.py          # CreateZipTool zip compression implementation
 │   │   ├── enums.py               # ToolName Enum definition
+│   │   ├── execute_python.py      # ExecutePythonTool inline Python 3.12 execution
 │   │   ├── get_dir_tree.py        # GetDirTreeTool directory tree via tree command
 │   │   ├── read_file.py           # ReadFileTool file reading
 │   │   ├── remove_file.py         # RemoveFileTool file/directory removal

@@ -12,3 +12,4 @@ class ToolName(StrEnum):
     GET_DIR_TREE = "get_dir_tree"
     SEARCH_FILES = "search_files"
     SEARCH_CONTENT = "search_content"
+    EXECUTE_PYTHON = "execute_python"

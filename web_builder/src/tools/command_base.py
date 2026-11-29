@@ -1,3 +1,6 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar, Token
 from pathlib import PurePosixPath
 
 from src.services.command_execution import (
@@ -8,17 +11,44 @@ from src.services.command_execution import (
 )
 from src.tools.base import BaseTool
 
+_CURRENT_STORE_ID: ContextVar[str | None] = ContextVar("current_store_id", default=None)
+
+
+def get_current_store_id() -> str | None:
+    return _CURRENT_STORE_ID.get()
+
+
+def set_current_store_id(store_id: str | None) -> Token[str | None]:
+    return _CURRENT_STORE_ID.set(store_id)
+
+
+def reset_current_store_id(token: Token[str | None]) -> None:
+    _CURRENT_STORE_ID.reset(token)
+
+
+@contextmanager
+def store_execution_context(store_id: str) -> Iterator[None]:
+    if not store_id or not store_id.strip():
+        raise ValueError("store_id must not be empty.")
+    token = set_current_store_id(store_id)
+    try:
+        yield
+    finally:
+        reset_current_store_id(token)
+
 
 class CommandTool(BaseTool):
     def __init__(
         self,
         command_manager: CommandExecutionManager | None = None,
+        store_id: str | None = None,
     ) -> None:
         self.command_manager: CommandExecutionManager = (
             command_manager
             if command_manager is not None
             else get_command_execution_manager()
         )
+        self.store_id: str | None = store_id
 
     @staticmethod
     def validate_relative_path(path: str, allow_dot: bool = False) -> str:
@@ -55,22 +85,23 @@ class CommandTool(BaseTool):
     async def execute_command(
         self,
         command: str | list[str],
-        store_id: str,
+        store_id: str | None = None,
         cwd: str | None = None,
     ) -> CommandExecutionResult:
-        if not store_id or not store_id.strip():
-            raise ValueError("store_id must not be empty.")
+        resolved_store_id = store_id or self.store_id or get_current_store_id()
+        if not resolved_store_id or not resolved_store_id.strip():
+            raise ValueError("store_id must be provided or bound in execution context.")
 
         return await self.command_manager.execute(
             command=command,
             cwd=cwd,
-            store_id=store_id,
+            store_id=resolved_store_id,
         )
 
     async def execute_checked(
         self,
         command: str | list[str],
-        store_id: str,
+        store_id: str | None = None,
         cwd: str | None = None,
     ) -> CommandExecutionResult:
         result = await self.execute_command(

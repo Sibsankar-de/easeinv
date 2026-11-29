@@ -14,7 +14,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "path": "Relative path of the file or directory to remove.",
-        "store_id": "Store identifier used to isolate and bind execution.",
         "recursive": "Set True to recursively remove directories and their contents.",
         "cwd": "Optional working directory relative to the store workspace.",
     },
@@ -30,10 +29,6 @@ class RemoveFileTool(CommandTool):
         path: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["path"]),
-        ],
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
         ],
         recursive: Annotated[
             bool,
@@ -59,5 +54,5 @@ class RemoveFileTool(CommandTool):
             )
 
         command = ["bash", "-c", script, "_", safe_path]
-        await self.execute_checked(command, store_id=store_id, cwd=cwd)
+        await self.execute_checked(command, cwd=cwd)
         return ToolCallResult(result=f"Removed: {safe_path}")

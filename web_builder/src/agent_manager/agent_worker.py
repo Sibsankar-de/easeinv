@@ -50,6 +50,7 @@ class AgentWorker:
             messages=messages,
             tools=self.tools,
             output_schema=NodeOutput,
+            store_id=self.context.store_id,
         )
 
         outputs = self._extract_outputs(result)

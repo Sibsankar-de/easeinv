@@ -62,6 +62,7 @@ class Planner:
             messages=messages,
             tools=self._tools,
             output_schema=WorkflowPlan,
+            store_id=context.store_id,
         )
         if not isinstance(result, WorkflowPlan):
             raise PlannerError(

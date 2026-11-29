@@ -15,7 +15,6 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "path": "Relative path of the existing file to update.",
-        "store_id": "Store identifier used to isolate and bind execution.",
         "old_text": "Exact text to find and replace when patching a file.",
         "new_text": "Replacement text for old_text when patching a file.",
         "content": "Full file content for complete overwrite (mutually exclusive with old_text/new_text).",
@@ -34,10 +33,6 @@ class UpdateFileTool(CommandTool):
         path: Annotated[
             str,
             Field(description=TOOL_DESCRIPTIONS["params"]["path"]),
-        ],
-        store_id: Annotated[
-            str,
-            Field(description=TOOL_DESCRIPTIONS["params"]["store_id"]),
         ],
         old_text: Annotated[
             str | None,
@@ -79,7 +74,7 @@ class UpdateFileTool(CommandTool):
                 'printf "%s" "$2" > "$1"'
             )
             command = ["bash", "-c", script, "_", safe_path, content]
-            await self.execute_checked(command, store_id=store_id, cwd=cwd)
+            await self.execute_checked(command, cwd=cwd)
             return ToolCallResult(result=f"Updated file: {safe_path}")
 
         if old_text is None or new_text is None or old_text == "":
@@ -116,5 +111,5 @@ class UpdateFileTool(CommandTool):
             new_text,
             "1" if replace_all else "0",
         ]
-        await self.execute_checked(command, store_id=store_id, cwd=cwd)
+        await self.execute_checked(command, cwd=cwd)
         return ToolCallResult(result=f"Updated file: {safe_path}")
