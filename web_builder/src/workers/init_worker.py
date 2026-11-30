@@ -8,7 +8,12 @@ from src.services.command_execution import CommandExecutionManager
 from src.settings import Settings, settings
 from src.tools.create_zip import CreateZipTool
 from src.utils.logger import get_logger
-from src.utils.store import get_store_s3_key, normalize_store_id
+from src.utils.store import (
+    get_store_env_s3_key,
+    get_store_s3_key,
+    move_env_to_s3,
+    normalize_store_id,
+)
 from src.workers.base import BaseJobWorker
 
 logger = get_logger(__name__)
@@ -94,6 +99,8 @@ class StoreInitWorker(BaseJobWorker):
             else:
                 git_dir.unlink()
 
+        self._initialize_environments(job.store_id, repo_dir)
+
         git_init_res = await self.command_executor.execute(
             ["git", "init"],
             cwd=repo_dir,
@@ -157,3 +164,29 @@ class StoreInitWorker(BaseJobWorker):
         logger.info(
             f"Store initialization completed for store {job.store_id} at {s3_key}"
         )
+
+    def _initialize_environments(self, store_id: str, repo_dir: Path) -> None:
+        bucket = self.settings.S3_BUCKET_NAME
+        try:
+            moved_dev = move_env_to_s3(
+                self.s3_client,
+                bucket,
+                store_id,
+                repo_dir,
+                environment="development",
+            )
+            if not moved_dev:
+                self.s3_client.put_object(
+                    Bucket=bucket,
+                    Key=get_store_env_s3_key(store_id, environment="development"),
+                    Body=b"",
+                )
+            self.s3_client.put_object(
+                Bucket=bucket,
+                Key=get_store_env_s3_key(store_id, environment="production"),
+                Body=b"",
+            )
+        except (BotoCoreError, ClientError) as error:
+            raise StoreInitError(
+                f"S3 environment initialization failed for store {store_id}: {error}"
+            ) from error

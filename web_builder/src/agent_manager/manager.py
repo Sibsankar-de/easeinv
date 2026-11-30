@@ -14,8 +14,14 @@ from src.agent_manager.schemas import GraphExecutionResult
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
 from src.schemas.job import Job
 from src.settings import Settings, settings
+from src.tools.create_zip import CreateZipTool
 from src.utils.logger import get_logger
-from src.utils.store import get_store_s3_key, normalize_store_id
+from src.utils.store import (
+    get_store_env_s3_key,
+    get_store_s3_key,
+    move_env_to_s3,
+    normalize_store_id,
+)
 
 logger = get_logger(__name__)
 
@@ -30,6 +36,7 @@ class AgentManager:
         s3_client: BaseClient,
         llm: OpenRouterLLM | None = None,
         tools: Sequence[object] | None = None,
+        zip_tool: CreateZipTool | None = None,
         app_settings: Settings = settings,
     ) -> None:
         self._s3_client = s3_client
@@ -38,12 +45,15 @@ class AgentManager:
         self._context_builder = ContextBuilder(app_settings=app_settings)
         self._planner = Planner(llm=self._llm, tools=tools)
         self._graph_executor = GraphExecutor()
+        self._zip_tool = zip_tool if zip_tool is not None else CreateZipTool()
 
     async def run(self, job: Job) -> GraphExecutionResult:
         await self._setup_workspace(job.store_id)
         context = await self._context_builder.build(job.store_id, job.payload.prompt)
         plan_result = await self._planner.plan(context)
-        return await self._graph_executor.execute(plan_result, store_id=job.store_id)
+        result = await self._graph_executor.execute(plan_result, store_id=job.store_id)
+        await self._save_workspace(job.store_id)
+        return result
 
     async def _setup_workspace(self, store_id: str) -> None:
         store_folder = normalize_store_id(store_id)
@@ -76,4 +86,73 @@ class AgentManager:
         with zipfile.ZipFile(zip_buffer) as zf:
             zf.extractall(repo_dir)
 
+        self._download_env(store_id, repo_dir)
         logger.info(f"Repository extracted to {repo_dir} for store {store_id}")
+
+    def _download_env(self, store_id: str, repo_dir: Path) -> None:
+        env_key = get_store_env_s3_key(store_id, environment="development")
+        env_buffer = io.BytesIO()
+        try:
+            self._s3_client.download_fileobj(
+                Bucket=self._settings.S3_BUCKET_NAME,
+                Key=env_key,
+                Fileobj=env_buffer,
+            )
+        except ClientError as error:
+            error_code = error.response.get("Error", {}).get("Code")
+            if error_code in ("404", "NoSuchKey"):
+                logger.warning(
+                    f"Environment file not found at S3 key '{env_key}' for store {store_id}"
+                )
+                return
+            raise AgentManagerError(
+                f"Failed to download .env for store {store_id} "
+                f"from S3 key '{env_key}': {error}"
+            ) from error
+        except BotoCoreError as error:
+            raise AgentManagerError(
+                f"Failed to download .env for store {store_id} "
+                f"from S3 key '{env_key}': {error}"
+            ) from error
+
+        (repo_dir / ".env").write_bytes(env_buffer.getvalue())
+
+    async def _save_workspace(self, store_id: str) -> None:
+        store_folder = normalize_store_id(store_id)
+        workspace_root = Path(self._settings.WORKSPACE_DIR).resolve()
+        store_workspace = workspace_root / store_folder
+        repo_dir = store_workspace / "repository"
+
+        try:
+            move_env_to_s3(
+                self._s3_client,
+                self._settings.S3_BUCKET_NAME,
+                store_id,
+                repo_dir,
+                environment="development",
+            )
+        except (BotoCoreError, ClientError) as error:
+            raise AgentManagerError(
+                f"Failed to upload updated .env for store {store_id}: {error}"
+            ) from error
+
+        zip_path = store_workspace / "repository.zip"
+        if zip_path.exists():
+            zip_path.unlink()
+
+        await self._zip_tool(source_dir=repo_dir, output_zip=zip_path)
+
+        s3_key = get_store_s3_key(store_id)
+        try:
+            self._s3_client.upload_file(
+                Filename=str(zip_path),
+                Bucket=self._settings.S3_BUCKET_NAME,
+                Key=s3_key,
+            )
+        except (BotoCoreError, ClientError) as error:
+            raise AgentManagerError(
+                f"Failed to upload repository zip for store {store_id} "
+                f"to S3 key '{s3_key}': {error}"
+            ) from error
+
+        logger.info(f"Repository uploaded to {s3_key} for store {store_id}")

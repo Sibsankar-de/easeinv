@@ -1,0 +1,152 @@
+import io
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+from botocore.exceptions import ClientError
+
+from src.agent_manager.manager import AgentManager
+from src.agent_manager.schemas import GraphExecutionResult, StoreContext
+from src.schemas.job import Job, JobPayload, JobType
+from src.settings import Settings
+
+
+def _build_zip_bytes(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return buffer.getvalue()
+
+
+class TestAgentManager(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.workspace_dir = Path(self.temp_dir.name)
+        self.settings = Settings(
+            WORKSPACE_DIR=str(self.workspace_dir),
+            S3_BUCKET_NAME="test-bucket",
+            OPENROUTER_API_KEY="test-key",
+            OPENROUTER_MODEL="test-model",
+        )
+        self.s3_client = MagicMock()
+        self.manager = AgentManager(
+            s3_client=self.s3_client,
+            llm=MagicMock(),
+            app_settings=self.settings,
+        )
+
+    async def asyncTearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    async def test_setup_workspace_copies_env_from_s3(self) -> None:
+        repo_zip = _build_zip_bytes({"package.json": b'{"name": "store"}'})
+
+        def fake_download(Bucket: str, Key: str, Fileobj: io.BytesIO) -> None:
+            if Key == "web_stores/store-100/draft/repository.zip":
+                Fileobj.write(repo_zip)
+            elif Key == "web_stores/store-100/environments/development/.env":
+                Fileobj.write(b"API_URL=http://localhost:3000\n")
+            else:
+                raise AssertionError(f"Unexpected S3 key: {Key}")
+
+        self.s3_client.download_fileobj.side_effect = fake_download
+
+        await self.manager._setup_workspace("store-100")
+
+        repo_dir = self.workspace_dir / "store-100" / "repository"
+        self.assertTrue((repo_dir / "package.json").exists())
+        self.assertEqual(
+            (repo_dir / ".env").read_text(encoding="utf-8"),
+            "API_URL=http://localhost:3000\n",
+        )
+
+    async def test_setup_workspace_handles_missing_env_in_s3(self) -> None:
+        repo_zip = _build_zip_bytes({"package.json": b'{"name": "store"}'})
+
+        def fake_download(Bucket: str, Key: str, Fileobj: io.BytesIO) -> None:
+            if Key == "web_stores/store-101/draft/repository.zip":
+                Fileobj.write(repo_zip)
+            elif Key == "web_stores/store-101/environments/development/.env":
+                raise ClientError(
+                    {"Error": {"Code": "NoSuchKey", "Message": "Not found"}},
+                    "GetObject",
+                )
+
+        self.s3_client.download_fileobj.side_effect = fake_download
+
+        await self.manager._setup_workspace("store-101")
+
+        repo_dir = self.workspace_dir / "store-101" / "repository"
+        self.assertTrue((repo_dir / "package.json").exists())
+        self.assertFalse((repo_dir / ".env").exists())
+
+    async def test_run_updates_env_in_s3_and_excludes_from_zip(self) -> None:
+        repo_zip = _build_zip_bytes(
+            {
+                "design.md": b"design",
+                "changelog.md": b"changelog",
+                "architecture.md": b"arch",
+            }
+        )
+
+        def fake_download(Bucket: str, Key: str, Fileobj: io.BytesIO) -> None:
+            if Key == "web_stores/store-200/draft/repository.zip":
+                Fileobj.write(repo_zip)
+            elif Key == "web_stores/store-200/environments/development/.env":
+                Fileobj.write(b"INITIAL=1\n")
+
+        self.s3_client.download_fileobj.side_effect = fake_download
+
+        repo_dir = self.workspace_dir / "store-200" / "repository"
+
+        async def fake_execute(plan_result: object, store_id: str) -> GraphExecutionResult:
+            env_file = repo_dir / ".env"
+            self.assertEqual(env_file.read_text(encoding="utf-8"), "INITIAL=1\n")
+            env_file.write_text("INITIAL=1\nUPDATED=2\n", encoding="utf-8")
+            return GraphExecutionResult(final_state={}, task_list=[])
+
+        self.manager._context_builder.build = AsyncMock(
+            return_value=StoreContext(
+                store_id="store-200",
+                prompt="Update env",
+                design="design",
+                changelog="changelog",
+                architecture="arch",
+                agent_guidelines="guidelines",
+            )
+        )
+        self.manager._planner.plan = AsyncMock(return_value=MagicMock())
+        self.manager._graph_executor.execute = AsyncMock(side_effect=fake_execute)
+
+        job = Job(
+            job_id="job-200",
+            store_id="store-200",
+            type=JobType.WEB_BUILDER_STORE_DEVELOP,
+            payload=JobPayload(prompt="Update env"),
+        )
+        await self.manager.run(job)
+
+        self.s3_client.put_object.assert_called_once_with(
+            Bucket="test-bucket",
+            Key="web_stores/store-200/environments/development/.env",
+            Body=b"INITIAL=1\nUPDATED=2\n",
+        )
+        self.assertFalse((repo_dir / ".env").exists())
+
+        zip_path = self.workspace_dir / "store-200" / "repository.zip"
+        self.assertTrue(zip_path.exists())
+        self.s3_client.upload_file.assert_called_once_with(
+            Filename=str(zip_path),
+            Bucket="test-bucket",
+            Key="web_stores/store-200/draft/repository.zip",
+        )
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            self.assertNotIn(".env", archive.namelist())
+            self.assertIn("design.md", archive.namelist())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,9 @@
 import shutil
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 from src.schemas.job import Job, JobPayload, JobType
 from src.services.command_execution import (
@@ -155,6 +156,77 @@ class TestStoreInitWorker(unittest.IsolatedAsyncioTestCase):
             Bucket="test-bucket",
             Key="web_stores/store-200/draft/repository.zip",
         )
+        self.s3_client.put_object.assert_has_calls(
+            [
+                call(
+                    Bucket="test-bucket",
+                    Key="web_stores/store-200/environments/development/.env",
+                    Body=b"",
+                ),
+                call(
+                    Bucket="test-bucket",
+                    Key="web_stores/store-200/environments/production/.env",
+                    Body=b"",
+                ),
+            ]
+        )
+
+    async def test_env_moved_to_development_s3_and_excluded_from_zip(self) -> None:
+        class EnvTemplateExecutor(MockCommandExecutionManager):
+            async def execute(
+                self,
+                command: str | list[str],
+                cwd: Path | str | None = None,
+                store_id: str | None = None,
+            ) -> CommandExecutionResult:
+                result = await super().execute(command, cwd, store_id)
+                if (
+                    isinstance(command, list)
+                    and len(command) >= 4
+                    and command[0] == "git"
+                    and command[1] == "sparse-checkout"
+                ):
+                    template_dir = Path(cwd) / command[3] if cwd else Path(command[3])
+                    (template_dir / ".env").write_text("PORT=3000\n", encoding="utf-8")
+                return result
+
+        worker = StoreInitWorker(
+            command_executor=EnvTemplateExecutor(),
+            s3_client=self.s3_client,
+            app_settings=self.settings,
+        )
+        job = Job(
+            job_id="job-env",
+            store_id="store-210",
+            type=JobType.WEB_BUILDER_STORE_INIT,
+            payload=JobPayload(prompt="Test Env"),
+        )
+
+        await worker.execute(job)
+
+        self.s3_client.put_object.assert_has_calls(
+            [
+                call(
+                    Bucket="test-bucket",
+                    Key="web_stores/store-210/environments/development/.env",
+                    Body=b"PORT=3000\n",
+                ),
+                call(
+                    Bucket="test-bucket",
+                    Key="web_stores/store-210/environments/production/.env",
+                    Body=b"",
+                ),
+            ]
+        )
+
+        store_dir = self.workspace_dir / "store-210"
+        repo_dir = store_dir / "repository"
+        self.assertFalse((repo_dir / ".env").exists())
+
+        zip_path = store_dir / "repository.zip"
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            self.assertNotIn(".env", archive.namelist())
+            self.assertIn("package.json", archive.namelist())
 
     async def test_custom_git_user_applied(self) -> None:
         custom_settings = Settings(

@@ -22,7 +22,7 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 - **SDK:** `boto3`
 - **Configuration Layer:** `src/config/s3.py` provides `S3Config` (implementing `S3ClientProvider` protocol) and client factory functions (`get_s3_config`, `get_s3_client`).
 - **Settings:** Configured via `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION_NAME`, `S3_BUCKET_NAME` in `src/settings.py`.
-- **Storage Layout:** Store artifacts are placed under `web_stores/store-<store_id>/draft/repository.zip`.
+- **Storage Layout:** Store artifacts are placed under `web_stores/store-<store_id>/draft/repository.zip` (excluding `.env`), and environment files are stored under `web_stores/store-<store_id>/environments/development/.env` and `web_stores/store-<store_id>/environments/production/.env`.
 
 ### Vector Database (Qdrant)
 - **Service:** Qdrant vector database (`qdrant/qdrant:latest`).
@@ -105,10 +105,11 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 
 ### Agent Manager (`src/agent_manager/manager.py`)
 `AgentManager` coordinates the full lifecycle for a store:
-1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction.
+1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction, and copies `web_stores/store-{id}/environments/development/.env` into `workspace/store-{id}/repository/.env`.
 2. **Context Build:** Delegates to `ContextBuilder`.
 3. **Workflow Planning:** Delegates to `Planner`.
 4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph.
+5. **Workspace Finalization (`_save_workspace`):** Moves any `.env` in `workspace/store-{id}/repository/.env` back to `web_stores/store-{id}/environments/development/.env`, zips `workspace/store-{id}/repository/` (without `.env`), and uploads `repository.zip` to `web_stores/store-{id}/draft/repository.zip`.
 
 ### Context Builder (`src/agent_manager/context_builder.py`)
 `ContextBuilder` assembles a `StoreContext` by reading four files:
