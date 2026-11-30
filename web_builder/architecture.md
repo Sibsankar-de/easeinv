@@ -95,11 +95,13 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 
 ### Prompt Assets (`src/prompt/`)
 - `agent-guidelines.md`: Shared behavioral guidelines injected into every agent node's context. Covers role boundaries, task completion criteria, output format constraints, error handling, and safety rules.
-- `agent-instruction.md`: Common base instruction prompt for all node agent workers defining execution loop, scope adherence, context ingestion, and output contracts.
+- `agent-instruction.md`: Common base instruction prompt for all node agent workers defining execution loop, scope adherence, context ingestion, assigned skill injection (`{skill_name}`, `{skill_instructions}`), and output contracts.
 - `agent-human.md`: Human message template for node agent workers specifying stage details, assigned work context, input contexts from prior stages, and overall store objective.
-- `planner-system.md`: Master workflow planner system prompt loaded via `PromptLoader`, embedding linear planning rules along with store context sections (`design.md`, `changelog.md`, `architecture.md`, and `agent-guidelines.md`).
+- `planner-system.md`: Master workflow planner system prompt loaded via `PromptLoader`, embedding linear planning rules, skill assignment rules (`uiux_designer` vs `web_developer`), and store context sections (`design.md`, `changelog.md`, `architecture.md`, and `agent-guidelines.md`).
 - `planner-human.md`: Human message template holding the initial starter user prompt (`prompt`).
-- `loader.py`: `PromptLoader` static utility to read prompt files from the prompt directory.
+- `skills/uiux_designer.md`: Skill instructions for designing UI/UX updates and producing structured UI design specifications without modifying code.
+- `skills/web_developer.md`: Skill instructions for implementing UI designs from `uiux_designer` and handling all general coding and engineering tasks.
+- `loader.py`: `PromptLoader` static utility to read prompt files from the prompt directory, plus `SKILL_PROMPT_MAP` mapping skill name keys (`uiux_designer`, `web_developer`) to their markdown prompt files via `PromptLoader.load_skill(skill_name)`.
 
 ### Agent Manager (`src/agent_manager/manager.py`)
 `AgentManager` coordinates the full lifecycle for a store:
@@ -128,9 +130,9 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 
 ### Agent Worker (`src/agent_manager/agent_worker.py`)
 `AgentWorker` is the callable execution worker associated with each node in the LangGraph graph (`StateGraph`):
-- **Role:** Executes a single workflow stage using `OpenRouterLLM.invoke_loop(...)`.
+- **Role:** Executes a single workflow stage using `OpenRouterLLM.invoke_loop(...)` specialized by the node's assigned `skill`.
 - **Inputs:** Ingests input context values from the shared graph `state` matching `node.input_context_keys`.
-- **Prompts:** Formats the common base instruction prompt (`agent-instruction.md`) embedding the full store context, and the stage human prompt (`agent-human.md`) embedding stage details, assigned work context, and prior stage input contexts.
+- **Prompts:** Loads skill-specific instructions via `PromptLoader.load_skill(node.skill)`, formats the common base instruction prompt (`agent-instruction.md`) embedding the assigned skill and full store context, and formats the stage human prompt (`agent-human.md`) embedding stage details, assigned work context, and prior stage input contexts.
 - **Outputs:** Concludes with `NodeOutput(outputs=..., summary=...)`, extracting and returning a state dictionary mapping each required `output_context_key` to its computed value, propagating outputs to subsequent nodes.
 
 ### Graph Executor (`src/agent_manager/graph_executor.py`)
@@ -141,10 +143,11 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 
 ### Agent Manager Schemas (`src/agent_manager/schemas.py`)
 - `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.
-- `WorkflowNode`: Single graph node descriptor with `node_id`, `name`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`.
+- `SkillName`: StrEnum with `UIUX_DESIGNER = "uiux_designer"` and `WEB_DEVELOPER = "web_developer"`.
+- `WorkflowNode`: Single graph node descriptor with `node_id`, `name`, `skill: SkillName`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`.
 - `WorkflowPlan`: Wrapper holding the ordered list of `WorkflowNode` objects returned by the Planner LLM.
 - `TaskStatus`: StrEnum with `PENDING = "pending"` and `COMPLETED = "completed"`.
-- `Task`: Task model transformed from `WorkflowNode` carrying `task_id`, `name`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
+- `Task`: Task model transformed from `WorkflowNode` carrying `task_id`, `name`, `skill: SkillName`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
 - `PlanResult`: Envelope containing `graph` (`StateGraph`) and `task_list` (`list[Task]`). Supports iterable unpacking (`graph, tasks = result`).
 - `NodeOutput`: Structured output schema for `AgentWorker` containing `outputs: dict[str, str]` and `summary: str`.
 - `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `final_state: dict[str, Any]` and `task_list: list[Task]`.

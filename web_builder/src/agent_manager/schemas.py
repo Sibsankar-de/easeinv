@@ -10,6 +10,11 @@ class TaskStatus(StrEnum):
     COMPLETED = "completed"
 
 
+class SkillName(StrEnum):
+    UIUX_DESIGNER = "uiux_designer"
+    WEB_DEVELOPER = "web_developer"
+
+
 class StoreContext(BaseModel):
     store_id: str
     prompt: str
@@ -22,6 +27,9 @@ class StoreContext(BaseModel):
 class WorkflowNode(BaseModel):
     node_id: str
     name: str
+    skill: SkillName = Field(
+        description="Assigned skill key for the agent executing this node."
+    )
     work_context: str
     input_context_keys: list[str]
     output_context_keys: list[str]
@@ -35,6 +43,7 @@ class WorkflowPlan(BaseModel):
 class Task(BaseModel):
     task_id: str
     name: str
+    skill: SkillName = SkillName.WEB_DEVELOPER
     work_context: str
     input_context_keys: list[str] = Field(default_factory=list)
     output_context_keys: list[str] = Field(default_factory=list)

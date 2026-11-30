@@ -29,6 +29,7 @@ class AgentWorker:
         self.llm: OpenRouterLLM = llm
         self.tools: Sequence[Any] | None = tools
         self._instruction_template: str = PromptLoader.load("agent-instruction.md")
+        self._skill_instructions: str = PromptLoader.load_skill(node.skill)
         self._human_template: str = PromptLoader.load("agent-human.md")
 
     async def __call__(self, state: dict[str, Any]) -> dict[str, Any]:
@@ -64,6 +65,8 @@ class AgentWorker:
         return build_message(
             self._instruction_template,
             {
+                "skill_name": str(self.node.skill),
+                "skill_instructions": self._skill_instructions,
                 "design": self.context.design,
                 "changelog": self.context.changelog,
                 "architecture": self.context.architecture,

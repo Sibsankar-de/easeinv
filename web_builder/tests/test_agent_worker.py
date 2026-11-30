@@ -2,8 +2,16 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock
 
 from src.agent_manager.agent_worker import AgentWorker
-from src.agent_manager.schemas import NodeOutput, StoreContext, WorkflowNode
+from src.agent_manager.planner import Planner
+from src.agent_manager.schemas import (
+    NodeOutput,
+    SkillName,
+    StoreContext,
+    WorkflowNode,
+    WorkflowPlan,
+)
 from src.llm.openrouter import OpenRouterLLM
+from src.prompt.loader import SKILL_PROMPT_MAP, PromptLoader
 
 
 class TestAgentWorker(unittest.IsolatedAsyncioTestCase):
@@ -12,6 +20,7 @@ class TestAgentWorker(unittest.IsolatedAsyncioTestCase):
         self.node = WorkflowNode(
             node_id="build_header",
             name="Build Header Component",
+            skill=SkillName.WEB_DEVELOPER,
             work_context="Construct sticky header with logo and navigation links.",
             input_context_keys=["theme_config"],
             output_context_keys=["header_component", "nav_items"],
@@ -37,7 +46,60 @@ class TestAgentWorker(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Initial release.", sys_msg)
         self.assertIn("Next.js App Router.", sys_msg)
         self.assertIn("Strict typing, modular OOP.", sys_msg)
-        self.assertIn("autonomous coding worker", sys_msg.lower())
+        self.assertIn("assigned skill: web_developer", sys_msg.lower())
+        self.assertIn("implementing ui designs", sys_msg.lower())
+
+    def test_uiux_designer_skill_loaded_in_system_message(self) -> None:
+        ui_node = WorkflowNode(
+            node_id="design_header",
+            name="Design Header UI",
+            skill=SkillName.UIUX_DESIGNER,
+            work_context="Design a responsive sticky header layout.",
+            input_context_keys=[],
+            output_context_keys=["header_design_spec"],
+            depends_on=[],
+        )
+        ui_worker = AgentWorker(node=ui_node, context=self.context, llm=self.mock_llm)
+        sys_msg = ui_worker._build_system_message()
+        self.assertIn("assigned skill: uiux_designer", sys_msg.lower())
+        self.assertIn("ui/ux designer", sys_msg.lower())
+        self.assertIn("design only", sys_msg.lower())
+
+    def test_skill_prompt_map_and_loader(self) -> None:
+        self.assertIn(SkillName.UIUX_DESIGNER, SKILL_PROMPT_MAP)
+        self.assertIn(SkillName.WEB_DEVELOPER, SKILL_PROMPT_MAP)
+        for skill_key in SKILL_PROMPT_MAP:
+            content = PromptLoader.load_skill(skill_key)
+            self.assertTrue(content.strip())
+        with self.assertRaises(ValueError):
+            PromptLoader.load_skill("unknown_skill")
+
+    def test_planner_transform_task_list_preserves_skill(self) -> None:
+        plan = WorkflowPlan(
+            nodes=[
+                WorkflowNode(
+                    node_id="design_hero",
+                    name="Design Hero",
+                    skill=SkillName.UIUX_DESIGNER,
+                    work_context="Design hero section.",
+                    input_context_keys=[],
+                    output_context_keys=["hero_spec"],
+                    depends_on=[],
+                ),
+                WorkflowNode(
+                    node_id="implement_hero",
+                    name="Implement Hero",
+                    skill=SkillName.WEB_DEVELOPER,
+                    work_context="Implement hero section.",
+                    input_context_keys=["hero_spec"],
+                    output_context_keys=["hero_files"],
+                    depends_on=["design_hero"],
+                ),
+            ]
+        )
+        tasks = Planner.transform_task_list(plan)
+        self.assertEqual(tasks[0].skill, SkillName.UIUX_DESIGNER)
+        self.assertEqual(tasks[1].skill, SkillName.WEB_DEVELOPER)
 
     def test_build_human_message_with_input_contexts(self) -> None:
         state = {"theme_config": "{\"color\": \"black\"}"}

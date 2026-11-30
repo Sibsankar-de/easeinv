@@ -92,6 +92,7 @@ class Planner:
             Task(
                 task_id=node.node_id,
                 name=node.name,
+                skill=node.skill,
                 work_context=node.work_context,
                 input_context_keys=list(node.input_context_keys),
                 output_context_keys=list(node.output_context_keys),
