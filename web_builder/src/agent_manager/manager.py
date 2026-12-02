@@ -46,14 +46,23 @@ class AgentManager:
         self._planner = Planner(llm=self._llm, tools=tools)
         self._graph_executor = GraphExecutor()
         self._zip_tool = zip_tool if zip_tool is not None else CreateZipTool()
+        self._job_statements: dict[str, list[str]] = {}
+
+    def get_job_statements(self, job_id: str) -> list[str]:
+        return list(self._job_statements.get(job_id, []))
 
     async def run(self, job: Job) -> GraphExecutionResult:
-        await self._setup_workspace(job.store_id)
-        context = await self._context_builder.build(job.store_id, job.payload.prompt)
-        plan_result = await self._planner.plan(context)
-        result = await self._graph_executor.execute(plan_result, store_id=job.store_id)
-        await self._save_workspace(job.store_id)
-        return result
+        self._job_statements[job.job_id] = []
+        try:
+            await self._setup_workspace(job.store_id)
+            context = await self._context_builder.build(job.store_id, job.payload.prompt)
+            plan_result = await self._planner.plan(context)
+            result = await self._graph_executor.execute(plan_result, store_id=job.store_id)
+            self._job_statements[job.job_id] = list(result.worker_statements)
+            await self._save_workspace(job.store_id)
+            return result
+        finally:
+            self._job_statements.pop(job.job_id, None)
 
     async def _setup_workspace(self, store_id: str) -> None:
         store_folder = normalize_store_id(store_id)

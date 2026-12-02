@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 from src.agent_manager.agent_worker import AgentWorker
 from src.agent_manager.planner import Planner
 from src.agent_manager.schemas import (
+    WORKER_STATEMENT_STATE_KEY,
     NodeOutput,
     SkillName,
     StoreContext,
@@ -48,6 +49,7 @@ class TestAgentWorker(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Strict typing, modular OOP.", sys_msg)
         self.assertIn("assigned skill: web_developer", sys_msg.lower())
         self.assertIn("implementing ui designs", sys_msg.lower())
+        self.assertIn("short markdown stating what changes you made", sys_msg.lower())
 
     def test_uiux_designer_skill_loaded_in_system_message(self) -> None:
         ui_node = WorkflowNode(
@@ -133,6 +135,17 @@ class TestAgentWorker(unittest.IsolatedAsyncioTestCase):
         self.mock_llm.invoke_loop.assert_awaited_once()
         self.assertEqual(result["header_component"], "<Header />")
         self.assertEqual(result["nav_items"], "['Home', 'Shop']")
+        self.assertEqual(result[WORKER_STATEMENT_STATE_KEY], "Header created successfully")
+
+    async def test_execute_omits_empty_summary_statement(self) -> None:
+        mock_output = NodeOutput(
+            outputs={"header_component": "<Header />", "nav_items": "[]"},
+            summary="   ",
+        )
+        self.mock_llm.invoke_loop = AsyncMock(return_value=mock_output)
+
+        result = await self.worker.execute({})
+        self.assertNotIn(WORKER_STATEMENT_STATE_KEY, result)
 
     async def test_extract_outputs_fills_missing_keys(self) -> None:
         mock_output = NodeOutput(

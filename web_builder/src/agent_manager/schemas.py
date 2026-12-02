@@ -5,6 +5,9 @@ from langgraph.graph import StateGraph
 from pydantic import BaseModel, Field
 
 
+WORKER_STATEMENT_STATE_KEY = "_worker_statement"
+
+
 class TaskStatus(StrEnum):
     PENDING = "pending"
     COMPLETED = "completed"
@@ -85,3 +88,4 @@ class NodeOutput(BaseModel):
 class GraphExecutionResult(BaseModel):
     final_state: dict[str, Any] = Field(default_factory=dict)
     task_list: list[Task] = Field(default_factory=list)
+    worker_statements: list[str] = Field(default_factory=list)

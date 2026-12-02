@@ -5,6 +5,7 @@ from langgraph.graph import END, START, StateGraph
 
 from src.agent_manager.graph_executor import GraphExecutionError, GraphExecutor
 from src.agent_manager.schemas import (
+    WORKER_STATEMENT_STATE_KEY,
     GraphExecutionResult,
     PlanResult,
     Task,
@@ -110,3 +111,48 @@ class TestGraphExecutor(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(tasks[0].completed)
         self.assertEqual(tasks[1].status, TaskStatus.PENDING)
         self.assertFalse(tasks[1].completed)
+
+    async def test_execute_collects_worker_statements_without_polluting_final_state(self) -> None:
+        state_schema = TypedDict(
+            "WorkflowState",
+            {"step_one": str, "step_two": str, WORKER_STATEMENT_STATE_KEY: str},
+        )
+        graph: StateGraph = StateGraph(state_schema)
+
+        async def node_one(state: dict[str, Any]) -> dict[str, Any]:
+            return {
+                "step_one": "done_1",
+                WORKER_STATEMENT_STATE_KEY: "- Created `Header.tsx`",
+            }
+
+        async def node_two(state: dict[str, Any]) -> dict[str, Any]:
+            return {
+                "step_two": "done_2",
+                WORKER_STATEMENT_STATE_KEY: "- Updated `layout.tsx`",
+            }
+
+        graph.add_node("node_one", node_one)
+        graph.add_node("node_two", node_two)
+        graph.add_edge(START, "node_one")
+        graph.add_edge("node_one", "node_two")
+        graph.add_edge("node_two", END)
+
+        tasks = [
+            Task(task_id="node_one", name="Node One", work_context="First"),
+            Task(
+                task_id="node_two",
+                name="Node Two",
+                work_context="Second",
+                depends_on=["node_one"],
+            ),
+        ]
+        result = await self.executor.execute(
+            plan_result=PlanResult(graph=graph, task_list=tasks),
+            store_id="store-123",
+        )
+
+        self.assertEqual(
+            result.worker_statements,
+            ["- Created `Header.tsx`", "- Updated `layout.tsx`"],
+        )
+        self.assertNotIn(WORKER_STATEMENT_STATE_KEY, result.final_state)

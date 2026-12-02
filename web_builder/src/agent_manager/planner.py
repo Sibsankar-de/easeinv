@@ -6,6 +6,7 @@ from langgraph.graph import END, START, StateGraph
 
 from src.agent_manager.agent_worker import AgentWorker
 from src.agent_manager.schemas import (
+    WORKER_STATEMENT_STATE_KEY,
     PlanResult,
     StoreContext,
     Task,
@@ -118,7 +119,9 @@ class Planner:
             all_keys.update(node.input_context_keys)
             all_keys.update(node.output_context_keys)
 
-        state_schema = TypedDict("WorkflowState", {key: str for key in all_keys})
+        state_fields: dict[str, Any] = {key: str for key in all_keys}
+        state_fields[WORKER_STATEMENT_STATE_KEY] = str
+        state_schema = TypedDict("WorkflowState", state_fields)
         graph: StateGraph = StateGraph(state_schema)
 
         def _stub_node(state: dict[str, Any]) -> dict[str, Any]:

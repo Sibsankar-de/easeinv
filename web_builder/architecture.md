@@ -108,7 +108,7 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction, and copies `web_stores/store-{id}/environments/development/.env` into `workspace/store-{id}/repository/.env`.
 2. **Context Build:** Delegates to `ContextBuilder`.
 3. **Workflow Planning:** Delegates to `Planner`.
-4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph.
+4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph, keeping the returned `worker_statements` in memory (`_job_statements`) keyed by `job_id` for the duration of that job's `run` call.
 5. **Workspace Finalization (`_save_workspace`):** Moves any `.env` in `workspace/store-{id}/repository/.env` back to `web_stores/store-{id}/environments/development/.env`, zips `workspace/store-{id}/repository/` (without `.env`), and uploads `repository.zip` to `web_stores/store-{id}/draft/repository.zip`.
 
 ### Context Builder (`src/agent_manager/context_builder.py`)
@@ -134,13 +134,13 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - **Role:** Executes a single workflow stage using `OpenRouterLLM.invoke_loop(...)` specialized by the node's assigned `skill`.
 - **Inputs:** Ingests input context values from the shared graph `state` matching `node.input_context_keys`.
 - **Prompts:** Loads skill-specific instructions via `PromptLoader.load_skill(node.skill)`, formats the common base instruction prompt (`agent-instruction.md`) embedding the assigned skill and full store context, and formats the stage human prompt (`agent-human.md`) embedding stage details, assigned work context, and prior stage input contexts.
-- **Outputs:** Concludes with `NodeOutput(outputs=..., summary=...)`, extracting and returning a state dictionary mapping each required `output_context_key` to its computed value, propagating outputs to subsequent nodes.
+- **Outputs:** Concludes with `NodeOutput(outputs=..., summary=...)`, extracting and returning a state dictionary mapping each required `output_context_key` to its computed value, plus `WORKER_STATEMENT_STATE_KEY` when `summary` is non-empty, propagating outputs and change statements to subsequent stages and `GraphExecutor`.
 
 ### Graph Executor (`src/agent_manager/graph_executor.py`)
 `GraphExecutor` compiles and runs the LangGraph `StateGraph` produced by `Planner`:
 - **Execution:** Streams node updates asynchronously via `compiled_graph.astream(..., stream_mode="updates")`.
-- **State & Task Tracking:** Accumulates state updates across stages and updates each corresponding `Task` in `task_list` to `TaskStatus.COMPLETED` (`completed=True`) upon node completion.
-- **Output:** Returns `GraphExecutionResult(final_state=..., task_list=...)`. Raises `GraphExecutionError` on missing graph or execution failure.
+- **State & Task Tracking:** Accumulates state updates across stages (extracting `WORKER_STATEMENT_STATE_KEY` into `worker_statements` without polluting `final_state`) and updates each corresponding `Task` in `task_list` to `TaskStatus.COMPLETED` (`completed=True`) upon node completion.
+- **Output:** Returns `GraphExecutionResult(final_state=..., task_list=..., worker_statements=...)`. Raises `GraphExecutionError` on missing graph or execution failure.
 
 ### Agent Manager Schemas (`src/agent_manager/schemas.py`)
 - `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.
@@ -151,7 +151,7 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - `Task`: Task model transformed from `WorkflowNode` carrying `task_id`, `name`, `skill: SkillName`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
 - `PlanResult`: Envelope containing `graph` (`StateGraph`) and `task_list` (`list[Task]`). Supports iterable unpacking (`graph, tasks = result`).
 - `NodeOutput`: Structured output schema for `AgentWorker` containing `outputs: dict[str, str]` and `summary: str`.
-- `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `final_state: dict[str, Any]` and `task_list: list[Task]`.
+- `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `final_state: dict[str, Any]`, `task_list: list[Task]`, and `worker_statements: list[str]`.
 
 ### Store Develop Worker (`src/workers/develop_worker.py`)
 `StoreDevelopWorker` implements `BaseJobWorker` for `WEB_BUILDER_STORE_DEVELOP` jobs. It instantiates `AgentManager` and calls `run(job)`, which returns `GraphExecutionResult` after executing the planned workflow graph.

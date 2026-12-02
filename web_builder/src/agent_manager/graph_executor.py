@@ -1,6 +1,7 @@
 from typing import Any
 
 from src.agent_manager.schemas import (
+    WORKER_STATEMENT_STATE_KEY,
     GraphExecutionResult,
     PlanResult,
     Task,
@@ -30,6 +31,7 @@ class GraphExecutor:
             task.task_id: task for task in plan_result.task_list
         }
         accumulated_state: dict[str, Any] = dict(initial_state) if initial_state else {}
+        worker_statements: list[str] = []
 
         logger.info(
             f"Starting graph execution for store '{store_id}' "
@@ -44,7 +46,11 @@ class GraphExecutor:
                     continue
                 for node_id, state_update in chunk.items():
                     if isinstance(state_update, dict):
-                        accumulated_state.update(state_update)
+                        update_copy = dict(state_update)
+                        statement = update_copy.pop(WORKER_STATEMENT_STATE_KEY, None)
+                        if isinstance(statement, str) and statement.strip():
+                            worker_statements.append(statement.strip())
+                        accumulated_state.update(update_copy)
                     task = task_map.get(node_id)
                     if task is not None:
                         task.status = TaskStatus.COMPLETED
@@ -65,4 +71,5 @@ class GraphExecutor:
         return GraphExecutionResult(
             final_state=accumulated_state,
             task_list=plan_result.task_list,
+            worker_statements=worker_statements,
         )

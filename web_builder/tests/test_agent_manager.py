@@ -147,6 +147,66 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(".env", archive.namelist())
             self.assertIn("design.md", archive.namelist())
 
+    async def test_run_keeps_worker_statements_in_memory_during_job_run(self) -> None:
+        repo_zip = _build_zip_bytes({"package.json": b"{}"})
+
+        def fake_download(Bucket: str, Key: str, Fileobj: io.BytesIO) -> None:
+            if Key == "web_stores/store-300/draft/repository.zip":
+                Fileobj.write(repo_zip)
+            elif Key == "web_stores/store-300/environments/development/.env":
+                raise ClientError(
+                    {"Error": {"Code": "NoSuchKey", "Message": "Not found"}},
+                    "GetObject",
+                )
+
+        self.s3_client.download_fileobj.side_effect = fake_download
+
+        self.manager._context_builder.build = AsyncMock(
+            return_value=StoreContext(
+                store_id="store-300",
+                prompt="Build footer",
+                design="design",
+                changelog="changelog",
+                architecture="arch",
+                agent_guidelines="guidelines",
+            )
+        )
+        self.manager._planner.plan = AsyncMock(return_value=MagicMock())
+        self.manager._graph_executor.execute = AsyncMock(
+            return_value=GraphExecutionResult(
+                final_state={},
+                task_list=[],
+                worker_statements=["- Added `Footer.tsx`", "- Styled footer links"],
+            )
+        )
+
+        observed_during_save: list[str] = []
+        original_save = self.manager._save_workspace
+
+        async def spy_save(store_id: str) -> None:
+            observed_during_save.extend(self.manager.get_job_statements("job-300"))
+            await original_save(store_id)
+
+        self.manager._save_workspace = spy_save  # type: ignore[method-assign]
+
+        job = Job(
+            job_id="job-300",
+            store_id="store-300",
+            type=JobType.WEB_BUILDER_STORE_DEVELOP,
+            payload=JobPayload(prompt="Build footer"),
+        )
+        result = await self.manager.run(job)
+
+        self.assertEqual(
+            observed_during_save,
+            ["- Added `Footer.tsx`", "- Styled footer links"],
+        )
+        self.assertEqual(
+            result.worker_statements,
+            ["- Added `Footer.tsx`", "- Styled footer links"],
+        )
+        self.assertEqual(self.manager.get_job_statements("job-300"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

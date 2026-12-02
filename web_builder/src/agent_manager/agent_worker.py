@@ -3,7 +3,12 @@ from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
-from src.agent_manager.schemas import NodeOutput, StoreContext, WorkflowNode
+from src.agent_manager.schemas import (
+    WORKER_STATEMENT_STATE_KEY,
+    NodeOutput,
+    StoreContext,
+    WorkflowNode,
+)
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.utils.logger import get_logger
@@ -55,6 +60,9 @@ class AgentWorker:
         )
 
         outputs = self._extract_outputs(result)
+        summary = self._extract_summary(result)
+        if summary:
+            outputs[WORKER_STATEMENT_STATE_KEY] = summary
         logger.info(
             f"AgentWorker [{self.node.node_id}] finished stage '{self.node.name}' "
             f"with keys: {list(outputs.keys())}"
@@ -114,3 +122,12 @@ class AgentWorker:
         for key in self.node.output_context_keys:
             outputs.setdefault(key, "")
         return outputs
+
+    @staticmethod
+    def _extract_summary(result: Any) -> str:
+        if isinstance(result, NodeOutput):
+            return result.summary.strip()
+        if isinstance(result, dict):
+            summary = result.get("summary", "")
+            return summary.strip() if isinstance(summary, str) else ""
+        return ""
