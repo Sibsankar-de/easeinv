@@ -11,6 +11,7 @@ from src.agent_manager.context_builder import ContextBuilder
 from src.agent_manager.graph_executor import GraphExecutor
 from src.agent_manager.planner import Planner
 from src.agent_manager.schemas import GraphExecutionResult
+from src.agent_manager.verification_manager import VerificationManager
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
 from src.schemas.job import Job
 from src.settings import Settings, settings
@@ -45,6 +46,11 @@ class AgentManager:
         self._context_builder = ContextBuilder(app_settings=app_settings)
         self._planner = Planner(llm=self._llm, tools=tools)
         self._graph_executor = GraphExecutor()
+        self._verification_manager = VerificationManager(
+            llm=self._llm,
+            tools=tools,
+            app_settings=app_settings,
+        )
         self._zip_tool = zip_tool if zip_tool is not None else CreateZipTool()
         self._job_statements: dict[str, list[str]] = {}
 
@@ -59,6 +65,10 @@ class AgentManager:
             plan_result = await self._planner.plan(context)
             result = await self._graph_executor.execute(plan_result, store_id=job.store_id)
             self._job_statements[job.job_id] = list(result.worker_statements)
+            await self._verification_manager.verify(
+                context=context,
+                worker_statements=self.get_job_statements(job.job_id),
+            )
             await self._save_workspace(job.store_id)
             return result
         finally:

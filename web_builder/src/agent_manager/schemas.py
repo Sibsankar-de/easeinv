@@ -89,3 +89,18 @@ class GraphExecutionResult(BaseModel):
     final_state: dict[str, Any] = Field(default_factory=dict)
     task_list: list[Task] = Field(default_factory=list)
     worker_statements: list[str] = Field(default_factory=list)
+
+
+class VerificationResult(BaseModel):
+    passed: bool = Field(
+        default=True,
+        description="Whether all modified files and changes passed verification.",
+    )
+    issues: list[str] = Field(
+        default_factory=list,
+        description="List of issues discovered during verification.",
+    )
+    summary: str = Field(
+        default="",
+        description="Short summary of the verification outcome.",
+    )

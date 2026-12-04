@@ -8,7 +8,11 @@ from unittest.mock import AsyncMock, MagicMock
 from botocore.exceptions import ClientError
 
 from src.agent_manager.manager import AgentManager
-from src.agent_manager.schemas import GraphExecutionResult, StoreContext
+from src.agent_manager.schemas import (
+    GraphExecutionResult,
+    StoreContext,
+    VerificationResult,
+)
 from src.schemas.job import Job, JobPayload, JobType
 from src.settings import Settings
 
@@ -120,6 +124,9 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
         )
         self.manager._planner.plan = AsyncMock(return_value=MagicMock())
         self.manager._graph_executor.execute = AsyncMock(side_effect=fake_execute)
+        self.manager._verification_manager.verify = AsyncMock(
+            return_value=VerificationResult(passed=True)
+        )
 
         job = Job(
             job_id="job-200",
@@ -161,16 +168,15 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
 
         self.s3_client.download_fileobj.side_effect = fake_download
 
-        self.manager._context_builder.build = AsyncMock(
-            return_value=StoreContext(
-                store_id="store-300",
-                prompt="Build footer",
-                design="design",
-                changelog="changelog",
-                architecture="arch",
-                agent_guidelines="guidelines",
-            )
+        context = StoreContext(
+            store_id="store-300",
+            prompt="Build footer",
+            design="design",
+            changelog="changelog",
+            architecture="arch",
+            agent_guidelines="guidelines",
         )
+        self.manager._context_builder.build = AsyncMock(return_value=context)
         self.manager._planner.plan = AsyncMock(return_value=MagicMock())
         self.manager._graph_executor.execute = AsyncMock(
             return_value=GraphExecutionResult(
@@ -178,6 +184,9 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
                 task_list=[],
                 worker_statements=["- Added `Footer.tsx`", "- Styled footer links"],
             )
+        )
+        self.manager._verification_manager.verify = AsyncMock(
+            return_value=VerificationResult(passed=True)
         )
 
         observed_during_save: list[str] = []
@@ -204,6 +213,10 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result.worker_statements,
             ["- Added `Footer.tsx`", "- Styled footer links"],
+        )
+        self.manager._verification_manager.verify.assert_awaited_once_with(
+            context=context,
+            worker_statements=["- Added `Footer.tsx`", "- Styled footer links"],
         )
         self.assertEqual(self.manager.get_job_statements("job-300"), [])
 

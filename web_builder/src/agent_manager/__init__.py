@@ -9,9 +9,11 @@ from src.agent_manager.schemas import (
     StoreContext,
     Task,
     TaskStatus,
+    VerificationResult,
     WorkflowNode,
     WorkflowPlan,
 )
+from src.agent_manager.verification_manager import VerificationManager
 
 __all__ = [
     "AgentManager",
@@ -27,6 +29,8 @@ __all__ = [
     "StoreContext",
     "Task",
     "TaskStatus",
+    "VerificationManager",
+    "VerificationResult",
     "WorkflowNode",
     "WorkflowPlan",
 ]
