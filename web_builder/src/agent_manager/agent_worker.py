@@ -9,6 +9,11 @@ from src.agent_manager.schemas import (
     StoreContext,
     WorkflowNode,
 )
+from src.agent_manager.tracking import (
+    get_current_run_tracker,
+    stage_execution_context,
+    task_execution_context,
+)
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.utils.logger import get_logger
@@ -52,12 +57,21 @@ class AgentWorker:
             HumanMessage(content=human_message),
         ]
 
-        result = await self.llm.invoke_loop(
-            messages=messages,
-            tools=self.tools,
-            output_schema=NodeOutput,
-            store_id=self.context.store_id,
+        tracker = get_current_run_tracker()
+        task_id = (
+            tracker.get_task_id_for_node(self.node.node_id)
+            if tracker is not None
+            else None
         )
+        with stage_execution_context(
+            f"worker:{self.node.node_id}"
+        ), task_execution_context(task_id):
+            result = await self.llm.invoke_loop(
+                messages=messages,
+                tools=self.tools,
+                output_schema=NodeOutput,
+                store_id=self.context.store_id,
+            )
 
         outputs = self._extract_outputs(result)
         summary = self._extract_summary(result)

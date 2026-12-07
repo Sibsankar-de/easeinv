@@ -1,11 +1,24 @@
 import asyncio
 from collections.abc import Sequence
 from typing import Any, TypeVar
+from uuid import uuid4
 
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.tools import BaseTool as LCBaseTool, StructuredTool
 from langchain_openrouter import ChatOpenRouter
 
+from src.agent_manager.schemas import (
+    ActionRecord,
+    ActionState,
+    AgentRunRecord,
+    TaskStatus,
+)
+from src.agent_manager.tracking import (
+    build_action_title,
+    get_current_run_tracker,
+    get_current_stage,
+    get_current_task_id,
+)
 from src.settings import Settings, settings
 from src.tools.base import BaseTool
 from src.tools.command_base import reset_current_store_id, set_current_store_id
@@ -57,6 +70,7 @@ async def _execute_tool(tool: LCBaseTool | BaseTool | Any, args: dict[str, Any])
 class OpenRouterLLM:
     def __init__(self, app_settings: Settings = settings) -> None:
         self._settings = app_settings
+        self.last_run: AgentRunRecord | None = None
 
     def get_chat_model(self) -> ChatOpenRouter:
         return ChatOpenRouter(
@@ -71,6 +85,64 @@ class OpenRouterLLM:
         output_schema: type[T] | None = None,
         max_iterations: int = 10,
         store_id: str | None = None,
+    ) -> T | AIMessage | str:
+        agent_run_id = str(uuid4())
+        tracker = get_current_run_tracker()
+        stage = get_current_stage()
+        task_id = get_current_task_id()
+
+        if tracker is not None:
+            agent_run = tracker.start_agent_run(
+                stage=stage,
+                task_id=task_id,
+                agent_run_id=agent_run_id,
+            )
+        else:
+            agent_run = AgentRunRecord(
+                agent_run_id=agent_run_id,
+                task_id=task_id,
+                stage=stage,
+                status=TaskStatus.RUNNING,
+            )
+        self.last_run = agent_run
+        logger.info(
+            f"Starting agent run {agent_run_id} "
+            f"(job_run={agent_run.job_run_id}, task={task_id}, stage={stage or 'default'})"
+        )
+
+        try:
+            result = await self._run_loop(
+                agent_run=agent_run,
+                tracker=tracker,
+                messages=messages,
+                tools=tools,
+                output_schema=output_schema,
+                max_iterations=max_iterations,
+                store_id=store_id,
+            )
+            if tracker is not None:
+                tracker.complete_agent_run(agent_run_id)
+            else:
+                agent_run.status = TaskStatus.COMPLETED
+            logger.info(f"Completed agent run {agent_run_id}")
+            return result
+        except Exception as error:
+            if tracker is not None:
+                tracker.fail_agent_run(agent_run_id)
+            else:
+                agent_run.status = TaskStatus.FAILED
+            logger.warning(f"Failed agent run {agent_run_id}: {error}")
+            raise
+
+    async def _run_loop(
+        self,
+        agent_run: AgentRunRecord,
+        tracker: Any,
+        messages: list[BaseMessage],
+        tools: Sequence[Any] | None,
+        output_schema: type[T] | None,
+        max_iterations: int,
+        store_id: str | None,
     ) -> T | AIMessage | str:
         if not tools:
             if output_schema is not None:
@@ -94,19 +166,13 @@ class OpenRouterLLM:
 
                 if response.tool_calls:
                     for tc in response.tool_calls:
-                        tool_name = tc.get("name", "")
-                        tool_args = tc.get("args") or {}
                         tool_id = tc.get("id", "")
-                        if tool_name not in tool_map:
-                            out_str = f"Error: Tool '{tool_name}' not found."
-                        else:
-                            try:
-                                result = await _execute_tool(
-                                    tool_map[tool_name], tool_args
-                                )
-                                out_str = str(result)
-                            except Exception as error:
-                                out_str = f"Error executing tool '{tool_name}': {error}"
+                        out_str = await self._execute_tracked_tool_call(
+                            agent_run=agent_run,
+                            tracker=tracker,
+                            tool_map=tool_map,
+                            tool_call=tc,
+                        )
                         current_messages.append(
                             ToolMessage(content=out_str, tool_call_id=tool_id)
                         )
@@ -134,6 +200,76 @@ class OpenRouterLLM:
         finally:
             if token is not None:
                 reset_current_store_id(token)
+
+    async def _execute_tracked_tool_call(
+        self,
+        agent_run: AgentRunRecord,
+        tracker: Any,
+        tool_map: dict[str, LCBaseTool],
+        tool_call: Any,
+    ) -> str:
+        tool_name = tool_call.get("name", "")
+        tool_args = tool_call.get("args") or {}
+        action_id = str(uuid4())
+
+        if tracker is not None:
+            action = tracker.start_action(
+                agent_run_id=agent_run.agent_run_id,
+                tool_name=tool_name,
+                args=tool_args,
+                action_id=action_id,
+            )
+        else:
+            action = ActionRecord(
+                action_id=action_id,
+                agent_run_id=agent_run.agent_run_id,
+                tool_name=tool_name,
+                action_title=build_action_title(tool_name, tool_args),
+                action_state=ActionState.RUNNING,
+            )
+            agent_run.actions.append(action)
+
+        logger.info(
+            f"Action [{action.action_id}] ({action.action_title}) "
+            f"state={action.action_state} (agent_run={agent_run.agent_run_id})"
+        )
+
+        if tool_name not in tool_map:
+            out_str = f"Error: Tool '{tool_name}' not found."
+            self._mark_action_failed(tracker, action, out_str)
+            return out_str
+
+        try:
+            result = await _execute_tool(tool_map[tool_name], tool_args)
+            if tracker is not None:
+                tracker.complete_action(action.action_id)
+            else:
+                action.action_state = ActionState.COMPLETED
+            logger.info(
+                f"Action [{action.action_id}] ({action.action_title}) "
+                f"state={action.action_state}"
+            )
+            return str(result)
+        except Exception as error:
+            out_str = f"Error executing tool '{tool_name}': {error}"
+            self._mark_action_failed(tracker, action, out_str)
+            return out_str
+
+    @staticmethod
+    def _mark_action_failed(
+        tracker: Any,
+        action: ActionRecord,
+        error_msg: str,
+    ) -> None:
+        if tracker is not None:
+            tracker.fail_action(action.action_id, error=error_msg)
+        else:
+            action.action_state = ActionState.FAILED
+            action.error = error_msg
+        logger.warning(
+            f"Action [{action.action_id}] ({action.action_title}) "
+            f"state={action.action_state}: {error_msg}"
+        )
 
 
 def get_openrouter_llm(app_settings: Settings = settings) -> OpenRouterLLM:

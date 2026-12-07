@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from typing import Any, TypedDict
+from uuid import uuid4
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
@@ -13,6 +14,7 @@ from src.agent_manager.schemas import (
     TaskStatus,
     WorkflowPlan,
 )
+from src.agent_manager.tracking import stage_execution_context
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.utils.logger import get_logger
@@ -59,12 +61,13 @@ class Planner:
             SystemMessage(content=system_message),
             HumanMessage(content=human_message),
         ]
-        result = await self._llm.invoke_loop(
-            messages=messages,
-            tools=self._tools,
-            output_schema=WorkflowPlan,
-            store_id=context.store_id,
-        )
+        with stage_execution_context("planner"):
+            result = await self._llm.invoke_loop(
+                messages=messages,
+                tools=self._tools,
+                output_schema=WorkflowPlan,
+                store_id=context.store_id,
+            )
         if not isinstance(result, WorkflowPlan):
             raise PlannerError(
                 f"LLM returned unexpected type: {type(result).__name__}. Expected WorkflowPlan."
@@ -91,7 +94,8 @@ class Planner:
     def transform_task_list(plan: WorkflowPlan) -> list[Task]:
         return [
             Task(
-                task_id=node.node_id,
+                task_id=str(uuid4()),
+                node_id=node.node_id,
                 name=node.name,
                 skill=node.skill,
                 work_context=node.work_context,

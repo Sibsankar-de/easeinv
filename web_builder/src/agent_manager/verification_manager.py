@@ -4,6 +4,7 @@ from typing import Any
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from src.agent_manager.schemas import StoreContext, VerificationResult
+from src.agent_manager.tracking import stage_execution_context
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.settings import Settings, settings
@@ -56,12 +57,13 @@ class VerificationManager:
             f"({len(changes.modified_files)} modified file(s))"
         )
         try:
-            result = await self._llm.invoke_loop(
-                messages=messages,
-                tools=self._tools,
-                output_schema=VerificationResult,
-                store_id=context.store_id,
-            )
+            with stage_execution_context("verification"):
+                result = await self._llm.invoke_loop(
+                    messages=messages,
+                    tools=self._tools,
+                    output_schema=VerificationResult,
+                    store_id=context.store_id,
+                )
         except Exception as error:
             logger.warning(
                 f"VerificationManager failed for store {context.store_id}; "

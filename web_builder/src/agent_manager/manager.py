@@ -11,7 +11,8 @@ from src.agent_manager.context_builder import ContextBuilder
 from src.agent_manager.graph_executor import GraphExecutor
 from src.agent_manager.planner import Planner
 from src.agent_manager.result_manager import ResultManager
-from src.agent_manager.schemas import GraphExecutionResult
+from src.agent_manager.schemas import GraphExecutionResult, JobRunState
+from src.agent_manager.tracking import RunTracker, run_tracker_context
 from src.agent_manager.verification_manager import VerificationManager
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
 from src.schemas.job import Job
@@ -64,28 +65,60 @@ class AgentManager:
         )
         self._zip_tool = zip_tool if zip_tool is not None else CreateZipTool()
         self._job_statements: dict[str, list[str]] = {}
+        self._run_states: dict[str, JobRunState] = {}
+        self._run_states_by_id: dict[str, JobRunState] = {}
 
     def get_job_statements(self, job_id: str) -> list[str]:
         return list(self._job_statements.get(job_id, []))
 
+    def get_job_run_state(self, job_id: str) -> JobRunState | None:
+        return self._run_states.get(job_id)
+
+    def get_run_state(self, run_id: str) -> JobRunState | None:
+        return self._run_states_by_id.get(run_id)
+
     async def run(self, job: Job) -> GraphExecutionResult:
+        tracker = RunTracker(job_id=job.job_id, store_id=job.store_id)
         self._job_statements[job.job_id] = []
+        self._run_states[job.job_id] = tracker.state
+        self._run_states_by_id[tracker.run_id] = tracker.state
+        logger.info(
+            f"Starting job run {tracker.run_id} for job {job.job_id} (store {job.store_id})"
+        )
         try:
-            await self._setup_workspace(job.store_id)
-            context = await self._context_builder.build(job.store_id, job.payload.prompt)
-            plan_result = await self._planner.plan(context)
-            result = await self._graph_executor.execute(plan_result, store_id=job.store_id)
-            self._job_statements[job.job_id] = list(result.worker_statements)
-            await self._verification_manager.verify(
-                context=context,
-                worker_statements=self.get_job_statements(job.job_id),
-            )
-            await self._result_manager.finalize(
-                context=context,
-                worker_statements=self.get_job_statements(job.job_id),
-            )
-            await self._save_workspace(job.store_id)
-            return result
+            with run_tracker_context(tracker):
+                await self._setup_workspace(job.store_id)
+                context = await self._context_builder.build(
+                    job.store_id, job.payload.prompt
+                )
+                plan_result = await self._planner.plan(context)
+                task_list = getattr(plan_result, "task_list", None)
+                if isinstance(task_list, list):
+                    tracker.set_tasks(task_list)
+                result = await self._graph_executor.execute(
+                    plan_result, store_id=job.store_id
+                )
+                if not result.run_id:
+                    result.run_id = tracker.run_id
+                self._job_statements[job.job_id] = list(result.worker_statements)
+                await self._verification_manager.verify(
+                    context=context,
+                    worker_statements=self.get_job_statements(job.job_id),
+                )
+                await self._result_manager.finalize(
+                    context=context,
+                    worker_statements=self.get_job_statements(job.job_id),
+                )
+                await self._save_workspace(job.store_id)
+                tracker.complete()
+                logger.info(
+                    f"Completed job run {tracker.run_id} for job {job.job_id}"
+                )
+                return result
+        except Exception:
+            tracker.fail()
+            logger.warning(f"Failed job run {tracker.run_id} for job {job.job_id}")
+            raise
         finally:
             self._job_statements.pop(job.job_id, None)
 

@@ -109,7 +109,7 @@ class TestGraphExecutor(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(tasks[0].status, TaskStatus.COMPLETED)
         self.assertTrue(tasks[0].completed)
-        self.assertEqual(tasks[1].status, TaskStatus.PENDING)
+        self.assertEqual(tasks[1].status, TaskStatus.FAILED)
         self.assertFalse(tasks[1].completed)
 
     async def test_execute_collects_worker_statements_without_polluting_final_state(self) -> None:

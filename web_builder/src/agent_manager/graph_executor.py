@@ -7,6 +7,7 @@ from src.agent_manager.schemas import (
     Task,
     TaskStatus,
 )
+from src.agent_manager.tracking import get_current_run_tracker
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -28,15 +29,20 @@ class GraphExecutor:
 
         compiled_graph = plan_result.graph.compile()
         task_map: dict[str, Task] = {
-            task.task_id: task for task in plan_result.task_list
+            task.node_id: task for task in plan_result.task_list
         }
         accumulated_state: dict[str, Any] = dict(initial_state) if initial_state else {}
         worker_statements: list[str] = []
+        tracker = get_current_run_tracker()
+        run_id = tracker.run_id if tracker is not None else ""
 
         logger.info(
             f"Starting graph execution for store '{store_id}' "
-            f"with {len(plan_result.task_list)} task(s)"
+            f"(run_id={run_id or 'none'}) with {len(plan_result.task_list)} task(s)"
         )
+
+        if plan_result.task_list:
+            plan_result.task_list[0].status = TaskStatus.RUNNING
 
         try:
             async for chunk in compiled_graph.astream(
@@ -55,10 +61,19 @@ class GraphExecutor:
                     if task is not None:
                         task.status = TaskStatus.COMPLETED
                         task.completed = True
+                    for pending_task in plan_result.task_list:
+                        if pending_task.status == TaskStatus.PENDING:
+                            pending_task.status = TaskStatus.RUNNING
+                            break
                     logger.info(
-                        f"Completed graph node '{node_id}' for store '{store_id}'"
+                        f"Completed graph node '{node_id}' "
+                        f"(task_id={task.task_id if task is not None else 'unknown'}) "
+                        f"for store '{store_id}'"
                     )
         except Exception as error:
+            for task in plan_result.task_list:
+                if task.status == TaskStatus.RUNNING:
+                    task.status = TaskStatus.FAILED
             raise GraphExecutionError(
                 f"Graph execution failed for store '{store_id}': {error}"
             ) from error
@@ -69,6 +84,7 @@ class GraphExecutor:
             f"Completed {completed_count}/{len(plan_result.task_list)} task(s)"
         )
         return GraphExecutionResult(
+            run_id=run_id,
             final_state=accumulated_state,
             task_list=plan_result.task_list,
             worker_statements=worker_statements,

@@ -5,6 +5,7 @@ from typing import Any
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from src.agent_manager.schemas import ResultOutput, StoreContext
+from src.agent_manager.tracking import stage_execution_context
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.settings import Settings, settings
@@ -66,12 +67,13 @@ class ResultManager:
             f"({len(changes.modified_files)} changed file(s))"
         )
         try:
-            result = await self._llm.invoke_loop(
-                messages=messages,
-                tools=self._tools,
-                output_schema=ResultOutput,
-                store_id=context.store_id,
-            )
+            with stage_execution_context("result"):
+                result = await self._llm.invoke_loop(
+                    messages=messages,
+                    tools=self._tools,
+                    output_schema=ResultOutput,
+                    store_id=context.store_id,
+                )
         except Exception as error:
             raise ResultManagerError(
                 f"ResultManager LLM invocation failed for store {context.store_id}: {error}"

@@ -50,7 +50,7 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 
 ### OpenRouter LLM
 - **SDK:** `langchain-openrouter` (official `ChatOpenRouter` integration)
-- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=10, store_id=None)` to run tool-calling reasoning loops (setting the async-safe `store_id` execution context via `ContextVar` when provided). Factory function `get_openrouter_llm()` constructs from settings.
+- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=10, store_id=None)` to run tool-calling reasoning loops (setting the async-safe `store_id` execution context via `ContextVar` when provided). Each `invoke_loop` execution generates a UUID `agent_run_id` (stored on `last_run` and registered with any active `RunTracker`), and each tool call generates a UUID `action_id`, human-readable `action_title`, and `action_state` (`running` → `completed` / `failed`). Factory function `get_openrouter_llm()` constructs from settings.
 - **Settings:** Configured via `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in `src/settings.py`.
 
 ---
@@ -108,10 +108,10 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 - `loader.py`: `PromptLoader` static utility to read prompt files from the prompt directory, plus `SKILL_PROMPT_MAP` mapping skill name keys (`uiux_designer`, `web_developer`) to their markdown prompt files via `PromptLoader.load_skill(skill_name)`.
 
 ### Agent Manager (`src/agent_manager/manager.py`)
-`AgentManager` coordinates the full lifecycle for a store:
+`AgentManager` coordinates the full lifecycle for a store, creating a `RunTracker` with a UUID `run_id` per job (`get_job_run_state(job_id)` / `get_run_state(run_id)`) and propagating it via `run_tracker_context`:
 1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction, and copies `web_stores/store-{id}/environments/development/.env` into `workspace/store-{id}/repository/.env`.
 2. **Context Build:** Delegates to `ContextBuilder`.
-3. **Workflow Planning:** Delegates to `Planner`.
+3. **Workflow Planning:** Delegates to `Planner` (registering the resulting `task_list` with `RunTracker`).
 4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph, keeping the returned `worker_statements` in memory (`_job_statements`) keyed by `job_id` for the duration of that job's `run` call.
 5. **Verification:** Delegates to `VerificationManager` after graph execution to verify modified files using `git diff`, `changelog.md`, and the job's held `worker_statements`.
 6. **Result Finalization:** Delegates to `ResultManager` after verification to update `changelog.md` and `architecture.md` (if required) using the held `worker_statements` and repository git changes, then commits all changes to git.
@@ -145,19 +145,28 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 ### Graph Executor (`src/agent_manager/graph_executor.py`)
 `GraphExecutor` compiles and runs the LangGraph `StateGraph` produced by `Planner`:
 - **Execution:** Streams node updates asynchronously via `compiled_graph.astream(..., stream_mode="updates")`.
-- **State & Task Tracking:** Accumulates state updates across stages (extracting `WORKER_STATEMENT_STATE_KEY` into `worker_statements` without polluting `final_state`) and updates each corresponding `Task` in `task_list` to `TaskStatus.COMPLETED` (`completed=True`) upon node completion.
-- **Output:** Returns `GraphExecutionResult(final_state=..., task_list=..., worker_statements=...)`. Raises `GraphExecutionError` on missing graph or execution failure.
+- **State & Task Tracking:** Maps tasks by `node_id`, marks tasks `TaskStatus.RUNNING` while active, accumulates state updates across stages (extracting `WORKER_STATEMENT_STATE_KEY` into `worker_statements` without polluting `final_state`), updates each corresponding `Task` in `task_list` to `TaskStatus.COMPLETED` (`completed=True`) upon node completion, and marks active tasks `TaskStatus.FAILED` on error.
+- **Output:** Returns `GraphExecutionResult(run_id=..., final_state=..., task_list=..., worker_statements=...)`. Raises `GraphExecutionError` on missing graph or execution failure.
+
+### Run, Task, and Action Tracking (`src/agent_manager/tracking.py`)
+- `RunTracker`: Maintains in-memory `JobRunState` for each job run (`run_id`), tracking `Task` progress, `AgentRunRecord` instances (`agent_run_id` per `invoke_loop` execution), and `ActionRecord` instances (`action_id`, `action_state`, `action_title` per tool call).
+- `ContextVar` helpers (`run_tracker_context`, `task_execution_context`, `stage_execution_context`) propagate active tracking context across async stages without coupling worker signatures.
+- `build_action_title(tool_name, args)`: Generates human-readable action titles from `ToolName` and primary tool arguments.
 
 ### Agent Manager Schemas (`src/agent_manager/schemas.py`)
 - `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.
 - `SkillName`: StrEnum with `UIUX_DESIGNER = "uiux_designer"` and `WEB_DEVELOPER = "web_developer"`.
 - `WorkflowNode`: Single graph node descriptor with `node_id`, `name`, `skill: SkillName`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`.
 - `WorkflowPlan`: Wrapper holding the ordered list of `WorkflowNode` objects returned by the Planner LLM.
-- `TaskStatus`: StrEnum with `PENDING = "pending"` and `COMPLETED = "completed"`.
-- `Task`: Task model transformed from `WorkflowNode` carrying `task_id`, `name`, `skill: SkillName`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
+- `TaskStatus`: StrEnum with `PENDING = "pending"`, `RUNNING = "running"`, `COMPLETED = "completed"`, and `FAILED = "failed"`.
+- `ActionState`: StrEnum with `RUNNING = "running"`, `COMPLETED = "completed"`, and `FAILED = "failed"`.
+- `Task`: Task model transformed from `WorkflowNode` carrying a generated UUID `task_id`, `node_id`, `name`, `skill: SkillName`, `work_context`, `input_context_keys`, `output_context_keys`, `depends_on`, `status: TaskStatus`, and `completed: bool`.
+- `ActionRecord`: Tool call tracking DTO carrying `action_id` (UUID), `agent_run_id`, `tool_name`, `action_title`, `action_state: ActionState`, and `error`.
+- `AgentRunRecord`: Agent loop tracking DTO carrying `agent_run_id` (UUID), `job_run_id`, `task_id`, `stage`, `status: TaskStatus`, and `actions: list[ActionRecord]`.
+- `JobRunState`: Job-level tracking DTO carrying `run_id` (UUID), `job_id`, `store_id`, `status: TaskStatus`, `tasks: list[Task]`, `agent_runs: list[AgentRunRecord]`, and `actions: list[ActionRecord]`.
 - `PlanResult`: Envelope containing `graph` (`StateGraph`) and `task_list` (`list[Task]`). Supports iterable unpacking (`graph, tasks = result`).
 - `NodeOutput`: Structured output schema for `AgentWorker` containing `outputs: dict[str, str]` and `summary: str`.
-- `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `final_state: dict[str, Any]`, `task_list: list[Task]`, and `worker_statements: list[str]`.
+- `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `run_id: str`, `final_state: dict[str, Any]`, `task_list: list[Task]`, and `worker_statements: list[str]`.
 - `VerificationResult`: Structured output schema for `VerificationManager` containing `passed: bool`, `issues: list[str]`, and `summary: str`.
 - `ResultOutput`: Structured output schema for `ResultManager` containing `changelog: str`, `architecture: str | None`, and `commit_message: str`.
 
@@ -291,7 +300,8 @@ web_builder/
 │   │   ├── graph_executor.py      # GraphExecutor: compiles and executes LangGraph StateGraph
 │   │   ├── manager.py             # AgentManager: workspace bootstrap, context build, planning, execution
 │   │   ├── planner.py             # Planner: LLM call → WorkflowPlan → LangGraph StateGraph
-│   │   └── schemas.py             # StoreContext, WorkflowNode, WorkflowPlan, Task, PlanResult, NodeOutput, GraphExecutionResult DTOs
+│   │   ├── schemas.py             # StoreContext, WorkflowNode, WorkflowPlan, Task, PlanResult, NodeOutput, GraphExecutionResult, tracking DTOs
+│   │   └── tracking.py            # RunTracker, ContextVar helpers, and build_action_title
 │   ├── config/                    # Infrastructure and client connection configurations
 │   │   ├── __init__.py            # Config module exports
 │   │   ├── exa.py                 # Exa API configuration and async client provider

@@ -1,4 +1,5 @@
 import unittest
+from uuid import UUID
 
 from langgraph.graph import StateGraph
 
@@ -32,12 +33,14 @@ class TestPlannerLive(unittest.IsolatedAsyncioTestCase):
 
         for task in result.task_list:
             self.assertTrue(task.task_id)
+            UUID(task.task_id)
+            self.assertTrue(task.node_id)
             self.assertTrue(task.name)
             self.assertTrue(task.work_context)
             self.assertEqual(task.status, TaskStatus.PENDING)
             self.assertEqual(task.status, "pending")
             self.assertFalse(task.completed)
-            self.assertEqual(task.node_id, task.task_id)
+            self.assertNotEqual(task.node_id, task.task_id)
 
         graph, tasks = result
         self.assertIs(graph, result.graph)
@@ -49,4 +52,4 @@ class TestPlannerLive(unittest.IsolatedAsyncioTestCase):
 
         graph_node_keys = set(result.graph.nodes.keys())
         for task in result.task_list:
-            self.assertIn(task.task_id, graph_node_keys)
+            self.assertIn(task.node_id, graph_node_keys)
