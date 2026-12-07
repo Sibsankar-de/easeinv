@@ -101,6 +101,8 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 - `planner-human.md`: Human message template holding the initial starter user prompt (`prompt`).
 - `verification-system.md`: System prompt for `VerificationManager` restricting verification scope to modified files, `changelog.md`, and graph execution worker statements.
 - `verification-human.md`: Human message template for `VerificationManager` carrying `prompt`, `worker_statements`, `modified_files`, and `git_diff`.
+- `result-system.md`: System prompt for `ResultManager` instructing it to update `changelog.md`, update `architecture.md` only when required, and produce a git commit message.
+- `result-human.md`: Human message template for `ResultManager` carrying `prompt`, `worker_statements`, `modified_files`, and `git_diff`.
 - `skills/uiux_designer.md`: Skill instructions for designing UI/UX updates and producing structured UI design specifications without modifying code.
 - `skills/web_developer.md`: Skill instructions for implementing UI designs from `uiux_designer` and handling all general coding and engineering tasks.
 - `loader.py`: `PromptLoader` static utility to read prompt files from the prompt directory, plus `SKILL_PROMPT_MAP` mapping skill name keys (`uiux_designer`, `web_developer`) to their markdown prompt files via `PromptLoader.load_skill(skill_name)`.
@@ -112,7 +114,8 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 3. **Workflow Planning:** Delegates to `Planner`.
 4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph, keeping the returned `worker_statements` in memory (`_job_statements`) keyed by `job_id` for the duration of that job's `run` call.
 5. **Verification:** Delegates to `VerificationManager` after graph execution to verify modified files using `git diff`, `changelog.md`, and the job's held `worker_statements`.
-6. **Workspace Finalization (`_save_workspace`):** Moves any `.env` in `workspace/store-{id}/repository/.env` back to `web_stores/store-{id}/environments/development/.env`, zips `workspace/store-{id}/repository/` (without `.env`), and uploads `repository.zip` to `web_stores/store-{id}/draft/repository.zip`.
+6. **Result Finalization:** Delegates to `ResultManager` after verification to update `changelog.md` and `architecture.md` (if required) using the held `worker_statements` and repository git changes, then commits all changes to git.
+7. **Workspace Finalization (`_save_workspace`):** Moves any `.env` in `workspace/store-{id}/repository/.env` back to `web_stores/store-{id}/environments/development/.env`, zips `workspace/store-{id}/repository/` (without `.env`), and uploads `repository.zip` to `web_stores/store-{id}/draft/repository.zip`.
 
 ### Context Builder (`src/agent_manager/context_builder.py`)
 `ContextBuilder` assembles a `StoreContext` by reading four files:
@@ -156,12 +159,19 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - `NodeOutput`: Structured output schema for `AgentWorker` containing `outputs: dict[str, str]` and `summary: str`.
 - `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `final_state: dict[str, Any]`, `task_list: list[Task]`, and `worker_statements: list[str]`.
 - `VerificationResult`: Structured output schema for `VerificationManager` containing `passed: bool`, `issues: list[str]`, and `summary: str`.
+- `ResultOutput`: Structured output schema for `ResultManager` containing `changelog: str`, `architecture: str | None`, and `commit_message: str`.
 
 ### Verification Manager (`src/agent_manager/verification_manager.py`)
 `VerificationManager` runs after `GraphExecutor` completes:
-- **Inputs:** Collects modified file names (`git diff --name-only`) and patch (`git diff`) from `workspace/store-{id}/repository/`, combined with `StoreContext` (`changelog`, `agent_guidelines`, `prompt`) and the held `worker_statements` from graph execution.
+- **Inputs:** Collects modified file names and patch via `GitTool.collect_changes(...)` from `resolve_repo_dir(store_id)` (`workspace/store-{id}/repository/`), combined with `StoreContext` (`changelog`, `agent_guidelines`, `prompt`) and the held `worker_statements` from graph execution.
 - **Execution:** Runs `OpenRouterLLM.invoke_loop(..., output_schema=VerificationResult)` with the configured tools to run tests and verify only the modified files against the changelog.
 - **Issue Handling:** Currently logs any reported issues or verification failures and drops them without failing the job.
+
+### Result Manager (`src/agent_manager/result_manager.py`)
+`ResultManager` runs after `VerificationManager` completes:
+- **Inputs:** Receives `StoreContext` and `AgentManager`'s held `worker_statements`, and collects changed files and `git diff` via `GitTool.collect_changes(...)` from `resolve_repo_dir(store_id)` (`workspace/store-{id}/repository/`).
+- **Execution:** Runs `OpenRouterLLM.invoke_loop(..., output_schema=ResultOutput)` to produce updated `changelog.md` content, optional updated `architecture.md` content (only when architectural updates are required), and a commit message.
+- **Documentation & Git Commit:** Writes `changelog.md` and (when provided) `architecture.md`, then stages and commits all pending changes via `GitTool.commit(...)` using `GIT_USER` from settings. Agent workers are prohibited from committing changes in git.
 
 ### Store Develop Worker (`src/workers/develop_worker.py`)
 `StoreDevelopWorker` implements `BaseJobWorker` for `WEB_BUILDER_STORE_DEVELOP` jobs. It instantiates `AgentManager` and calls `run(job)`, which returns `GraphExecutionResult` after executing the planned workflow graph.
@@ -237,6 +247,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
   - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
   - `src/tools/execute_python.py`: `ExecutePythonTool` executes inline Python 3.12 `code` directly inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/git.py`: `GitTool` registers reusable git actions (`status`, `diff`, `collect_changes`, `add`, `commit`) for internal codebase orchestration (`VerificationManager`, `ResultManager`) without exposing git commit capabilities to agent workers via MCP.
 
 ---
 

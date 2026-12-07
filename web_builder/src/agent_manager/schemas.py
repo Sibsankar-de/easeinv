@@ -104,3 +104,20 @@ class VerificationResult(BaseModel):
         default="",
         description="Short summary of the verification outcome.",
     )
+
+
+class ResultOutput(BaseModel):
+    changelog: str = Field(
+        description="Complete updated contents for changelog.md.",
+    )
+    architecture: str | None = Field(
+        default=None,
+        description=(
+            "Complete updated contents for architecture.md if architectural updates "
+            "are required, otherwise None."
+        ),
+    )
+    commit_message: str = Field(
+        default="chore: apply store updates",
+        description="Concise git commit message summarizing the changes.",
+    )

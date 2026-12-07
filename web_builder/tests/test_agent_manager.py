@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from src.agent_manager.manager import AgentManager
 from src.agent_manager.schemas import (
     GraphExecutionResult,
+    ResultOutput,
     StoreContext,
     VerificationResult,
 )
@@ -127,6 +128,9 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
         self.manager._verification_manager.verify = AsyncMock(
             return_value=VerificationResult(passed=True)
         )
+        self.manager._result_manager.finalize = AsyncMock(
+            return_value=ResultOutput(changelog="changelog")
+        )
 
         job = Job(
             job_id="job-200",
@@ -185,9 +189,18 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
                 worker_statements=["- Added `Footer.tsx`", "- Styled footer links"],
             )
         )
-        self.manager._verification_manager.verify = AsyncMock(
-            return_value=VerificationResult(passed=True)
-        )
+        call_order: list[str] = []
+
+        async def spy_verify(**kwargs: object) -> VerificationResult:
+            call_order.append("verify")
+            return VerificationResult(passed=True)
+
+        async def spy_finalize(**kwargs: object) -> ResultOutput:
+            call_order.append("finalize")
+            return ResultOutput(changelog="changelog")
+
+        self.manager._verification_manager.verify = AsyncMock(side_effect=spy_verify)
+        self.manager._result_manager.finalize = AsyncMock(side_effect=spy_finalize)
 
         observed_during_save: list[str] = []
         original_save = self.manager._save_workspace
@@ -218,6 +231,11 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
             context=context,
             worker_statements=["- Added `Footer.tsx`", "- Styled footer links"],
         )
+        self.manager._result_manager.finalize.assert_awaited_once_with(
+            context=context,
+            worker_statements=["- Added `Footer.tsx`", "- Styled footer links"],
+        )
+        self.assertEqual(call_order, ["verify", "finalize"])
         self.assertEqual(self.manager.get_job_statements("job-300"), [])
 
 

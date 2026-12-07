@@ -19,6 +19,8 @@ You are responsible for executing a single, designated stage in the store develo
    - Never output placeholder comments, stubbed implementations, or broken code.
 5. **Output Format**:
    - When concluding your stage, provide a structured output containing the dictionary of `outputs` mapping each required output context key to its resulting content, along with a `summary` in short markdown stating what changes you made.
+6. **Git Policy**:
+   - Never commit any changes in git (never run `git commit`).
 
 ## Store Context
 

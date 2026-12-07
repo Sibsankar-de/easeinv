@@ -3,7 +3,7 @@ from pathlib import Path
 from src.agent_manager.schemas import StoreContext
 from src.settings import Settings, settings
 from src.utils.logger import get_logger
-from src.utils.store import normalize_store_id
+from src.utils.store import normalize_store_id, resolve_repo_dir
 
 logger = get_logger(__name__)
 
@@ -21,8 +21,7 @@ class ContextBuilder:
         self._settings = app_settings
 
     async def build(self, store_id: str, prompt: str) -> StoreContext:
-        store_folder = normalize_store_id(store_id)
-        repo_dir = Path(self._settings.WORKSPACE_DIR).resolve() / store_folder / "repository"
+        repo_dir = resolve_repo_dir(store_id, self._settings.WORKSPACE_DIR)
 
         design = self._read_file(repo_dir / "design.md", "design.md", store_id)
         changelog = self._read_file(repo_dir / "changelog.md", "changelog.md", store_id)

@@ -1,10 +1,21 @@
 from pathlib import Path
 from botocore.client import BaseClient
 
+from src.settings import settings
+
 
 def normalize_store_id(store_id: str) -> str:
     cleaned = store_id.strip()
     return cleaned if cleaned.lower().startswith("store-") else f"store-{cleaned}"
+
+
+def resolve_repo_dir(
+    store_id: str,
+    workspace_dir: str | Path | None = None,
+) -> Path:
+    base_dir = workspace_dir if workspace_dir is not None else settings.WORKSPACE_DIR
+    store_folder = normalize_store_id(store_id)
+    return Path(base_dir).resolve() / store_folder / "repository"
 
 
 get_store_folder_name = normalize_store_id
