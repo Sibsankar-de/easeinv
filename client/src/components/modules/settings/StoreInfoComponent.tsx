@@ -1,13 +1,13 @@
 "use client";
 
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Select } from "@/components/ui/Select";
-import { Separator } from "@/components/ui/Separator";
-import { CurrencySelector } from "@/components/ui/CurrencySelector";
-import { FormSkeleton } from "@/components/ui/Skeleton";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { CurrencySelector } from "@/components/ui/currency-selector";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   selectCurrentStoreState,
@@ -133,7 +133,7 @@ export const StoreInfoComponent = () => {
             <Input
               id="storeName"
               value={formData.name}
-              onChange={(e) => handleFormDataChange("name", e)}
+              onValueChange={(e) => handleFormDataChange("name", e)}
               placeholder="Enter store name"
               disabled={isUpdating}
             />
@@ -169,14 +169,14 @@ export const StoreInfoComponent = () => {
             <Input
               id="website"
               value={formData.website}
-              onChange={(e) => handleFormDataChange("website", e)}
+              onValueChange={(e) => handleFormDataChange("website", e)}
               placeholder="www.business.com"
               disabled={isUpdating}
             />
           </div>
 
           {/* Section 2: Contact details */}
-          <Separator text="Contact details" className="col-span-2" />
+          <Separator text="Contact details" className="col-span-2 my-4" />
 
           <div className="space-y-1.5">
             <Label htmlFor="email">Contact Email</Label>
@@ -184,7 +184,7 @@ export const StoreInfoComponent = () => {
               id="email"
               type="email"
               value={formData.contactEmail}
-              onChange={(e) => handleFormDataChange("contactEmail", e)}
+              onValueChange={(e) => handleFormDataChange("contactEmail", e)}
               placeholder="contact@business.com"
               disabled={isUpdating}
               icon={<Mail size={18} />}
@@ -197,7 +197,7 @@ export const StoreInfoComponent = () => {
               id="phone"
               type="tel"
               value={formData.contactNo}
-              onChange={(e) => handleFormDataChange("contactNo", e)}
+              onValueChange={(e) => handleFormDataChange("contactNo", e)}
               placeholder="+91 (555) 000-0000"
               disabled={isUpdating}
               icon={<Phone size={18} />}
@@ -205,14 +205,14 @@ export const StoreInfoComponent = () => {
           </div>
 
           {/* Section 3: Address & Location */}
-          <Separator text="Address & Location" className="col-span-2" />
+          <Separator text="Address & Location" className="col-span-2 my-4" />
 
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="address">Address</Label>
             <Input
               id="address"
               value={formData.addressLine}
-              onChange={(e) => handleFormDataChange("addressLine", e)}
+              onValueChange={(e) => handleFormDataChange("addressLine", e)}
               placeholder="e.g., Street address, P.O. box, company name"
               disabled={isUpdating}
             />
@@ -223,7 +223,7 @@ export const StoreInfoComponent = () => {
             <Input
               id="city"
               value={formData.city}
-              onChange={(e) => handleFormDataChange("city", e)}
+              onValueChange={(e) => handleFormDataChange("city", e)}
               placeholder="Enter city"
               disabled={isUpdating}
             />
@@ -234,7 +234,7 @@ export const StoreInfoComponent = () => {
             <Input
               id="state"
               value={formData.state}
-              onChange={(e) => handleFormDataChange("state", e)}
+              onValueChange={(e) => handleFormDataChange("state", e)}
               placeholder="Enter state"
               disabled={isUpdating}
             />
@@ -245,7 +245,7 @@ export const StoreInfoComponent = () => {
             <Input
               id="zipCode"
               value={formData.zipCode}
-              onChange={(e) => handleFormDataChange("zipCode", e)}
+              onValueChange={(e) => handleFormDataChange("zipCode", e)}
               placeholder="Enter zip code"
               disabled={isUpdating}
             />
@@ -266,14 +266,14 @@ export const StoreInfoComponent = () => {
           </div>
 
           {/* Section 4: Legal & Registration */}
-          <Separator text="Legal & Registration" className="col-span-2" />
+          <Separator text="Legal & Registration" className="col-span-2 my-4" />
 
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="taxId">Tax ID / Business Registration Number</Label>
             <Input
               id="taxId"
               value={formData.registrationNumber}
-              onChange={(e) => handleFormDataChange("registrationNumber", e)}
+              onValueChange={(e) => handleFormDataChange("registrationNumber", e)}
               placeholder="e.g., 12-3456789"
               disabled={isUpdating}
             />

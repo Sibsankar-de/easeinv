@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Select } from "@/components/ui/Select";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   ShippingRuleDto,
   ShippingRuleType,
@@ -218,7 +218,7 @@ export const ShippingRuleModal: React.FC<ShippingRuleModalProps> = ({
           <Input
             placeholder="e.g. Standard Delivery, Free Shipping Over ₹500"
             value={formData.name}
-            onChange={(val) => handleInputChange("name", val)}
+            onValueChange={(val) => handleInputChange("name", val)}
             isInvalid={!!errors.name}
             errorMessage={errors.name}
             disabled={isSaving}
@@ -245,7 +245,7 @@ export const ShippingRuleModal: React.FC<ShippingRuleModalProps> = ({
                 type="number"
                 placeholder="0"
                 value={formData.minValue}
-                onChange={(val) => handleInputChange("minValue", val)}
+                onValueChange={(val) => handleInputChange("minValue", val)}
                 isInvalid={!!errors.minValue}
                 errorMessage={errors.minValue}
                 disabled={isSaving}
@@ -258,7 +258,7 @@ export const ShippingRuleModal: React.FC<ShippingRuleModalProps> = ({
                 type="number"
                 placeholder="No limit (∞)"
                 value={formData.maxValue}
-                onChange={(val) => handleInputChange("maxValue", val)}
+                onValueChange={(val) => handleInputChange("maxValue", val)}
                 isInvalid={!!errors.maxValue}
                 errorMessage={errors.maxValue}
                 disabled={isSaving}
@@ -273,12 +273,12 @@ export const ShippingRuleModal: React.FC<ShippingRuleModalProps> = ({
             type="number"
             placeholder="0.00 (Enter 0 for Free Shipping)"
             value={formData.rate}
-            onChange={(val) => handleInputChange("rate", val)}
+            onValueChange={(val) => handleInputChange("rate", val)}
             isInvalid={!!errors.rate}
             errorMessage={errors.rate}
             disabled={isSaving}
           />
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Enter 0 to offer free shipping for this rule.
           </p>
         </div>

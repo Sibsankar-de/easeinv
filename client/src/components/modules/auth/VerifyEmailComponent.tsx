@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
 import { Loader } from "@/components/ui/loader";
 import { CheckCircle2, XCircle, Mail, ArrowRight } from "lucide-react";
 import api from "@/configs/axios-config";
@@ -48,16 +48,16 @@ export const VerifyEmailComponent = ({ token }: { token?: string }) => {
         <div className="flex flex-col items-center py-6">
           <div className="relative flex items-center justify-center mb-6">
             <Loader
-              className="border-indigo-100 border-t-indigo-600"
+              className="border-primary/15 border-t-primary"
               size={64}
               stroke={4}
             />
-            <Mail className="absolute w-6 h-6 text-indigo-600 animate-pulse" />
+            <Mail className="absolute w-6 h-6 text-primary animate-pulse" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
             Verifying Email
           </h2>
-          <p className="text-gray-500 max-w-sm">
+          <p className="text-muted-foreground max-w-sm">
             Please wait while we confirm your email verification details...
           </p>
         </div>
@@ -65,14 +65,14 @@ export const VerifyEmailComponent = ({ token }: { token?: string }) => {
 
       {status === "success" && (
         <div className="flex flex-col items-center py-6">
-          <div className="bg-green-50 p-4 rounded-full mb-6">
-            <CheckCircle2 className="w-14 h-14 text-green-500" />
+          <div className="bg-success/5 p-4 rounded-full mb-6">
+            <CheckCircle2 className="w-14 h-14 text-success" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
             Verification Complete
           </h2>
-          <p className="text-green-600 font-semibold mb-3">{message}</p>
-          <p className="text-gray-500 mb-8 max-w-sm">
+          <p className="text-success font-semibold mb-3">{message}</p>
+          <p className="text-muted-foreground mb-8 max-w-sm">
             Your account is now fully active. You can proceed to your profile
             page.
           </p>
@@ -87,14 +87,14 @@ export const VerifyEmailComponent = ({ token }: { token?: string }) => {
 
       {status === "error" && (
         <div className="flex flex-col items-center py-6">
-          <div className="bg-red-50 p-4 rounded-full mb-6">
-            <XCircle className="w-14 h-14 text-red-500" />
+          <div className="bg-destructive/5 p-4 rounded-full mb-6">
+            <XCircle className="w-14 h-14 text-destructive" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
             Verification Failed
           </h2>
-          <p className="text-red-500 font-semibold mb-3">{message}</p>
-          <p className="text-gray-500 mb-8 max-w-sm">
+          <p className="text-destructive font-semibold mb-3">{message}</p>
+          <p className="text-muted-foreground mb-8 max-w-sm">
             Make sure you copied the full link or request a new verification
             email from your profile/dashboard.
           </p>

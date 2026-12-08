@@ -45,7 +45,7 @@ export default function CompanyStory() {
               </div>
 
               <div className="p-5 bg-background border border-border/40 rounded-xl space-y-3 shadow-xs">
-                <div className="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                   <Compass className="w-5 h-5" />
                 </div>
                 <h4 className="font-bold text-sm text-foreground">Our Focus</h4>

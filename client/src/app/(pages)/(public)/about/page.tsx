@@ -1,7 +1,7 @@
 import React from "react";
 import { TopNav } from "@/components/modules/onboarding/landing-page/TopNav";
 import { Footer } from "@/components/layout/Footer";
-import PageHeader from "@/components/ui/PageHeader";
+import PageHeader from "@/components/ui/page-header";
 import CompanyStory from "@/components/modules/onboarding/about/CompanyStory";
 import StatsSection from "@/components/modules/onboarding/about/StatsSection";
 import ValuesSection from "@/components/modules/onboarding/about/ValuesSection";
@@ -30,7 +30,7 @@ export default function AboutPage() {
           title={
             <>
               Pioneering the Next Generation of{" "}
-              <span className="text-transparent bg-clip-text bg-linear-to-r from-primary to-indigo-500">
+              <span className="text-primary">
                 Business Commerce
               </span>
             </>

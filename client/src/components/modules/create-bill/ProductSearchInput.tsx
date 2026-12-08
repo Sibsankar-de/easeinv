@@ -6,14 +6,14 @@ import {
   selectInventoryState,
 } from "@/store/features/inventorySlice";
 import { ProductDto } from "@/types/dto/productDto";
-import { SelectableItem } from "@/components/ui/SelectableInputDropdown";
+import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
 import { calculatePrice } from "@/utils/price-calculator";
 import { convertUnit } from "@/utils/conversion";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { useEffect, useRef, useState } from "react";
-import { SearchableInput } from "@/components/ui/SearchableInput";
+import { SearchableInput } from "@/components/ui/searchable-input";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import {
   StockStatusBadgeVariantMap,
   StockStatusMap,
@@ -98,7 +98,7 @@ export function ProductSearchInput({
                   {StockStatusMap[p.stockStatus]}
                 </Badge>
               </div>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-muted-foreground">
                 {p.sku}
                 {p.mrp !== null && p.mrp !== undefined && p.mrp > 0 && (
                   <span className="ml-2 font-normal">
@@ -109,7 +109,7 @@ export function ProductSearchInput({
               </p>
             </div>
             <div className="font-normal text-right">
-              <p className="text-green-800 text-sm">
+              <p className="text-success text-sm">
                 {currencySymbol}
                 {
                   calculatePrice(1, p.pricePerQuantity, {

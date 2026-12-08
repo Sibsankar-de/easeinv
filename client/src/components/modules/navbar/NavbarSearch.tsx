@@ -1,22 +1,36 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppRouter as useRouter } from "@/hooks/useAppRouter";
-import { FileText, Layout, ExternalLink } from "lucide-react";
+import { CornerDownLeft, FileText, Layout } from "lucide-react";
 import Fuse from "fuse.js";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { searchIndex, SearchIndexItem } from "@/constants/searchIndex";
 import {
   SelectableInputDropdown,
   SelectableItem,
-} from "../../ui/SelectableInputDropdown";
-import { cn } from "../../utils";
-import { SearchIcon } from "@/components/ui/SearchInput";
+} from "@/components/ui/selectable-input-dropdown";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Badge } from "@/components/ui/badge";
+import { SearchIcon } from "@/components/ui/search-input";
 
 export const NavbarSearch = () => {
   const router = useRouter();
   const { storeId, navigate } = useStoreNavigation();
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Ctrl/⌘ + K focuses the search field.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Filter index based on whether we are in a store context
   const filteredIndex = useMemo(() => {
@@ -55,42 +69,40 @@ export const NavbarSearch = () => {
       getLabel={(item) => item.title}
       onSelect={handleSelect}
       onChange={setQuery}
+      emptyMessage="No matching pages"
       inputProps={{
-        placeholder: "Search pages (e.g. dashboard, invoices)...",
+        ref: inputRef,
+        placeholder: "Search pages…",
         icon: <SearchIcon />,
-        className: "bg-gray-50/50",
+        suffix: (
+          <KbdGroup className="max-lg:hidden">
+            <Kbd>Ctrl</Kbd>
+            <Kbd>K</Kbd>
+          </KbdGroup>
+        ),
+        inputClass: "bg-muted/40",
       }}
     >
       {(items) =>
         items.map((item, index) => (
-          <SelectableItem
-            key={item.path}
-            item={item}
-            index={index}
-            className={cn(
-              "px-4 py-3  overflow-hidden",
-              "w-full flex items-start gap-3 hover:bg-indigo-50 transition-colors",
-            )}
-          >
-            <div className="mt-0.5 p-1.5 bg-gray-100 rounded-lg text-gray-500 group-hover:bg-indigo-100 group-hover:text-indigo-600 transition-colors">
-              {item.isStorePage ? <Layout size={16} /> : <FileText size={16} />}
-            </div>
-            <div className="flex-1 min-w-0">
+          <SelectableItem key={item.path} item={item} index={index}>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+              {item.isStorePage ? <Layout /> : <FileText />}
+            </span>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <p className="text-sm font-medium text-gray-900 truncate">
-                  {item.title}
-                </p>
+                <p className="truncate text-sm font-medium">{item.title}</p>
                 {item.isStorePage && (
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded uppercase tracking-tighter">
+                  <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                     Store
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <p className="text-xs text-gray-500 truncate mt-0.5">
+              <p className="truncate text-xs text-muted-foreground">
                 {item.description}
               </p>
             </div>
-            <ExternalLink size={14} className="text-gray-600 self-center" />
+            <CornerDownLeft className="size-3.5 text-muted-foreground opacity-0 in-data-highlighted:opacity-100" />
           </SelectableItem>
         ))
       }

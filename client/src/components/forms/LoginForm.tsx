@@ -2,16 +2,16 @@
 
 import React, { useContext, useState } from "react";
 import { Lock, Mail } from "lucide-react";
-import { Label } from "../ui/Label";
-import { Input } from "../ui/Input";
-import { Button } from "../ui/Button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import AuthContext from "@/contexts/AuthContext";
 import { toast } from "@/utils/toast";
-import { Separator } from "../ui/Separator";
+import { Separator } from "@/components/ui/separator";
 import { GoogleIcon } from "../icons/GoogleIcon";
-import { TextLink } from "../ui/TextLink";
+import { TextLink } from "@/components/ui/text-link";
 import { useTurnstile } from "@/hooks/useTurnstile";
-import { TurnstileWidget } from "../ui/TurnstileWidget";
+import { TurnstileWidget } from "@/components/ui/turnstile-widget";
 
 export const LoginForm = () => {
   const { loginUser, loginWithGoogle } = useContext(AuthContext)!;
@@ -66,7 +66,7 @@ export const LoginForm = () => {
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-8">
+    <div className="bg-card rounded-xl shadow-xl p-8 ring-1 ring-foreground/10">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -84,9 +84,9 @@ export const LoginForm = () => {
               id="email"
               type="email"
               value={formData.email}
-              onChange={(e) => handleFormData("email", e)}
+              onValueChange={(e) => handleFormData("email", e)}
               placeholder="Enter your email"
-              icon={<Mail className="w-5 h-5 text-gray-400" />}
+              icon={<Mail className="w-5 h-5 text-muted-foreground/80" />}
               required
               disabled={isLoading || isGoogleLoading}
             />
@@ -103,9 +103,9 @@ export const LoginForm = () => {
               id="password"
               type={"password"}
               value={formData.password}
-              onChange={(e) => handleFormData("password", e)}
+              onValueChange={(e) => handleFormData("password", e)}
               placeholder="Enter your password"
-              icon={<Lock className="w-5 h-5 text-gray-400" />}
+              icon={<Lock className="w-5 h-5 text-muted-foreground/80" />}
               required
               disabled={isLoading || isGoogleLoading}
             />

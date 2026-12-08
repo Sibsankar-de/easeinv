@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import { Copy, Check } from "lucide-react";
-import { Button } from "../../ui/Button";
-import { cn } from "@/components/utils";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 
 interface CopyButtonProps {
   text: string;
@@ -28,14 +28,14 @@ export function CopyButton({ text }: CopyButtonProps) {
       variant="none"
       onClick={handleCopy}
       className={cn(
-        "p-1.5 border border-slate-800 bg-slate-900/80 rounded-md",
-        "hover:bg-slate-800 text-slate-400 hover:text-slate-100",
+        "p-1.5 border border-code-border bg-code/80 rounded-md",
+        "hover:bg-code-border text-code-muted hover:text-code-foreground",
       )}
       tooltip={copied ? "Copied!" : "Copy code"}
       aria-label="Copy code snippet"
     >
       {copied ? (
-        <Check className="w-4 h-4 text-emerald-400" />
+        <Check className="w-4 h-4 text-chart-2" />
       ) : (
         <Copy className="w-4 h-4" />
       )}

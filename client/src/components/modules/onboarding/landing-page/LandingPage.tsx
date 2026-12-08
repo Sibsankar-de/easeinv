@@ -8,7 +8,7 @@ import BenefitsGrid from "./BenefitsGrid";
 import Testimonials from "./Testimonials";
 import FaqSection from "./FaqSection";
 import CtaBanner from "./CtaBanner";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 
 export const LandingPage = () => {
   return (

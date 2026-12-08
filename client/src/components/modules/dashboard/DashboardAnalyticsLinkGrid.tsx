@@ -2,7 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { ElementType } from "react";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 
 export type AnalyticsLink = {
   title: string;

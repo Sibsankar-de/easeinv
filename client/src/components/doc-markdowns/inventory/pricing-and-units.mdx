@@ -1,0 +1,60 @@
+# Pricing & units
+
+Pricing in EaseInv is built from three things: the **base unit** stock is counted in, the **buying price** per base unit, and one or more **selling-price tiers**. **Unit groups** add pack sizes on top.
+
+---
+
+## Base unit and buying price
+
+In the product form's **Pricing** section:
+
+| Field | Meaning |
+| :--- | :--- |
+| **Buying price** | Your cost for **1 base unit**. Used for profit and margin. |
+| **MRP** | Optional maximum retail price, shown for reference. |
+| **Base unit** | The unit stock is counted in — built-in units (e.g. `Pcs`, `Kg`, `Ltr`) plus your custom units. |
+
+> [!IMPORTANT]
+> Choose the base unit first. Price tiers, stock quantities and unit groups are all expressed relative to it.
+
+---
+
+## Selling-price tiers
+
+The **Selling prices** section supports quantity-based pricing. This allows you to sell the same product at different price rates depending on the bulk amount.
+
+For example, a soda can might be sold for:
+* `$2` per `1 PCS`
+* `$20` per `12 PCS` (case)
+
+### How margins are calculated
+For each price breakdown row, the system calculates and displays the margin percentage automatically:
+
+1. **Cost Per Item**: The unit selling price is computed as:
+   `Cost Per Item = Selling Price / Breakdown Quantity`
+2. **Profit Margin**: The profit margin percentage is calculated relative to your **Buying Price**:
+   `Profit Margin (%) = ((Cost Per Item - Buying Price Per Item) / Buying Price Per Item) * 100`
+
+The margin indicator is dynamically updated in the UI:
+* **Green**: Positive margin (Profit).
+* **Red**: Negative margin (Loss).
+
+Add a tier with the **+** button; each tier shows its margin badge as you type.
+
+---
+
+## Unit groups
+
+Unit groups let you stock in one unit and sell in packs — for example *1 Box = 12 Pcs*.
+
+1. In the product form's **Unit groups** section, click **Add new Group**.
+2. Choose the group's **unit** (e.g. `Box`) and enter how many **base units** it contains (the multiplier, e.g. `12`).
+3. Save. The group's unit becomes available in **Selling prices** tiers and when billing the product.
+
+When you bill 2 Boxes of a product with *1 Box = 12 Pcs*, 24 Pcs are deducted from stock.
+
+---
+
+## Custom units
+
+Need a unit that isn't built in (e.g. `PKT`, `Dozen`)? Add it under **Settings → Inventory → Custom units**. It then appears as a base unit option and in unit groups.

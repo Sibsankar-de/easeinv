@@ -1,68 +1,69 @@
 "use client";
 
-import React from "react";
 import { ApiParam } from "@/lib/api-explorer/endpoints";
-import { Input } from "@/components/ui/Input";
-import { SpreadText } from "@/components/ui/SpreadText";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 
-interface QueryParamInputsProps {
-  params?: ApiParam[];
+interface ParamsTableProps {
+  title: string;
+  params: ApiParam[];
   values: Record<string, string>;
   onChange: (name: string, value: string) => void;
 }
 
-export function QueryParamInputs({
-  params,
-  values,
-  onChange,
-}: QueryParamInputsProps) {
-  if (!params || params.length === 0) {
-    return (
-      <div className="p-4 bg-slate-50 border border-border rounded-xl text-center">
-        <span className="text-xs text-muted-foreground font-medium">
-          No query parameters for this endpoint.
-        </span>
-      </div>
-    );
-  }
+/** Editable parameter table (shadcn Table) for path and query params. */
+export function ParamsTable({ title, params, values, onChange }: ParamsTableProps) {
+  if (params.length === 0) return null;
 
   return (
-    <div className="border border-border rounded-xl overflow-hidden bg-white">
-      <div className="bg-slate-50 border-b border-border px-4 py-2">
-        <SpreadText tracking="widest" className="text-[10px] text-muted-foreground">
-          Query Parameters
-        </SpreadText>
-      </div>
-      <div className="p-3 divide-y divide-slate-100">
-        {params.map((p) => (
-          <div key={p.name} className="py-3 flex items-start gap-4">
-            <div className="w-2/5 flex flex-col font-mono shrink-0">
-              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                {p.name}
-                {p.required && (
-                  <span
-                    className="h-1.5 w-1.5 bg-rose-500 rounded-full"
-                    title="Required"
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground uppercase">{title}</p>
+      <div className="overflow-hidden rounded-lg ring-1 ring-foreground/10">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-[38%] px-3 text-xs">Parameter</TableHead>
+              <TableHead className="px-3 text-xs">Value</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {params.map((p) => (
+              <TableRow key={p.name} className="hover:bg-transparent">
+                <TableCell className="px-3 py-2.5 align-top whitespace-normal">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <code className="font-mono text-xs font-semibold">{p.name}</code>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {p.type}
+                    </span>
+                    {p.required && (
+                      <Badge variant="danger" className="h-4 px-1.5 text-[10px]">
+                        required
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{p.desc}</p>
+                </TableCell>
+                <TableCell className="px-3 py-2.5 align-top">
+                  <Input
+                    value={values[p.name] || ""}
+                    onValueChange={(v) => onChange(p.name, v)}
+                    placeholder={p.required ? `Enter ${p.name}` : "Optional"}
+                    aria-label={p.name}
+                    className="font-mono text-xs"
                   />
-                )}
-              </span>
-              <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
-                {p.type}
-              </span>
-              <span className="text-[10px] text-slate-500 leading-relaxed mt-1 font-sans font-normal">
-                {p.desc}
-              </span>
-            </div>
-            <div className="flex-1">
-              <Input
-                value={values[p.name] || ""}
-                onChange={(v) => onChange(p.name, v)}
-                placeholder={`Optional`}
-                className="font-mono text-xs h-8"
-              />
-            </div>
-          </div>
-        ))}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

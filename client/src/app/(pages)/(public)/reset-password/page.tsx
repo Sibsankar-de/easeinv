@@ -1,9 +1,9 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { ResetPasswordComponent } from "@/components/modules/auth/ResetPasswordComponent";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
+import { PrimaryBox } from "@/components/ui/primary-box";
 import { Loader } from "@/components/ui/loader";
-import { AppLogoFull } from "@/components/ui/AppLogo";
+import { AppLogoFull } from "@/components/ui/app-logo";
 
 export const metadata: Metadata = {
   title: "Reset Password",
@@ -29,12 +29,12 @@ export default async function ResetPasswordPage({
           <PrimaryBox className="max-w-md w-full mx-auto p-8 shadow-xl border-none text-center">
             <div className="flex flex-col items-center py-6">
               <Loader
-                className="border-indigo-100 border-t-indigo-600 mb-6"
+                className="border-primary/15 border-t-primary mb-6"
                 size={64}
                 stroke={4}
               />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Loading</h2>
-              <p className="text-gray-500">Preparing view...</p>
+              <h2 className="text-2xl font-bold text-foreground mb-2">Loading</h2>
+              <p className="text-muted-foreground">Preparing view...</p>
             </div>
           </PrimaryBox>
         }

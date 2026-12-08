@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 import { ProductForm } from "@/components/modules/inventory/ProductForm";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export const metadata: Metadata = {
   title: "Add Product",
@@ -11,19 +12,11 @@ export const metadata: Metadata = {
 export default function AddProductPage() {
   return (
     <StorePageContainer>
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <h1 className="text-gray-900 mb-1">Add new product</h1>
-              <p className="text-gray-600">
-                Add new product in your inventory.
-              </p>
-            </div>
-          </div>
-        </div>
-        <ProductForm formFor="create" />
-      </div>
+      <PageHeading
+        title="Add new product"
+        description="Add new product in your inventory."
+      />
+      <ProductForm formFor="create" />
     </StorePageContainer>
   );
 }

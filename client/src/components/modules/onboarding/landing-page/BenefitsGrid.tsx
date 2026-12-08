@@ -19,22 +19,22 @@ export default function BenefitsGrid() {
             {
               title: "Quantified Margins",
               desc: "Configure product purchase rates and billing sale prices to analyze profits accurately.",
-              icon: <TrendingUp className="w-5 h-5 text-green-500" />,
+              icon: <TrendingUp className="w-5 h-5 text-success" />,
             },
             {
               title: "Reduce Stockouts",
               desc: "Automated alert flags trigger immediately when active billing pushes quantities past warning thresholds.",
-              icon: <Clock className="w-5 h-5 text-amber-500" />,
+              icon: <Clock className="w-5 h-5 text-warning" />,
             },
             {
               title: "API-First Access",
               desc: "Integrate with third-party invoicing nodes or billing checkouts using secure developer API keys.",
-              icon: <Layers className="w-5 h-5 text-indigo-500" />,
+              icon: <Layers className="w-5 h-5 text-primary" />,
             },
           ].map((benefit, idx) => (
             <div
               key={idx}
-              className="bg-card border border-border/40 p-6 rounded-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
+              className="bg-card p-6 rounded-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between ring-1 ring-foreground/10"
             >
               <div className="w-10 h-10 rounded-lg bg-secondary/40 flex items-center justify-center mb-5 shrink-0">
                 {benefit.icon}

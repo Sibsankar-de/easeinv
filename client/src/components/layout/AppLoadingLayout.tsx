@@ -3,7 +3,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import Image from "next/image";
 import { ReactNode, useEffect, useState } from "react";
-import { cn } from "../utils";
+import { cn } from "@/utils/cn";
 
 export const AppLoadingLayout = ({ children }: { children: ReactNode }) => {
   const { isAuthChecking } = useAuth();
@@ -28,7 +28,7 @@ const AppLoader = () => (
   <div
     className={cn(
       "h-screen w-screen fixed top-0 left-0 z-100",
-      "flex items-center justify-center bg-white",
+      "flex items-center justify-center bg-card",
     )}
   >
     <Image

@@ -1,141 +1,148 @@
 "use client";
 
 import React from "react";
-import { HeaderNavbar } from "@/components/modules/navbar/Navbar";
-import { DocsSidebar } from "../modules/docs/DocsSidebar";
-import { DocsMobileNav } from "../modules/docs/DocsMobileNav";
-import { SidebarProvider } from "@/contexts/SidebarContext";
-import {
-  BookOpen,
-  Key,
-  Terminal,
-  Package,
-  Receipt,
-  Users,
-  ShoppingBag,
-  Truck,
-  ShieldCheck,
-  ArrowRight,
-} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { HeaderNavbar } from "@/components/modules/navbar/Navbar";
+import { DocsSidebar } from "@/components/modules/docs/DocsSidebar";
+import { OnThisPage } from "@/components/modules/docs/OnThisPage";
+import { DocsSearch } from "@/components/modules/docs/DocsSearch";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import {
+  allDocPages,
+  type DocSearchEntry,
+} from "@/constants/docs-nav";
 import { Footer } from "./Footer";
-import { cn } from "../utils";
+import { cn } from "@/utils/cn";
 
-interface DocPageInfo {
-  title: string;
-  description: string;
-  href: string;
-  icon: React.ComponentType<any>;
-}
-
-const docNavigationOrder: Record<string, DocPageInfo> = {
-  "/docs/introduction": {
-    title: "Inventory Management",
-    description: "Learn how to manage products, units, and stock tracking.",
-    href: "/docs/inventory",
-    icon: Package,
-  },
-  "/docs/inventory": {
-    title: "Billing & Invoices",
-    description:
-      "Learn how to draft invoices, print bills, and configure customizations.",
-    href: "/docs/billing",
-    icon: Receipt,
-  },
-  "/docs/billing": {
-    title: "Customer Management",
-    description: "Learn how to manage customer ledger, dues, and directories.",
-    href: "/docs/customers",
-    icon: Users,
-  },
-  "/docs/customers": {
-    title: "Order Management",
-    description: "Learn how to track order fulfillment, dispatches, and invoices.",
-    href: "/docs/orders",
-    icon: ShoppingBag,
-  },
-  "/docs/orders": {
-    title: "Shipping & Delivery Rates",
-    description:
-      "Configure shipping profiles, delivery zones, and custom rate rules.",
-    href: "/docs/shipping",
-    icon: Truck,
-  },
-  "/docs/shipping": {
-    title: "Access Control & Permissions",
-    description: "Manage team member permissions, roles, and store access.",
-    href: "/docs/access-control",
-    icon: ShieldCheck,
-  },
-  "/docs/access-control": {
-    title: "API Authentication",
-    description: "Configure secret API Keys to integrate third-party tools.",
-    href: "/docs/authentication",
-    icon: Key,
-  },
-  "/docs/authentication": {
-    title: "API Explorer Sandbox",
-    description:
-      "Interactively test and inspect API endpoints in your browser.",
-    href: "/docs/api",
-    icon: Terminal,
-  },
-  "/docs/api": {
-    title: "Back to Onboarding",
-    description: "Review the onboarding guide and system overview.",
-    href: "/docs/introduction",
-    icon: BookOpen,
-  },
-};
-
-export function DocPageLayout({ children }: { children: React.ReactNode }) {
+/**
+ * Documentation shell (design.md §4.5):
+ * sidebar · breadcrumb · article · "On this page" (≥ xl) · prev/next.
+ */
+export function DocPageLayout({
+  children,
+  searchIndex,
+}: {
+  children: React.ReactNode;
+  searchIndex: DocSearchEntry[];
+}) {
   const pathname = usePathname();
-  const nextPage = docNavigationOrder[pathname];
+  const index = allDocPages.findIndex((p) => p.href === pathname);
+  const page = index >= 0 ? allDocPages[index] : null;
+  const prev = index > 0 ? allDocPages[index - 1] : null;
+  const next = index >= 0 && index < allDocPages.length - 1 ? allDocPages[index + 1] : null;
+
+  const isHome = pathname === "/docs";
   const isApiExplorer = pathname === "/docs/api";
+  const showToc = !!page && !isApiExplorer;
 
   return (
-    <SidebarProvider>
-      <div className="flex h-screen overflow-hidden bg-white">
-        {/* Full-Height Docs Sidebar */}
-        <DocsSidebar />
+    <SidebarProvider className="h-svh overflow-hidden">
+      <DocsSidebar />
+      <SidebarInset className="min-w-0 overflow-hidden">
+        <HeaderNavbar
+          showLogo={false}
+          showSidebarTrigger
+          search={<DocsSearch index={searchIndex} />}
+        />
 
-        {/* Mobile Navigation Drawer */}
-        <DocsMobileNav />
+        <main
+          id="docs-scroll"
+          className="flex min-w-0 flex-1 flex-col justify-between overflow-y-auto scroll-smooth"
+        >
+          <div
+            className={cn(
+              "mx-auto w-full flex-1 px-5 pt-6 pb-12 md:px-10",
+              isApiExplorer || isHome ? "max-w-[96rem]" : "max-w-6xl",
+            )}
+          >
+            <div className={cn(showToc && "xl:grid xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-12")}>
+              <article className="min-w-0">
+                {page && (
+                  <Breadcrumb className="mb-6">
+                    <BreadcrumbList>
+                      <BreadcrumbItem>
+                        <BreadcrumbLink render={<Link href="/docs" />}>Docs</BreadcrumbLink>
+                      </BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem>{page.group}</BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                      {page.parent && (
+                        <>
+                          <BreadcrumbItem>
+                            <BreadcrumbLink render={<Link href={page.parent.href} />}>
+                              {page.parent.title}
+                            </BreadcrumbLink>
+                          </BreadcrumbItem>
+                          <BreadcrumbSeparator />
+                        </>
+                      )}
+                      <BreadcrumbItem>
+                        <BreadcrumbPage className="font-medium">{page.title}</BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </BreadcrumbList>
+                  </Breadcrumb>
+                )}
 
-        {/* Right Main Content Column */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <HeaderNavbar showLogo={false} />
+                <div data-doc-content>{children}</div>
 
-          <main className="flex-1 min-w-0 flex flex-col justify-between overflow-y-auto">
-            <div
-              className={cn(
-                "px-6 pb-8 pt-6 md:px-12 md:pb-10 flex-1 w-full mx-auto space-y-8",
-                isApiExplorer ? "max-w-[1400px]" : "max-w-5xl",
-              )}
-            >
-              <div>{children}</div>
-
-              {nextPage && (
-                <div className="pt-8 border-t border-border flex justify-end">
-                  <Link
-                    href={nextPage.href}
-                    className={cn(
-                      "group flex items-center gap-1.5",
-                      "text-sm font-semibold text-primary hover:text-indigo-700 transition-colors",
-                    )}
+                {page && (prev || next) && (
+                  <nav
+                    aria-label="Docs pagination"
+                    className="mt-14 grid gap-3 border-t pt-8 sm:grid-cols-2"
                   >
-                    <span>Read Next: {nextPage.title}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </div>
+                    {prev ? (
+                      <Link
+                        href={prev.href}
+                        className="group rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/40"
+                      >
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
+                          Previous
+                        </span>
+                        <span className="mt-1 block font-medium">{prev.title}</span>
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
+                    {next && (
+                      <Link
+                        href={next.href}
+                        className="group rounded-xl border bg-card p-4 text-right transition-colors hover:border-primary/40 hover:bg-accent/40"
+                      >
+                        <span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
+                          Next
+                          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                        <span className="mt-1 block font-medium">{next.title}</span>
+                      </Link>
+                    )}
+                  </nav>
+                )}
+              </article>
+
+              {showToc && (
+                <aside className="hidden xl:block">
+                  <div className="sticky top-6">
+                    <OnThisPage />
+                  </div>
+                </aside>
               )}
             </div>
+          </div>
 
-            <Footer />
-          </main>
-        </div>
-      </div>
+          <Footer />
+        </main>
+      </SidebarInset>
     </SidebarProvider>
   );
 }

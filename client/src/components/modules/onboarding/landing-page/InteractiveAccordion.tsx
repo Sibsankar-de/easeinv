@@ -20,7 +20,7 @@ export default function InteractiveAccordion({ faqItems }: InteractiveAccordionP
       {faqItems.map((faq, idx) => (
         <div
           key={idx}
-          className="bg-card border border-border/40 rounded-xl overflow-hidden transition-all duration-300"
+          className="bg-card rounded-xl overflow-hidden transition-all duration-300 ring-1 ring-foreground/10"
         >
           <button
             onClick={() => setOpenFaq(openFaq === idx ? null : idx)}

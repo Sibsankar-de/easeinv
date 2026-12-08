@@ -17,7 +17,7 @@ export default function StatsSection() {
       description:
         "SMEs, digital creators, and warehouse hubs managing inventory daily.",
       icon: Users2,
-      colorClass: "text-indigo-500 bg-indigo-500/10 border-indigo-500/20",
+      colorClass: "text-primary bg-primary/10 border-primary/20",
     },
     {
       value: "99.99%",
@@ -25,7 +25,7 @@ export default function StatsSection() {
       description:
         "Highly redundant database infrastructure built for peak business traffic.",
       icon: ShieldAlert,
-      colorClass: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
+      colorClass: "text-success bg-success/10 border-success/20",
     },
     {
       value: "140+",
@@ -33,7 +33,7 @@ export default function StatsSection() {
       description:
         "Compliant localized tax calculation engines and multi-currency formats.",
       icon: Globe2,
-      colorClass: "text-amber-500 bg-amber-500/10 border-amber-500/20",
+      colorClass: "text-warning bg-warning/10 border-warning/20",
     },
   ];
 
@@ -56,7 +56,7 @@ export default function StatsSection() {
             return (
               <div
                 key={index}
-                className="bg-card border border-border/40 rounded-2xl p-6 hover:border-primary/40 hover:-translate-y-1 transition-all duration-300 shadow-xs flex flex-col justify-between group"
+                className="bg-card rounded-xl p-6 hover:ring-primary/40 hover:-translate-y-1 transition-all duration-300 shadow-xs flex flex-col justify-between group ring-1 ring-foreground/10"
               >
                 <div className="space-y-4">
                   <div

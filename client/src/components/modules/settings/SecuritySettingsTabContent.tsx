@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useAppRouter as useRouter } from "@/hooks/useAppRouter";
 import { toast } from "@/utils/toast";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Trash2 } from "lucide-react";
 import {
   deleteStoreThunk,
@@ -16,7 +16,7 @@ import {
 } from "@/store/features/storeSlice";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { TabContent } from "@/components/ui/Tabs";
+import { TabContent } from "@/components/ui/tabs";
 
 export const SecuritySettingsTabContent = () => {
   const dispatch = useDispatch();
@@ -58,13 +58,13 @@ export const SecuritySettingsTabContent = () => {
 
   return (
     <TabContent tabId="security" className="space-y-6">
-      <PrimaryBox className="border-red-200 bg-red-50/10">
+      <PrimaryBox className="border-destructive/20 bg-destructive/5">
         <div className="flex flex-col gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-red-600 mb-1 font-sans">
+            <h3 className="text-lg font-semibold text-destructive mb-1 font-sans">
               Danger Zone
             </h3>
-            <p className="text-sm text-gray-600 font-sans">
+            <p className="text-sm text-muted-foreground font-sans">
               Permanently delete this store and all associated data including
               invoices, products, customers, and settings. This action is
               permanent and cannot be undone.
@@ -89,8 +89,8 @@ export const SecuritySettingsTabContent = () => {
         className="space-y-6 p-4 w-[90vw] sm:w-lg"
         header={<ModalHeader title="Delete Store Permanently" />}
       >
-        <p className="text-gray-600 mb-6 font-sans">
-          This action <strong className="text-red-500">cannot</strong> be
+        <p className="text-muted-foreground mb-6 font-sans">
+          This action <strong className="text-destructive">cannot</strong> be
           undone. This will permanently delete the store{" "}
           <strong className="font-semibold">{storeName}</strong> and all of its
           associated records.
@@ -98,14 +98,14 @@ export const SecuritySettingsTabContent = () => {
         <div className="mb-6">
           <Label className="font-sans">
             Type{" "}
-            <span className="text-red-400 font-semibold">
+            <span className="text-destructive font-semibold">
               {confirmationLine}
             </span>{" "}
             for confirmation.
           </Label>
           <Input
             placeholder={confirmationLine}
-            onChange={(e) => setConfInput(e)}
+            onValueChange={(e) => setConfInput(e)}
             value={confInput}
             isInvalid={confInput.length > 0 && confInput !== confirmationLine}
             disabled={isDeleting}

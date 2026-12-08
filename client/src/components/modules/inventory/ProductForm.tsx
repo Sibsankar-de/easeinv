@@ -1,24 +1,12 @@
 "use client";
 
-import { Input } from "../../ui/Input";
-import { Textarea } from "../../ui/Textarea";
-import { Label } from "../../ui/Label";
+import { Input } from "@/components/ui/input";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { CategorySelector } from "./CategorySelector";
-import { StockUnitInput } from "../../ui/StockUnitInput";
+import { StockUnitInput } from "@/components/ui/stock-unit-input";
 import { PriceBreakdownInput } from "./PriceBreakdownInput";
-import { Button } from "../../ui/Button";
-import {
-  CloudCheck,
-  Info,
-  Package,
-  ArrowLeft,
-  Image as ImageIcon,
-  Layers,
-  Coins,
-  Boxes,
-  ShieldCheck,
-  Receipt,
-} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CloudCheck, History, Image as ImageIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   PricePerQuantityType,
@@ -38,15 +26,13 @@ import { useParams } from "next/navigation";
 import { useAppRouter as useRouter } from "@/hooks/useAppRouter";
 import { toast } from "@/utils/toast";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { StockInput } from "@/components/ui/StockInput";
-import { Separator } from "@/components/ui/Separator";
-import { ToggleButton } from "@/components/ui/ToggleButton";
+import { StockInput } from "@/components/ui/stock-input";
+import { Separator } from "@/components/ui/separator";
 import { CategoryDto } from "@/types/dto/categoryDto";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { FormSkeleton } from "@/components/ui/Skeleton";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "../navbar/Navbar";
-import { IconTooltip } from "@/components/ui/IconTooltip";
 import descriptiveTooltip from "@/constants/descriptiveTooltip";
 import { ProductImageSection } from "./ProductImageSection";
 import { UnitGroupsSection } from "./UnitGroupsSection";
@@ -54,8 +40,17 @@ import { SelectOptionType } from "@/types/SelectType";
 import { convertUnit } from "@/utils/conversion";
 import { unitMap } from "@/constants/UnitMaps";
 import { formatDateStr } from "@/utils/formatDate";
-import { PriceInput } from "@/components/ui/PriceInput";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { PriceInput } from "@/components/ui/price-input";
+import { Card } from "@/components/ui/card";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import {
+  FormActions,
+  FormField,
+  FormLayout,
+  FormSection,
+  FormSwitch,
+  SummaryRow,
+} from "@/components/ui/form-layout";
 import { AppDispatch } from "@/store/store";
 
 interface ProductFormData {
@@ -282,393 +277,368 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setActionButtons, isLoading, isSubmitting, formData]);
 
+  /* ---------------------------- live summary ---------------------------- */
+  const baseUnitLabel = convertUnit(formData.stockUnit, storeSettings.customUnits);
+  const sellingPrices = formData.pricePerQuantity.map((p) => p.price);
+  const minPrice = sellingPrices.length ? Math.min(...sellingPrices) : null;
+  const maxPrice = sellingPrices.length ? Math.max(...sellingPrices) : null;
+  const margins = formData.pricePerQuantity
+    .map((p) => p.profitMargin)
+    .filter((m) => typeof m === "number" && !isNaN(m));
+  const avgMargin = margins.length
+    ? margins.reduce((a, b) => a + b, 0) / margins.length
+    : null;
+  const money = (v?: number | null) =>
+    v === null || v === undefined ? "—" : `${currencySymbol}${v.toLocaleString()}`;
+
+  const stockStatus: { label: string; variant: BadgeVariant } = !formData.trackInventory
+    ? { label: "Not tracked", variant: "secondary" }
+    : formData.totalStock <= 0
+      ? { label: "Out of stock", variant: "danger" }
+      : formData.alertThreshold > 0 && formData.totalStock <= formData.alertThreshold
+        ? { label: "Low stock", variant: "warning" }
+        : { label: "In stock", variant: "success" };
+
+  const coverImage = selectedImages[0]?.url;
+
   if (getStatus === "loading") {
-    return <FormSkeleton rows={6} />;
+    return (
+      <FormLayout aside={<FormSkeleton rows={3} />}>
+        <FormSkeleton rows={6} />
+      </FormLayout>
+    );
   }
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* 1. Basic Details */}
-      <Card>
-        <CardHeader
-          icon={<Package className="w-5 h-5 text-indigo-600" />}
-          title="Basic Details"
-        />
-
-        <div className="space-y-5">
-          <div>
-            <Label
-              htmlFor="name"
-              className="block text-gray-700 mb-1.5"
-              required
-            >
-              Product Name
-            </Label>
-            <Input
-              placeholder="Enter product name"
-              id="name"
-              value={formData.name}
-              onChange={(e) => handleFormData("name", e)}
-              disabled={isLoading}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <Label
-                htmlFor="sku"
-                className="block text-gray-700 mb-1.5"
-                required
-              >
-                Product SKU
-              </Label>
-              <Input
-                placeholder="Enter sku"
-                id="sku"
-                value={formData.sku}
-                onChange={(e) => handleFormData("sku", e)}
-                disabled={isLoading}
-              />
+  const aside = (
+    <>
+      {/* Live product preview */}
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex h-40 items-center justify-center border-b bg-muted/50">
+          {coverImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={coverImage} alt={formData.name || "Product image"} className="size-full object-contain" />
+          ) : (
+            <div className="flex flex-col items-center gap-1.5 text-muted-foreground">
+              <ImageIcon className="size-8" />
+              <span className="text-xs">No image yet</span>
             </div>
-            <div>
-              <Label htmlFor="gtin" className="block text-gray-700 mb-1.5">
-                GTIN / UPC / EAN / Barcode
-              </Label>
-              <Input
-                placeholder="Enter GTIN"
-                id="gtin"
-                value={formData.gtin}
-                onChange={(e) => handleFormData("gtin", e)}
-                disabled={isLoading}
-              />
+          )}
+        </div>
+        <div className="space-y-4 p-5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={stockStatus.variant}>{stockStatus.label}</Badge>
+              {formData.categoryIds.length > 0 && (
+                <Badge variant="outline">
+                  {formData.categoryIds.length} categor
+                  {formData.categoryIds.length === 1 ? "y" : "ies"}
+                </Badge>
+              )}
             </div>
+            <p className="truncate text-base font-semibold">
+              {formData.name || "Untitled product"}
+            </p>
+            <p className="font-mono text-xs text-muted-foreground">
+              {formData.sku ? `SKU ${formData.sku}` : "No SKU"}
+              {formData.gtin && ` · ${formData.gtin}`}
+            </p>
           </div>
-
-          <div>
-            <Label htmlFor="description" className="block text-gray-700 mb-1.5">
-              Product Description
-            </Label>
-            <Textarea
-              placeholder="Write product description..."
-              id="description"
-              value={formData.description}
-              onChange={(e) => handleFormData("description", e)}
-              disabled={isLoading}
-              rows={3}
+          <Separator />
+          <div className="space-y-2.5">
+            <SummaryRow label="Buying price" value={`${money(formData.buyingPricePerQuantity)} / ${baseUnitLabel}`} />
+            <SummaryRow label="MRP" value={money(formData.mrp)} />
+            <SummaryRow
+              label="Selling price"
+              value={
+                minPrice === null
+                  ? "Not set"
+                  : minPrice === maxPrice
+                    ? money(minPrice)
+                    : `${money(minPrice)} – ${money(maxPrice)}`
+              }
             />
+            <SummaryRow
+              label="Avg. margin"
+              value={
+                avgMargin === null ? (
+                  "—"
+                ) : (
+                  <span className={avgMargin < 0 ? "text-destructive" : "text-success"}>
+                    {avgMargin.toFixed(1)}%
+                  </span>
+                )
+              }
+            />
+            {formData.trackInventory && (
+              <SummaryRow
+                label="Available"
+                value={`${formData.totalStock} ${baseUnitLabel}`}
+              />
+            )}
           </div>
         </div>
       </Card>
 
-      {/* 2. Product Images */}
-      <Card>
-        <CardHeader
-          icon={<ImageIcon className="w-5 h-5 text-indigo-600" />}
-          title={
-            <div className="flex items-center gap-2">
-              <span>Product Images</span>
-              <IconTooltip
-                icon={<Info size={15} />}
-                tooltip={descriptiveTooltip.PRODUCT_IMAGE}
-              />
-            </div>
-          }
-        />
-
-        <div>
-          <ProductImageSection
-            selectedImages={selectedImages}
-            onImageChange={handleSelectedImageChange}
-            storeId={storeId}
-            productId={productId as string}
-            rearrangeAllowed={formFor === "edit"}
-          />
-        </div>
-      </Card>
-
-      {/* 3. Categories */}
-      <Card>
-        <CardHeader
-          icon={<Layers className="w-5 h-5 text-indigo-600" />}
-          title="Categories"
-        />
-
-        <div>
+      {/* Organisation */}
+      <FormSection
+        title="Organization"
+        description="Group the product for search, reports and coupons."
+      >
+        <FormField label="Categories">
           <CategorySelector
             value={selectedCategories}
             onChange={handleSelectedCategoryChange}
           />
-        </div>
-      </Card>
+        </FormField>
+      </FormSection>
 
-      {/* 4. Buying Price & Base Unit */}
-      <Card>
-        <CardHeader
-          icon={<Coins className="w-5 h-5 text-indigo-600" />}
-          title="Pricing & Base Unit"
-        />
-
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {/* Stock activity (edit only) */}
+      {formFor === "edit" && formData.lastStockAddedAt && (
+        <FormSection title="Stock activity">
+          <div className="flex items-start gap-3 text-sm">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <History className="size-4" />
+            </span>
             <div>
-              <Label
-                htmlFor="price"
-                className="block text-gray-700 mb-1.5"
-                required
-              >
-                Buying Price ({currencySymbol})
-              </Label>
-              <PriceInput
-                placeholder="Enter price for 1 unit"
-                id="price"
-                value={localInputs.buyingPricePerQuantity}
-                onChange={(e) =>
-                  handleNumberChange("buyingPricePerQuantity", e)
-                }
-                disabled={isLoading}
-              />
-            </div>
-
-            <div>
-              <Label
-                htmlFor="stock-unit"
-                className="block text-gray-700 mb-1.5"
-                required
-              >
-                Stock Base Unit
-              </Label>
-              <StockUnitInput
-                id="stock-unit"
-                value={formData.stockUnit}
-                onChange={(e) => handleFormData("stockUnit", e)}
-                disabled={isLoading}
-              />
+              <p className="font-medium">
+                +{formData.lastStockAmount} {baseUnitLabel} added
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {formatDateStr(formData.lastStockAddedAt).dateStr} at{" "}
+                {formatDateStr(formData.lastStockAddedAt).timeStr}
+              </p>
             </div>
           </div>
+        </FormSection>
+      )}
+    </>
+  );
 
-          <div>
-            <Label htmlFor="mrp" className="block text-gray-700 mb-1.5">
-              Maximum Retail Price (MRP) ({currencySymbol})
-            </Label>
-            <PriceInput
-              placeholder="Enter MRP (Optional)"
-              id="mrp"
-              value={localInputs.mrp}
-              onChange={(e) => handleNumberChange("mrp", e)}
-              disabled={isLoading}
-            />
-          </div>
-        </div>
-      </Card>
-
-      {/* 5. Unit Groups */}
-      <Card>
-        <CardHeader
-          icon={<Boxes className="w-5 h-5 text-indigo-600" />}
-          title={
-            <div className="flex items-center gap-2">
-              <span>Unit Groups (Optional)</span>
-              <IconTooltip
-                icon={<Info size={15} />}
-                tooltip={descriptiveTooltip.UNIT_GROUPS}
-              />
-            </div>
-          }
-        />
-
-        <div>
-          <UnitGroupsSection
-            baseUnit={formData.stockUnit}
-            value={formData.unitGroups}
-            onChange={(groups) => handleFormData("unitGroups", groups)}
+  return (
+    <FormLayout aside={aside}>
+      {/* Details */}
+      <FormSection title="Product details">
+        <FormField label="Name" htmlFor="name" required>
+          <Input
+            placeholder="e.g. Ceramic coffee mug"
+            id="name"
+            value={formData.name}
+            onValueChange={(e) => handleFormData("name", e)}
             disabled={isLoading}
           />
-        </div>
-      </Card>
+        </FormField>
+        <FormField label="Description" htmlFor="description">
+          <RichTextEditor
+            id="description"
+            placeholder="Describe the product — material, size, usage…"
+            value={formData.description}
+            onChange={(md) => handleFormData("description", md)}
+            disabled={isLoading}
+          />
+        </FormField>
+      </FormSection>
 
-      {/* 6. Inventory Tracking */}
-      <Card>
-        <CardHeader
-          icon={<ShieldCheck className="w-5 h-5 text-indigo-600" />}
-          title="Inventory Tracking"
+      {/* Media */}
+      <FormSection title="Media" info={descriptiveTooltip.PRODUCT_IMAGE}>
+        <ProductImageSection
+          selectedImages={selectedImages}
+          onImageChange={handleSelectedImageChange}
+          storeId={storeId}
+          productId={productId as string}
+          rearrangeAllowed={formFor === "edit"}
+        />
+      </FormSection>
+
+      {/* Pricing */}
+      <FormSection
+        title="Pricing"
+        description="Cost and base unit used to calculate margins and stock."
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <FormField label="Buying price" htmlFor="price" required hint={`Per 1 ${baseUnitLabel}`}>
+            <PriceInput
+              placeholder="0.00"
+              id="price"
+              value={localInputs.buyingPricePerQuantity}
+              onValueChange={(e) => handleNumberChange("buyingPricePerQuantity", e)}
+              disabled={isLoading}
+            />
+          </FormField>
+          <FormField label="MRP" htmlFor="mrp" hint="Maximum retail price (optional)">
+            <PriceInput
+              placeholder="0.00"
+              id="mrp"
+              value={localInputs.mrp}
+              onValueChange={(e) => handleNumberChange("mrp", e)}
+              disabled={isLoading}
+            />
+          </FormField>
+          <FormField label="Base unit" htmlFor="stock-unit" required hint="Unit stock is counted in">
+            <StockUnitInput
+              id="stock-unit"
+              value={formData.stockUnit}
+              onChange={(e) => handleFormData("stockUnit", e)}
+              disabled={isLoading}
+            />
+          </FormField>
+        </div>
+      </FormSection>
+
+      {/* Selling prices */}
+      <FormSection
+        title="Selling prices"
+        description="Price per quantity — add tiers for bulk or pack pricing."
+        info={descriptiveTooltip.PRICE_PER_QUANTITY}
+      >
+        <PriceBreakdownInput
+          value={formData.pricePerQuantity}
+          onChange={(e) => handleFormData("pricePerQuantity", e)}
+          baseUnit={formData.stockUnit}
+          buyingPricePerItem={formData.buyingPricePerQuantity}
+          unitOptions={groupUnitOptions}
+          unitGroups={formData.unitGroups}
+        />
+      </FormSection>
+
+      {/* Inventory */}
+      <FormSection title="Inventory">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="SKU (Stock keeping unit)" htmlFor="sku" required>
+            <Input
+              placeholder="e.g. MUG-CER-001"
+              id="sku"
+              value={formData.sku}
+              onValueChange={(e) => handleFormData("sku", e)}
+              disabled={isLoading}
+              className="font-mono"
+            />
+          </FormField>
+          <FormField label="Barcode (GTIN, UPC, EAN)" htmlFor="gtin">
+            <Input
+              placeholder="e.g. 8901234567890"
+              id="gtin"
+              value={formData.gtin}
+              onValueChange={(e) => handleFormData("gtin", e)}
+              disabled={isLoading}
+              className="font-mono"
+            />
+          </FormField>
+        </div>
+
+        <Separator />
+
+        <FormSwitch
+          id="enable-tracking"
+          title="Track quantity"
+          description="Track stock levels and get low-stock notifications."
+          info={descriptiveTooltip.STOCK_TRACKING}
+          checked={formData.trackInventory}
+          onCheckedChange={(e) => {
+            handleFormData("trackInventory", e);
+            if (
+              e &&
+              (!formData.alertThreshold || formData.alertThreshold === 0) &&
+              formData.totalStock > 0
+            ) {
+              const defaultThreshold =
+                Math.round(formData.totalStock * 0.1 * 100) / 100;
+              handleFormData("alertThreshold", defaultThreshold);
+              setLocalInputs((prev) => ({
+                ...prev,
+                alertThreshold: String(defaultThreshold),
+              }));
+            }
+          }}
+          disabled={isLoading}
         />
 
-        <div className="space-y-5">
-          {/* Toggle Inventory Tracking */}
-          <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-lg border border-gray-200">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-medium text-gray-900 text-sm">
-                  Enable Inventory Tracking
-                </span>
-                <IconTooltip
-                  icon={<Info size={15} />}
-                  tooltip={descriptiveTooltip.STOCK_TRACKING}
-                />
-              </div>
-              <span className="text-gray-500 text-xs block">
-                Track stock levels and receive automatic low-stock
-                notifications.
-              </span>
-            </div>
-            <ToggleButton
-              id="enable-tracking"
-              isActive={formData.trackInventory}
-              onChange={(e) => {
-                handleFormData("trackInventory", e);
-                if (
-                  e &&
-                  (!formData.alertThreshold || formData.alertThreshold === 0) &&
-                  formData.totalStock > 0
-                ) {
-                  const defaultThreshold =
-                    Math.round(formData.totalStock * 0.1 * 100) / 100;
-                  handleFormData("alertThreshold", defaultThreshold);
-                  setLocalInputs((prev) => ({
-                    ...prev,
-                    alertThreshold: String(defaultThreshold),
-                  }));
+        {formData.trackInventory && (
+          <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <FormField
+                label="Quantity"
+                htmlFor="stock"
+                required
+                hint={
+                  formData.lastStockAddedAt
+                    ? `Last update: ${formData.lastStockAmount} ${baseUnitLabel} on ${formatDateStr(formData.lastStockAddedAt).dateStr}`
+                    : undefined
                 }
-              }}
+              >
+                <StockInput
+                  type="number"
+                  id="stock"
+                  placeholder="0"
+                  value={localInputs.totalStock}
+                  unit={formData.stockUnit}
+                  onValueChange={(e) => handleNumberChange("totalStock", e)}
+                  disabled={isLoading}
+                />
+              </FormField>
+              <FormField label="Low stock alert at" htmlFor="alert-threshold">
+                <StockInput
+                  type="number"
+                  id="alert-threshold"
+                  placeholder="0"
+                  value={localInputs.alertThreshold}
+                  unit={formData.stockUnit}
+                  onValueChange={(e) => {
+                    handleNumberChange("alertThreshold", e);
+                    if (formFor === "create") {
+                      const num = parseFloat(e);
+                      handleFormData("emailAlert", !isNaN(num) && num > 0);
+                    }
+                  }}
+                  disabled={isLoading}
+                />
+              </FormField>
+            </div>
+            <FormSwitch
+              id="email-alert"
+              title="Email alerts"
+              description="Email me when stock falls below the alert threshold."
+              info={descriptiveTooltip.EMAIL_ALERT}
+              checked={formData.emailAlert}
+              onCheckedChange={(e) => handleFormData("emailAlert", e)}
               disabled={isLoading}
             />
           </div>
+        )}
+      </FormSection>
 
-          {/* Inventory details grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <Label
-                htmlFor="stock"
-                className="block text-gray-700 mb-1.5"
-                required={formData.trackInventory}
-              >
-                Total Stock
-              </Label>
-              <StockInput
-                type="number"
-                id="stock"
-                placeholder="Enter stock"
-                value={localInputs.totalStock}
-                unit={formData.stockUnit}
-                onChange={(e) => handleNumberChange("totalStock", e)}
-                disabled={!formData.trackInventory || isLoading}
-              />
-              {formData.trackInventory && formData.lastStockAddedAt && (
-                <p className="mt-1.5 text-xs text-gray-500">
-                  Last stock update: {formData.lastStockAmount}{" "}
-                  {convertUnit(formData.stockUnit, storeSettings.customUnits)}{" "}
-                  on {formatDateStr(formData.lastStockAddedAt).dateStr} at{" "}
-                  {formatDateStr(formData.lastStockAddedAt).timeStr}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <Label
-                htmlFor="alert-threshold"
-                className="block text-gray-700 mb-1.5"
-              >
-                Low Stock Alert Threshold
-              </Label>
-              <StockInput
-                type="number"
-                id="alert-threshold"
-                placeholder="Enter threshold"
-                value={localInputs.alertThreshold}
-                unit={formData.stockUnit}
-                onChange={(e) => {
-                  handleNumberChange("alertThreshold", e);
-                  if (formFor === "create") {
-                    const num = parseFloat(e);
-                    if (!isNaN(num) && num > 0) {
-                      handleFormData("emailAlert", true);
-                    } else {
-                      handleFormData("emailAlert", false);
-                    }
-                  }
-                }}
-                disabled={!formData.trackInventory || isLoading}
-              />
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Email Alert Toggle */}
-          <div className="flex items-center justify-between pt-1">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-medium text-gray-900 text-sm">
-                  Enable Email Alerts
-                </span>
-                <IconTooltip
-                  icon={<Info size={15} />}
-                  tooltip={descriptiveTooltip.EMAIL_ALERT}
-                />
-              </div>
-              <span className="text-gray-500 text-xs block">
-                Receive email alerts when stock falls below the threshold.
-              </span>
-            </div>
-            <ToggleButton
-              id="email-alert"
-              isActive={formData.emailAlert}
-              onChange={(e) => handleFormData("emailAlert", e)}
-              disabled={!formData.trackInventory || isLoading}
-            />
-          </div>
-        </div>
-      </Card>
-
-      {/* 7. Selling Prices */}
-      <Card>
-        <CardHeader
-          icon={<Receipt className="w-5 h-5 text-indigo-600" />}
-          title={
-            <div className="flex items-center gap-2">
-              <span>Selling Prices (Price per Quantity)</span>
-              <IconTooltip
-                icon={<Info size={15} />}
-                tooltip={descriptiveTooltip.PRICE_PER_QUANTITY}
-              />
-            </div>
-          }
+      {/* Unit groups */}
+      <FormSection
+        title="Unit groups"
+        description="Optional pack sizes, e.g. 1 box = 12 pcs."
+        info={descriptiveTooltip.UNIT_GROUPS}
+      >
+        <UnitGroupsSection
+          baseUnit={formData.stockUnit}
+          value={formData.unitGroups}
+          onChange={(groups) => handleFormData("unitGroups", groups)}
+          disabled={isLoading}
         />
+      </FormSection>
 
-        <div>
-          <PriceBreakdownInput
-            value={formData.pricePerQuantity}
-            onChange={(e) => handleFormData("pricePerQuantity", e)}
-            baseUnit={formData.stockUnit}
-            buyingPricePerItem={formData.buyingPricePerQuantity}
-            unitOptions={groupUnitOptions}
-            unitGroups={formData.unitGroups}
-          />
-        </div>
-      </Card>
-
-      {/* Bottom Actions */}
-      <div className="flex items-center justify-end gap-3 pt-3">
+      <FormActions>
         <Button
           type="button"
           variant="outline"
           onClick={() => router.back()}
           disabled={isLoading}
         >
-          <ArrowLeft size={16} />
-          Back
+          Cancel
         </Button>
         <Button
           type="button"
           onClick={handleSaveProduct}
           disabled={isLoading}
           loading={isSubmitting}
-          className="gap-2"
         >
-          <CloudCheck size={18} />
-          {formFor === "create" ? "Create Product" : "Save Changes"}
+          <CloudCheck />
+          {formFor === "create" ? "Create product" : "Save changes"}
         </Button>
-      </div>
-    </div>
+      </FormActions>
+    </FormLayout>
   );
 };

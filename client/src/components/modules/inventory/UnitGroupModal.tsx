@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal, ModalHeader } from "../../ui/Modal";
-import { Input } from "../../ui/Input";
-import { Label } from "../../ui/Label";
-import { Button } from "../../ui/Button";
-import { StockUnitInput } from "../../ui/StockUnitInput";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { StockUnitInput } from "@/components/ui/stock-unit-input";
 import { UnitGroupType } from "@/types/dto/productDto";
 import { convertUnit } from "@/utils/conversion";
 import { useSelector } from "react-redux";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { ArrowRight, Layers } from "lucide-react";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 
 interface UnitGroupModalProps {
   open: boolean;
@@ -109,7 +109,7 @@ export const UnitGroupModal = ({
           id="ug-name"
           placeholder="e.g. Packet, Carton, Box"
           value={form.name}
-          onChange={(v) => {
+          onValueChange={(v) => {
             setForm((p) => ({ ...p, name: v }));
             if (errors.name) setErrors((e) => ({ ...e, name: "" }));
           }}
@@ -139,7 +139,7 @@ export const UnitGroupModal = ({
         <Label htmlFor="ug-multiplier" required>
           Multiplier
         </Label>
-        <p className="text-xs text-gray-500 mb-1.5">
+        <p className="text-xs text-muted-foreground mb-1.5">
           How many <strong>{baseUnitLabel}</strong> equals 1{" "}
           <strong>{groupUnitLabel}</strong>?
         </p>
@@ -148,7 +148,7 @@ export const UnitGroupModal = ({
           type="number"
           placeholder="e.g. 10"
           value={form.multiplierStr}
-          onChange={(v) => {
+          onValueChange={(v) => {
             setForm((p) => ({ ...p, multiplierStr: v }));
             if (errors.multiplier) setErrors((e) => ({ ...e, multiplier: "" }));
           }}
@@ -161,7 +161,7 @@ export const UnitGroupModal = ({
         className={cn(
           "flex items-center gap-3 rounded-lg px-4 py-3",
           "bg-primary/5 border border-primary/20",
-          "text-sm text-gray-700",
+          "text-sm text-foreground/80",
           !isValidMultiplier && "opacity-40",
         )}
       >
@@ -169,7 +169,7 @@ export const UnitGroupModal = ({
         <span>
           1 <strong>{groupUnitLabel}</strong>
         </span>
-        <ArrowRight size={14} className="text-gray-400 shrink-0" />
+        <ArrowRight size={14} className="text-muted-foreground/80 shrink-0" />
         <span>
           <strong>{isValidMultiplier ? multiplierNum : "?"}</strong>{" "}
           {baseUnitLabel}

@@ -1,11 +1,12 @@
-import { Badge } from "@/components/ui/Badge";
-import { Banner } from "@/components/ui/Banner";
-import { Button } from "@/components/ui/Button";
-import { DataTable } from "@/components/ui/DataTable";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { SearchInput } from "@/components/ui/SearchInput";
-import { TabContent } from "@/components/ui/Tabs";
-import { cn } from "@/components/utils";
+import { Badge } from "@/components/ui/badge";
+import { BadgeOverflow } from "@/components/ui/badge-overflow";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SearchInput } from "@/components/ui/search-input";
+import { TabContent } from "@/components/ui/tabs";
+import { cn } from "@/utils/cn";
 import { apiKeyStatus } from "@/constants/apiKeyConstants";
 import { bannerDescriptions } from "@/constants/bannerDescriptions";
 import { useStoreNavigation } from "@/hooks/store-navigation";
@@ -82,9 +83,9 @@ const KeyCopyButton = ({ apiKey }: { apiKey: ApiKeyDto }) => {
       onClick={() => handleCopyKey(apiKey.key, apiKey.id)}
     >
       {copiedMap[apiKey.id] ? (
-        <Check className="w-3.5 h-3.5 text-green-600" />
+        <Check className="w-3.5 h-3.5 text-success" />
       ) : (
-        <Copy className="w-3.5 h-3.5 text-gray-400" />
+        <Copy className="w-3.5 h-3.5 text-muted-foreground/80" />
       )}
     </Button>
   );
@@ -156,10 +157,10 @@ export const ApiKeyTabContent = () => {
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex flex-col">
-            <span className="font-semibold text-gray-900">
+            <span className="font-semibold text-foreground">
               {row.original.name}
             </span>
-            <span className="text-xs text-gray-400 mt-0.5">
+            <span className="text-xs text-muted-foreground/80 mt-0.5">
               Created on {formatDateStr(row.original.createdAt)?.dateStr}
             </span>
           </div>
@@ -176,7 +177,7 @@ export const ApiKeyTabContent = () => {
               <code
                 className={cn(
                   `px-2 py-1 border border-border rounded text-xs`,
-                  isRevoked ? "line-through text-gray-400" : "text-gray-700",
+                  isRevoked ? "line-through text-muted-foreground/80" : "text-foreground/80",
                 )}
               >
                 {displayToken}
@@ -190,13 +191,7 @@ export const ApiKeyTabContent = () => {
         header: "Scopes",
         enableSorting: false,
         cell: ({ row }) => (
-          <div className="flex flex-wrap gap-1 max-w-[400px]">
-            {row.original.scopes.map((scope) => (
-              <Badge key={scope} variant="secondary">
-                {scope}
-              </Badge>
-            ))}
-          </div>
+          <BadgeOverflow items={row.original.scopes} max={2} label="scopes" />
         ),
       },
       {
@@ -208,7 +203,7 @@ export const ApiKeyTabContent = () => {
             <span
               className={cn(
                 "text-xs",
-                isRevoked ? "text-gray-400" : "text-gray-600 font-medium",
+                isRevoked ? "text-muted-foreground/80" : "text-muted-foreground font-medium",
               )}
             >
               {isRevoked
@@ -257,7 +252,7 @@ export const ApiKeyTabContent = () => {
           <SearchInput
             placeholder="Search API keys by name..."
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
             className="w-full"
           />
         </div>
@@ -285,13 +280,13 @@ export const ApiKeyTabContent = () => {
             <EmptyState
               title="No keys matched"
               description="We couldn't find any API keys matching your query."
-              icon={<Key className="w-8 h-8 text-gray-400" />}
+              icon={<Key className="w-8 h-8 text-muted-foreground/80" />}
             />
           ) : (
             <EmptyState
               title="No API Keys created"
               description="Start by creating an API key to access our services externally."
-              icon={<Key className="w-8 h-8 text-gray-400" />}
+              icon={<Key className="w-8 h-8 text-muted-foreground/80" />}
               action={
                 <Button onClick={() => setCreateModalOpen(true)}>
                   <Plus className="w-4 h-4" /> Create your first key

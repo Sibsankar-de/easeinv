@@ -1,6 +1,6 @@
 "use client";
 
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
+import { PrimaryBox } from "@/components/ui/primary-box";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   fetchInvoiceSummaryThunk,
@@ -8,8 +8,8 @@ import {
 } from "@/store/features/invoiceSlice";
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { MetricCard, MetricGrid } from "@/components/ui/MetricCard";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MetricCard, MetricGrid } from "@/components/ui/metric-card";
 import { ClockAlert, IndianRupee, BookOpenCheck } from "lucide-react";
 import { compactCurrency } from "@/utils/currency-formatters";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";

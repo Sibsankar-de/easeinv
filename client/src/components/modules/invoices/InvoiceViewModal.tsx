@@ -1,8 +1,13 @@
 import { InvoiceDocument } from "@/components/sections/InvoiceDocument";
-import { Button } from "@/components/ui/Button";
-import { Label } from "@/components/ui/Label";
-import { Modal, ModalHeader, ModalProps } from "@/components/ui/Modal";
-import { Select } from "@/components/ui/Select";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Modal,
+  ModalFooter,
+  ModalHeader,
+  ModalProps,
+} from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { InvoiceSummaryDto, InvoiceDto, InvoiceStatus } from "@/types/dto/invoiceDto";
 import { Download, PrinterCheck, CheckCheck, Printer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -14,10 +19,10 @@ import {
   fetchInvoiceByIdThunk,
 } from "@/store/features/invoiceSlice";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { InvoiceDocumentSkeleton } from "@/components/ui/Skeleton";
+import { InvoiceDocumentSkeleton } from "@/components/ui/skeleton";
 import { useInvoiceDownload } from "@/hooks/use-invoice-download";
 import { useInvoiceActions } from "@/hooks/use-invoice-actions";
-import { DropdownButton, DropdownMenuItem } from "@/components/ui/DropdownButton";
+import { DropdownButton, DropdownMenuItem } from "@/components/ui/dropdown-button";
 
 interface InvoiceViewModalProps extends ModalProps {
   invoice?: InvoiceSummaryDto | InvoiceDto;
@@ -109,7 +114,7 @@ export const InvoiceViewModal = ({
     },
     {
       label: "Print without issuing",
-      icon: <Printer className="w-4 h-4 text-gray-600" />,
+      icon: <Printer className="w-4 h-4 text-muted-foreground" />,
       onClick: handlePrint,
     },
   ];
@@ -118,23 +123,76 @@ export const InvoiceViewModal = ({
     <Modal
       openState={openState}
       onClose={onClose}
-      className="w-[90vw] md:w-[60vw] lg:w-[50vw] max-w-5xl space-y-4"
+      className="flex h-[calc(100dvh-11rem)] min-h-[32rem] w-[92vw] max-w-5xl flex-col gap-4 overflow-hidden md:w-[60vw] lg:w-[50vw]"
       header={
         <ModalHeader
           title={isDraft ? "Draft Invoice Details" : "Invoice Details"}
         />
       }
+      footer={
+        <ModalFooter>
+          {isDraft ? (
+            <div className="flex w-full gap-2">
+              <DropdownButton
+                className="flex-1"
+                onClick={handleIssueAndPrint}
+                items={issueDropdownItems}
+                variant="primary"
+                disabled={isLoading || isSaving || isDownloading || !displayInvoice}
+                loading={isSaving}
+                placement="top"
+              >
+                <PrinterCheck size={18} />
+                Issue & Print bill
+              </DropdownButton>
+              <Button
+                variant="outline"
+                onClick={() => displayInvoice && downloadInvoice(displayInvoice)}
+                disabled={isLoading || isSaving || isDownloading || !displayInvoice}
+                loading={isDownloading}
+              >
+                <Download size={18} />
+                Download
+              </Button>
+            </div>
+          ) : (
+            <div className="flex w-full gap-2">
+              <Button
+                className="justify-center flex-1"
+                onClick={handlePrint}
+                disabled={isLoading || isDownloading || !displayInvoice}
+              >
+                <PrinterCheck size={18} />
+                Print bill
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => displayInvoice && downloadInvoice(displayInvoice)}
+                disabled={isLoading || isDownloading || !displayInvoice}
+                loading={isDownloading}
+              >
+                <Download size={18} />
+                Download
+              </Button>
+            </div>
+          )}
+        </ModalFooter>
+      }
     >
-      <div className="flex justify-end items-center gap-3">
-        <Label className="mb-0">Page size:</Label>
+      <div className="flex shrink-0 items-center justify-end gap-2">
+        <Label htmlFor="invoice-page-size" className="mb-0 text-muted-foreground">
+          Page size
+        </Label>
         <Select
+          id="invoice-page-size"
           options={pageSizes}
           placeholder="Select page size"
           value={pageSize}
           onChange={(e) => setPageSize(e)}
+          className="w-40"
         />
       </div>
-      <div className="max-h-[70vh] overflow-y-auto flex justify-center">
+      <div className="flex min-h-0 flex-1 justify-center overflow-auto rounded-lg bg-muted/50 p-4 ring-1 ring-foreground/5">
         {isLoading ? (
           <InvoiceDocumentSkeleton />
         ) : displayInvoice ? (
@@ -144,7 +202,7 @@ export const InvoiceViewModal = ({
             pageSize={pageSize}
           />
         ) : (
-          <p className="text-gray-500 py-4 text-center">
+          <p className="text-muted-foreground py-4 text-center">
             No invoice details found.
           </p>
         )}
@@ -152,51 +210,6 @@ export const InvoiceViewModal = ({
 
       {hiddenInvoiceComponent}
 
-      {isDraft ? (
-        <div className="flex gap-2 sticky bottom-0">
-          <DropdownButton
-            className="flex-1"
-            onClick={handleIssueAndPrint}
-            items={issueDropdownItems}
-            variant="primary"
-            disabled={isLoading || isSaving || isDownloading || !displayInvoice}
-            loading={isSaving}
-            placement="top"
-          >
-            <PrinterCheck size={18} />
-            Issue & Print bill
-          </DropdownButton>
-          <Button
-            variant="outline"
-            onClick={() => displayInvoice && downloadInvoice(displayInvoice)}
-            disabled={isLoading || isSaving || isDownloading || !displayInvoice}
-            loading={isDownloading}
-          >
-            <Download size={18} />
-            Download
-          </Button>
-        </div>
-      ) : (
-        <div className="flex gap-2 sticky bottom-0">
-          <Button
-            className="justify-center flex-1"
-            onClick={handlePrint}
-            disabled={isLoading || isDownloading || !displayInvoice}
-          >
-            <PrinterCheck size={18} />
-            Print bill
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => displayInvoice && downloadInvoice(displayInvoice)}
-            disabled={isLoading || isDownloading || !displayInvoice}
-            loading={isDownloading}
-          >
-            <Download size={18} />
-            Download
-          </Button>
-        </div>
-      )}
     </Modal>
   );
 };

@@ -1,4 +1,4 @@
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
+import { PrimaryBox } from "@/components/ui/primary-box";
 import { ReactNode } from "react";
 
 export const ChartCard = ({

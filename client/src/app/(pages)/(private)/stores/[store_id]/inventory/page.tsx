@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 import { InventoryMainView } from "@/components/modules/inventory/InventoryMainView";
 
 export const metadata: Metadata = {

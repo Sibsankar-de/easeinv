@@ -41,7 +41,7 @@ export default function Testimonials() {
           {reviews.map((t, idx) => (
             <div
               key={idx}
-              className="bg-card border border-border/45 p-8 rounded-2xl flex flex-col justify-between shadow-sm relative"
+              className="bg-card p-8 rounded-xl flex flex-col justify-between shadow-sm relative ring-1 ring-foreground/10"
             >
               <span className="absolute top-6 right-8 text-5xl text-primary/10 font-serif">
                 “

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Tabs, TabItem, TabContent } from "@/components/ui/Tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Tabs, TabItem, TabContent } from "@/components/ui/tabs";
 import { Key, Cable, Construction } from "lucide-react";
 import { ApiKeyTabContent } from "./ApiKeySettingsTabContent";
 
@@ -31,7 +31,7 @@ const IntegrationsTabContent = () => {
       <EmptyState
         title="Integrations coming soon"
         description="We are currently building direct integrations with other platforms."
-        icon={<Construction className="w-8 h-8 text-gray-400" />}
+        icon={<Construction className="w-8 h-8 text-muted-foreground/80" />}
       />
     </TabContent>
   );

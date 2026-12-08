@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 import { ShippingRuleDto } from "@/types/dto/shippingProfileDto";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch } from "@/store/store";
@@ -60,7 +60,7 @@ export const ShippingRuleDeleteModal: React.FC<
       className="p-4 sm:p-6 space-y-4 w-[92vw] sm:w-md"
       header={<ModalHeader title="Delete Rate Rule" />}
     >
-      <p className="text-gray-600 text-sm">
+      <p className="text-muted-foreground text-sm">
         Are you sure you want to delete rate rule &quot;{rule.name}&quot; (
         {getRuleSummaryText(rule)})?
       </p>

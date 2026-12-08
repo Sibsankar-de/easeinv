@@ -2,15 +2,15 @@
 
 import { Plus } from "lucide-react";
 import { useMemo, useEffect, useState } from "react";
-import { Button } from "../../ui/Button";
-import { Input } from "../../ui/Input";
-import { Label } from "../../ui/Label";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { BillItemType } from "@/types/dto/invoiceDto";
 import { useSelector } from "react-redux";
-import { SecondaryInput } from "../../ui/SecondaryInput";
+import { SecondaryInput } from "@/components/ui/secondary-input";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { ConditionalDiv } from "@/components/ui/ConditionalDiv";
-import { ToggleButton } from "@/components/ui/ToggleButton";
+import { ConditionalDiv } from "@/components/ui/conditional-div";
+import { ToggleButton } from "@/components/ui/toggle-button";
 import { BillingSectionRow } from "./BillingSectionRow";
 import { roundToDecimal } from "@/utils/conversion";
 import { ProductDto } from "@/types/dto/productDto";
@@ -235,24 +235,24 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
     <div>
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
-          <Label className="text-gray-900">Items</Label>
+          <Label className="text-foreground">Items</Label>
           <Button onClick={addItem} variant="outline" className="text-primary">
             <Plus className="w-4 h-4" />
             Add Item
           </Button>
         </div>
 
-        <div className="border border-gray-200 rounded-lg">
+        <div className="border border-border rounded-lg">
           <table className="w-full">
-            <thead className="bg-gray-50">
+            <thead className="bg-muted/50">
               <tr>
-                <th className="text-left text-gray-700 px-2 py-3">
+                <th className="text-left text-foreground/80 px-2 py-3">
                   Product name
                 </th>
-                <th className="text-center text-gray-700 px-2 py-3 w-24">
+                <th className="text-center text-foreground/80 px-2 py-3 w-60">
                   Quantity
                 </th>
-                <th className="text-center text-gray-700 px-2 py-3 w-32">
+                <th className="text-center text-foreground/80 px-2 py-3 w-36">
                   Price ({currencySymbol})
                 </th>
                 <th className="w-12"></th>
@@ -287,7 +287,7 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
               type="number"
               placeholder="Discount percent (%)"
               field="%"
-              onChange={(e) => setDiscountPercent(e)}
+              onValueChange={(e) => setDiscountPercent(e)}
               value={discountPercent}
             />
           </div>
@@ -304,10 +304,10 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
         </div>
 
         <div className="w-80">
-          <div className="space-y-3 mb-4 pb-4 border-b border-gray-200">
+          <div className="space-y-3 mb-4 pb-4 border-b border-border">
             <div className="flex items-center justify-between">
-              <span className="text-gray-600">Subtotal</span>
-              <span className="text-gray-900">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span className="text-foreground">
                 {currencySymbol}
                 {calculations.subTotal}
               </span>
@@ -317,21 +317,21 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
               condition={storeSettings?.defaultTaxRate}
               className="flex items-center justify-between"
             >
-              <span className="text-gray-600">
+              <span className="text-muted-foreground">
                 Tax ({storeSettings?.defaultTaxRate}%)
               </span>
-              <span className="text-gray-900">{currencySymbol}0</span>
+              <span className="text-foreground">{currencySymbol}0</span>
             </ConditionalDiv>
 
             <ConditionalDiv
               condition={calculations.discountAmount}
               className="flex items-center justify-between"
             >
-              <span className="text-gray-600">
+              <span className="text-muted-foreground">
                 Discount (
-                <span className="text-green-600">{discountPercent}%</span>)
+                <span className="text-success">{discountPercent}%</span>)
               </span>
-              <span className="text-green-600">
+              <span className="text-success">
                 - {currencySymbol}
                 {calculations.discountAmount}
               </span>
@@ -340,8 +340,8 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-gray-900">Total</span>
-              <span className="text-gray-900">
+              <span className="text-foreground">Total</span>
+              <span className="text-foreground">
                 {currencySymbol}
                 {calculations.total}
               </span>
@@ -355,13 +355,13 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
                 className="w-32"
                 inputClass="text-right"
                 value={calculations.paidAmount}
-                onChange={(e) => setPaidAmountInput(Number(e))}
+                onValueChange={(e) => setPaidAmountInput(Number(e))}
               />
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="text-gray-900">Due Amount</span>
-              <span className="text-gray-900">
+              <span className="text-foreground">Due Amount</span>
+              <span className="text-foreground">
                 {currencySymbol}
                 {calculations.dueAmount}
               </span>

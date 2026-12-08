@@ -1,8 +1,8 @@
 "use client";
 
 import React, { ChangeEvent, useEffect, useMemo, useState } from "react";
-import { Modal, ModalHeader } from "../../ui/Modal";
-import { Button } from "../../ui/Button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 import { X, Image as ImageIcon, CloudUpload } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -15,15 +15,14 @@ import { GalleryItem } from "./GalleryItem";
 import { toast } from "@/utils/toast";
 import { pageLimits } from "@/constants/pageLimits";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 import { Loader } from "@/components/ui/loader";
-import { Tooltip } from "react-tooltip";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Pagination } from "@/components/ui/Pagination";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { GalleryImageDto } from "@/types/dto/galleryImageDto";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SearchInput } from "@/components/ui/search-input";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface GalleryModalProps {
   open: boolean;
@@ -178,7 +177,7 @@ export const GalleryModal: React.FC<GalleryModalProps> = ({
         <SearchInput
           placeholder="Search image by name..."
           value={searchTerm}
-          onChange={(val) => setSearchTerm(val)}
+          onValueChange={(val) => setSearchTerm(val)}
         />
 
         <div className="flex-1 overflow-y-auto">
@@ -227,7 +226,7 @@ export const GalleryModal: React.FC<GalleryModalProps> = ({
       </div>
 
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-muted-foreground">
           {localSelectedImages.length} image(s) selected
         </p>
         <div className="flex gap-3">
@@ -243,7 +242,6 @@ export const GalleryModal: React.FC<GalleryModalProps> = ({
         </div>
       </div>
 
-      <Tooltip delayShow={1000} place="bottom" id="gallery-image-tooltip" />
     </Modal>
   );
 };
@@ -259,10 +257,10 @@ const ImageUploadButton = ({
     <label
       htmlFor="gallery-modal-upload"
       className={cn(
-        "bg-gray-100 relative aspect-square text-gray-600! cursor-pointer group",
+        "bg-muted relative aspect-square text-muted-foreground! cursor-pointer group",
         "flex items-center justify-center overflow-hidden",
-        "rounded-lg border-2 border-dashed border-gray-300",
-        "hover:border-primary active:bg-gray-200 transition-all duration-200",
+        "rounded-lg border-2 border-dashed border-input",
+        "hover:border-primary active:bg-muted transition-all duration-200",
       )}
     >
       <input
@@ -277,7 +275,7 @@ const ImageUploadButton = ({
         <CloudUpload size={35} className="group-hover:text-primary" />
         <div>
           <p className="text-sm">Upload new</p>
-          <p className="text-xs text-gray-500">Max size: 4MB</p>
+          <p className="text-xs text-muted-foreground">Max size: 4MB</p>
         </div>
       </div>
       {isUploading && (
@@ -298,9 +296,9 @@ const ImageUploadButton = ({
 const GalleryItemSkeleton = () => {
   return (
     <div className="rounded-md border border-border overflow-hidden">
-      <Skeleton className="aspect-square w-full rounded-none animate-pulse bg-gray-200" />
+      <Skeleton className="aspect-square w-full rounded-none animate-pulse bg-muted" />
       <div className="p-2 border-t border-border flex justify-center">
-        <Skeleton className="h-3 w-16 animate-pulse bg-gray-200" />
+        <Skeleton className="h-3 w-16 animate-pulse bg-muted" />
       </div>
     </div>
   );

@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { useAppRouter as useRouter } from "@/hooks/useAppRouter";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { Mail, Lock, CheckCircle2, ArrowRight } from "lucide-react";
 import { toast } from "@/utils/toast";
@@ -128,16 +128,16 @@ export const ResetPasswordComponent = ({
     return (
       <PrimaryBox className="max-w-md w-full mx-auto p-8 shadow-xl border-none text-center">
         <div className="flex flex-col items-center py-6">
-          <div className="bg-green-50 p-4 rounded-full mb-6">
-            <CheckCircle2 className="w-14 h-14 text-green-500" />
+          <div className="bg-success/5 p-4 rounded-full mb-6">
+            <CheckCircle2 className="w-14 h-14 text-success" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
             Check Your Email
           </h2>
-          <p className="text-gray-500 mb-8 max-w-sm">
+          <p className="text-muted-foreground mb-8 max-w-sm">
             If this email is registered in our system, a password reset link has
             been sent to{" "}
-            <span className="font-semibold text-gray-700">{email}</span>. Click
+            <span className="font-semibold text-foreground/80">{email}</span>. Click
             on the link to reset your password. Be sure to check your spam
             folder if you do not see it shortly.
           </p>
@@ -162,16 +162,16 @@ export const ResetPasswordComponent = ({
     return (
       <PrimaryBox className="max-w-md w-full mx-auto p-8 shadow-xl border-none text-center">
         <div className="flex flex-col items-center py-6">
-          <div className="bg-green-50 p-4 rounded-full mb-6">
-            <CheckCircle2 className="w-14 h-14 text-green-500" />
+          <div className="bg-success/5 p-4 rounded-full mb-6">
+            <CheckCircle2 className="w-14 h-14 text-success" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
             Password Reset Done!
           </h2>
-          <p className="text-gray-500 mb-8 max-w-sm">
+          <p className="text-muted-foreground mb-8 max-w-sm">
             Your password has been reset successfully. Redirecting to{" "}
             {isAuthenticated ? "profile" : "login"} in{" "}
-            <span className="font-semibold text-indigo-600">
+            <span className="font-semibold text-primary">
               {redirectCountdown}s
             </span>
             ...
@@ -195,10 +195,10 @@ export const ResetPasswordComponent = ({
       {activeTab === "email" && (
         <form onSubmit={handleRequestLink} className="space-y-4">
           <div className="text-center mb-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-1">
+            <h2 className="text-xl font-bold text-foreground mb-1">
               Forgot Password
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               Enter your email address to receive a secure password reset link.
             </p>
           </div>
@@ -209,7 +209,7 @@ export const ResetPasswordComponent = ({
               id="request-email"
               type="email"
               value={email}
-              onChange={(val) => setEmail(val)}
+              onValueChange={(val) => setEmail(val)}
               placeholder="Enter your email"
               icon={<Mail className="w-5 h-5" />}
               required
@@ -231,10 +231,10 @@ export const ResetPasswordComponent = ({
       {activeTab === "reset" && (
         <form onSubmit={handleResetPassword} className="space-y-4">
           <div className="text-center mb-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-1">
+            <h2 className="text-xl font-bold text-foreground mb-1">
               New Credentials
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               Enter a secure new password for your account.
             </p>
           </div>
@@ -245,7 +245,7 @@ export const ResetPasswordComponent = ({
               id="reset-new-password"
               type="password"
               value={newPassword}
-              onChange={(val) => setNewPassword(val)}
+              onValueChange={(val) => setNewPassword(val)}
               placeholder="Enter password"
               icon={<Lock className="w-5 h-5" />}
               required
@@ -259,7 +259,7 @@ export const ResetPasswordComponent = ({
               id="reset-confirm-password"
               type="password"
               value={confirmPassword}
-              onChange={(val) => setConfirmPassword(val)}
+              onValueChange={(val) => setConfirmPassword(val)}
               placeholder="Enter password"
               icon={<Lock className="w-5 h-5" />}
               required

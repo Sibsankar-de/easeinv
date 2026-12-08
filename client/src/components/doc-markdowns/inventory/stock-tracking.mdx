@@ -1,0 +1,42 @@
+# Stock tracking & alerts
+
+Stock tracking keeps a running quantity for a product, warns you when it runs low and prevents surprises at the counter.
+
+---
+
+## Turning tracking on
+
+* **Per product** — in the product form's **Inventory** section, turn on **Track quantity**.
+* **Store default** — **Settings → Inventory → Enable stock tracking** sets the default for products.
+
+When **Track quantity** is on, three more fields appear:
+
+| Field | Meaning |
+| :--- | :--- |
+| **Quantity** | Units on hand, in the base unit. |
+| **Low stock alert at** | Threshold for the **Low stock** status. When you first enable tracking on a product with stock, it is suggested at 10% of the quantity. |
+| **Email alerts** | Email you when stock falls below the threshold. On new products it switches on automatically when you set a threshold. |
+
+---
+
+## Stock status
+
+| Status | When |
+| :--- | :--- |
+| **In stock** | Quantity is above the alert threshold. |
+| **Low stock** | Quantity is at or below the alert threshold. |
+| **Out of stock** | Quantity is 0. |
+| **Not tracked** | Tracking is off — the product can always be billed. |
+
+The status is shown on the **Products** list, in the bill's product search and in the product form's summary panel.
+
+---
+
+## What changes stock
+
+* **Issuing an invoice** deducts the billed quantity (converted to base units for unit groups).
+* **Editing the product** and changing **Quantity** sets a new on-hand value; the **Stock activity** card records the latest addition.
+* **Drafts** never change stock.
+
+> [!NOTE]
+> Completing an order issues its invoice, so completed orders also reduce stock. See [Orders](/docs/orders).

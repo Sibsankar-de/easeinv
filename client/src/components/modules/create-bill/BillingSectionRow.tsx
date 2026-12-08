@@ -4,11 +4,11 @@ import { BillItemType } from "@/types/dto/invoiceDto";
 import { calculatePrice } from "@/utils/price-calculator";
 import { useId, useState } from "react";
 import { ProductSearchInput } from "./ProductSearchInput";
-import { StockInput } from "@/components/ui/StockInput";
-import { Input } from "@/components/ui/Input";
+import { StockInput } from "@/components/ui/stock-input";
+import { Input } from "@/components/ui/input";
 import { Trash2 } from "lucide-react";
 import { ProductDto, UnitGroupType } from "@/types/dto/productDto";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { useSelector } from "react-redux";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { convertUnit } from "@/utils/conversion";
@@ -171,7 +171,7 @@ export function BillingSectionRow({
   };
 
   return (
-    <tr className="border-t border-gray-200">
+    <tr className="border-t border-border">
       <td className="px-2 py-3">
         <ProductSearchInput
           onSelect={handleSelectProduct}
@@ -185,12 +185,12 @@ export function BillingSectionRow({
           id={`${baseId}-quantity`}
           placeholder="0.00"
           value={netQuantityDisplay}
-          onChange={(e) => handleInputChange("netQuantity", e)}
+          onValueChange={(e) => handleInputChange("netQuantity", e)}
           isSelect={true}
           options={groupUnitOptions}
           unit={selectedUnit || item.stockUnit || ""}
           onUnitChange={handleUnitChange}
-          className="w-30"
+          className="w-full"
         />
       </td>
 
@@ -200,14 +200,14 @@ export function BillingSectionRow({
           placeholder="0.00"
           inputClass="text-right"
           value={totalPriceDisplay}
-          onChange={(e) => handleInputChange("totalPrice", e)}
+          onValueChange={(e) => handleInputChange("totalPrice", e)}
         />
       </td>
 
       <td className="px-2 py-3">
         <Button
           variant="outline"
-          className="p-2 text-red-300"
+          className="p-2 text-destructive/70"
           onClick={() => onRemoveItem(item.id)}
         >
           <Trash2 className="w-4 h-4" />

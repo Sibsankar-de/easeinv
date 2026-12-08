@@ -5,17 +5,17 @@ import { useDispatch, useSelector } from "react-redux";
 import { User, Lock, Mail, HelpCircle } from "lucide-react";
 import { toast } from "@/utils/toast";
 
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
-import { Label } from "@/components/ui/Label";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   selectUserSate,
   updateUserThunk,
   updatePasswordThunk,
 } from "@/store/features/userSlice";
 import { AppDispatch } from "@/store/store";
-import { TextLink } from "@/components/ui/TextLink";
+import { TextLink } from "@/components/ui/text-link";
 
 export const ProfileSettingsSection = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -93,11 +93,11 @@ export const ProfileSettingsSection = () => {
   return (
     <div className="space-y-8 max-w-3xl">
       <section className="space-y-4">
-        <div className="border-b border-gray-100 pb-2">
-          <h2 className="text-lg font-semibold text-gray-900">
+        <div className="border-b border-border pb-2">
+          <h2 className="text-lg font-semibold text-foreground">
             Profile Information
           </h2>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Update your public identity details.
           </p>
         </div>
@@ -107,7 +107,7 @@ export const ProfileSettingsSection = () => {
             <div className="space-y-2">
               <Label
                 htmlFor="username"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-foreground/80"
               >
                 Username
               </Label>
@@ -115,7 +115,7 @@ export const ProfileSettingsSection = () => {
                 id="username"
                 type="text"
                 value={userName}
-                onChange={(val) => setUserName(val)}
+                onValueChange={(val) => setUserName(val)}
                 placeholder="Enter your username"
                 icon={<User className="w-5 h-5" />}
                 required
@@ -127,11 +127,11 @@ export const ProfileSettingsSection = () => {
               <div className="flex items-center justify-between">
                 <Label
                   htmlFor="email"
-                  className="text-sm font-medium text-gray-700"
+                  className="text-sm font-medium text-foreground/80"
                 >
                   Email Address
                 </Label>
-                <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground/80">
                   <HelpCircle className="w-3.5 h-3.5" />
                   Cannot be changed
                 </span>
@@ -140,7 +140,7 @@ export const ProfileSettingsSection = () => {
                 id="email"
                 type="email"
                 value={user?.email || ""}
-                icon={<Mail className="w-5 h-5 text-gray-300" />}
+                icon={<Mail className="w-5 h-5 text-muted-foreground/60" />}
                 disabled={true}
               />
             </div>
@@ -160,11 +160,11 @@ export const ProfileSettingsSection = () => {
       </section>
 
       <section className="space-y-4">
-        <div className="border-b border-gray-100 pb-2">
-          <h2 className="text-lg font-semibold text-gray-900">
+        <div className="border-b border-border pb-2">
+          <h2 className="text-lg font-semibold text-foreground">
             Security Credentials
           </h2>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Update your account security password.
           </p>
         </div>
@@ -177,7 +177,7 @@ export const ProfileSettingsSection = () => {
                 id="currentPassword"
                 type="password"
                 value={currentPassword}
-                onChange={(val) => setCurrentPassword(val)}
+                onValueChange={(val) => setCurrentPassword(val)}
                 placeholder="Enter password"
                 icon={<Lock className="w-5 h-5" />}
                 disabled={isUpdatingPassword}
@@ -191,7 +191,7 @@ export const ProfileSettingsSection = () => {
                 id="newPassword"
                 type="password"
                 value={newPassword}
-                onChange={(val) => setNewPassword(val)}
+                onValueChange={(val) => setNewPassword(val)}
                 placeholder="Enter password"
                 icon={<Lock className="w-5 h-5" />}
                 disabled={isUpdatingPassword}
@@ -205,7 +205,7 @@ export const ProfileSettingsSection = () => {
                 id="confirmPassword"
                 type="password"
                 value={confirmPassword}
-                onChange={(val) => setConfirmPassword(val)}
+                onValueChange={(val) => setConfirmPassword(val)}
                 placeholder="Enter password"
                 icon={<Lock className="w-5 h-5" />}
                 disabled={isUpdatingPassword}

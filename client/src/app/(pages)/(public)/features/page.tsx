@@ -3,7 +3,7 @@ import Link from "next/link";
 import { TopNav } from "@/components/modules/onboarding/landing-page/TopNav";
 import { Footer } from "@/components/layout/Footer";
 import InteractiveFeaturesTabs from "@/components/modules/onboarding/features/InteractiveFeaturesTabs";
-import PageHeader from "@/components/ui/PageHeader";
+import PageHeader from "@/components/ui/page-header";
 import {
   Sliders,
   Printer,
@@ -97,7 +97,7 @@ export default function FeaturesPage() {
                       <span className="text-xs text-foreground font-semibold">
                         Summer Promo Flat
                       </span>
-                      <span className="text-xs font-bold bg-green-500/10 text-green-600 border border-green-500/20 px-2 py-0.5 rounded">
+                      <span className="text-xs font-bold bg-success/10 text-success border border-success/20 px-2 py-0.5 rounded">
                         -$50.00
                       </span>
                     </div>
@@ -114,7 +114,7 @@ export default function FeaturesPage() {
                     <span className="font-bold text-foreground">
                       Physical Printing Interfaces
                     </span>
-                    <span className="text-green-500 font-semibold">
+                    <span className="text-success font-semibold">
                       Thermal & A4 Mode
                     </span>
                   </div>
@@ -131,7 +131,7 @@ export default function FeaturesPage() {
                 </div>
               </div>
               <div className="space-y-6 text-left">
-                <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                   <Printer className="w-6 h-6" />
                 </div>
                 <h3 className="text-2xl md:text-3xl font-extrabold text-foreground">
@@ -142,7 +142,7 @@ export default function FeaturesPage() {
                   directly to standard POS thermal paper or download standard
                   invoice structures to compile physical packages.
                 </p>
-                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-500">
+                <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                   <Link
                     href="/docs/billing"
                     className="hover:underline flex items-center gap-1"

@@ -2,9 +2,9 @@
 
 // DashboardPeriodSelector is superseded by DateRangePicker.
 // This file is kept to avoid breaking any remaining imports.
-// New code should use <DateRangePicker> from @/components/ui/DateRangePicker.
+// New code should use <DateRangePicker> from @/components/ui/date-range-picker.
 
-import { DateRangePicker } from "@/components/ui/DateRangePicker";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { AnalyticsFilterState } from "@/types/AnalyticsTypes";
 
 export const PeriodSelector = ({

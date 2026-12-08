@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ShippingProfileForm } from "@/components/modules/settings/shipping/ShippingProfileForm";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 
 export const metadata: Metadata = {
   title: "Create Shipping Profile",
@@ -10,9 +10,7 @@ export const metadata: Metadata = {
 export default function CreateShippingProfilePage() {
   return (
     <StorePageContainer>
-      <div className="max-w-4xl mx-auto">
-        <ShippingProfileForm />
-      </div>
+      <ShippingProfileForm />
     </StorePageContainer>
   );
 }

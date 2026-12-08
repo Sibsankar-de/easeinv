@@ -1,9 +1,9 @@
 "use client";
 
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { SearchableInput } from "@/components/ui/SearchableInput";
-import { SelectableItem } from "@/components/ui/SelectableInputDropdown";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SearchableInput } from "@/components/ui/searchable-input";
+import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
 import { pageLimits } from "@/constants/pageLimits";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
@@ -16,7 +16,7 @@ import { CustomerDto } from "@/types/dto/customerDto";
 import { PaginateResponseType } from "@/types/PaginatedResponseType";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 
 export const CustomerDetailsForm = ({
   data,
@@ -115,11 +115,11 @@ export const CustomerDetailsForm = ({
               className="flex justify-between items-center py-1.5"
             >
               <div>
-                <p className="text-[15px] font-medium text-gray-900">
+                <p className="text-[15px] font-medium text-foreground">
                   {p.name}
                 </p>
                 {p.phoneNumber && (
-                  <p className="text-sm text-gray-500">{p.phoneNumber}</p>
+                  <p className="text-sm text-muted-foreground">{p.phoneNumber}</p>
                 )}
               </div>
               <div className="text-right shrink-0 ml-4">
@@ -128,8 +128,8 @@ export const CustomerDetailsForm = ({
                 p.totalDue > 0 ? (
                   <div
                     className={cn(
-                      "inline-flex items-center gap-1 bg-red-50 text-red-600",
-                      "px-2.5 py-1 rounded-md text-xs font-semibold border border-red-200/60",
+                      "inline-flex items-center gap-1 bg-destructive/5 text-destructive",
+                      "px-2.5 py-1 rounded-md text-xs font-semibold border border-destructive/20",
                     )}
                   >
                     <span>Due:</span>
@@ -139,7 +139,7 @@ export const CustomerDetailsForm = ({
                     </span>
                   </div>
                 ) : (
-                  <span className="text-xs text-gray-400 font-normal">
+                  <span className="text-xs text-muted-foreground/80 font-normal">
                     No Due
                   </span>
                 )}
@@ -151,12 +151,12 @@ export const CustomerDetailsForm = ({
       <Input
         placeholder="Phone number"
         value={customerData.phoneNumber}
-        onChange={(e) => handleFormChange("phoneNumber", e)}
+        onValueChange={(e) => handleFormChange("phoneNumber", e)}
       />
       <Input
         placeholder="Address"
         value={customerData.address}
-        onChange={(e) => handleFormChange("address", e)}
+        onValueChange={(e) => handleFormChange("address", e)}
       />
     </div>
   );

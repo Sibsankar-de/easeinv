@@ -3,8 +3,8 @@ import { toast } from "@/utils/toast";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { selectApiKeyState, deleteApiKeyThunk } from "@/store/features/apiKeySlice";
 import { ApiKeyDto } from "@/types/dto/apiKeyDto";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 
 interface RemoveApiKeyModalProps {
   isOpen: boolean;
@@ -46,7 +46,7 @@ export const RemoveApiKeyModal = ({
       }
     >
       <div className="space-y-4">
-        <div className="text-gray-600">
+        <div className="text-muted-foreground">
           Deleting <strong>{apiKey.name}</strong> will block all incoming
           requests using this key permanently. Any connected application will
           break.

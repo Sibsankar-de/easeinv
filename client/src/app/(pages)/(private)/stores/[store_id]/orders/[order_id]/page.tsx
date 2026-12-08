@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { OrderDetailsView } from "@/components/modules/orders/OrderDetailsView";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 
 export const metadata: Metadata = {
   title: "Order Details",

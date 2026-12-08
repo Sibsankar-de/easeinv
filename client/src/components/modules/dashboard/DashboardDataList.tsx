@@ -1,8 +1,8 @@
 "use client";
 
-import { Pagination } from "@/components/ui/Pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { ReactNode, useState } from "react";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const DataList = ({ children }: { children: ReactNode }) => (
   <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">

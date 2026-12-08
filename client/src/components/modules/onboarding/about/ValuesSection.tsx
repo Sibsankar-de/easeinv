@@ -15,21 +15,21 @@ export default function ValuesSection() {
       description:
         "Fast loading times, instant thermal receipt compilation, and real-time inventory updates that keep operations moving under pressure.",
       icon: Zap,
-      colorClass: "text-amber-500 bg-amber-500/10 border-amber-500/20",
+      colorClass: "text-warning bg-warning/10 border-warning/20",
     },
     {
       title: "Data-Driven Transparency",
       description:
         "Detailed sales charts, earnings metrics, and low-stock alerts that provide store managers with crystal clear operational insights.",
       icon: BarChart3,
-      colorClass: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
+      colorClass: "text-success bg-success/10 border-success/20",
     },
     {
       title: "Customer-First Support",
       description:
         "Full documentation guides, sandbox testing routes, developer-first APIs, and support channels always ready to assist.",
       icon: HeartHandshake,
-      colorClass: "text-indigo-500 bg-indigo-500/10 border-indigo-500/20",
+      colorClass: "text-primary bg-primary/10 border-primary/20",
     },
   ];
 

@@ -14,10 +14,10 @@ import { OrderStatusBadge } from "./OrderStatusBadge";
 import { OrderStatusChangeModal } from "./OrderStatusChangeModal";
 import { OrderDeleteModal } from "./OrderDeleteModal";
 import { InvoiceViewModal } from "../invoices/InvoiceViewModal";
-import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { formatDateStr } from "@/utils/formatDate";
 import { OrderStatus } from "@/types/dto/orderDto";
 import {
@@ -75,7 +75,7 @@ export const OrderDetailsView: React.FC = () => {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-48" />
-        <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+        <div className="bg-card rounded-xl p-6 space-y-4 ring-1 ring-foreground/10">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-5 w-96" />
         </div>
@@ -91,10 +91,10 @@ export const OrderDetailsView: React.FC = () => {
 
   if (!currentOrder) {
     return (
-      <div className="text-center py-16 bg-white rounded-xl border border-gray-200 p-8">
-        <ShoppingBag className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-        <h2 className="text-xl font-semibold text-gray-900">Order not found</h2>
-        <p className="text-gray-600 mt-2">
+      <div className="text-center py-16 bg-card rounded-xl p-8 ring-1 ring-foreground/10">
+        <ShoppingBag className="w-12 h-12 text-muted-foreground/80 mx-auto mb-4" />
+        <h2 className="text-xl font-semibold text-foreground">Order not found</h2>
+        <p className="text-muted-foreground mt-2">
           The order you are looking for does not exist or has been removed.
         </p>
         <Button
@@ -119,35 +119,24 @@ export const OrderDetailsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Back Button */}
-      <div>
-        <Link
-          href={`/stores/${storeId}/orders`}
-          className="inline-flex items-center text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4 mr-1.5" />
-          Back to Orders
-        </Link>
-      </div>
-
       {/* Main Order Header Card */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs">
+      <div className="bg-card rounded-xl p-6 shadow-xs ring-1 ring-foreground/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold text-foreground">
                 Order #{currentOrder.orderNumber}
               </h1>
               <OrderStatusBadge status={currentOrder.status} />
             </div>
-            <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-gray-500">
+            <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-muted-foreground">
               <div className="flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-gray-400" />
+                <Calendar className="w-4 h-4 text-muted-foreground/80" />
                 <span>Placed on {formatDateStr(currentOrder.orderDate).dateStr}</span>
               </div>
               {currentOrder.coupon && (
                 <div className="flex items-center gap-1.5">
-                  <Ticket className="w-4 h-4 text-indigo-500" />
+                  <Ticket className="w-4 h-4 text-primary" />
                   <Badge variant="primary" className="normal-case">
                     Coupon: {currentOrder.coupon.code}
                   </Badge>
@@ -171,7 +160,7 @@ export const OrderDetailsView: React.FC = () => {
               <Button
                 variant="outline"
                 onClick={() => setIsInvoiceViewOpen(true)}
-                className="flex items-center gap-2 text-gray-700"
+                className="flex items-center gap-2 text-foreground/80"
               >
                 <Printer className="w-4 h-4" />
                 View Invoice
@@ -195,11 +184,11 @@ export const OrderDetailsView: React.FC = () => {
       {/* 3-Column Info Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Customer Details */}
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+        <Card className="block space-y-4 p-5">
+          <div className="flex items-center justify-between border-b border-border pb-3">
             <div className="flex items-center gap-2">
-              <User className="w-4 h-4 text-gray-500" />
-              <h3 className="font-semibold text-gray-900 text-sm">Customer Details</h3>
+              <User className="w-4 h-4 text-muted-foreground" />
+              <h3 className="font-semibold text-foreground text-sm">Customer Details</h3>
             </div>
             {currentOrder.customerId && (
               <Link
@@ -213,64 +202,64 @@ export const OrderDetailsView: React.FC = () => {
 
           {currentOrder.customer ? (
             <div className="space-y-2.5 text-sm">
-              <div className="font-medium text-gray-900">
+              <div className="font-medium text-foreground">
                 {currentOrder.customer.name}
               </div>
               {currentOrder.customer.phoneNumber && (
-                <div className="flex items-center gap-2 text-gray-600">
-                  <Phone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Phone className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
                   <span>{currentOrder.customer.phoneNumber}</span>
                 </div>
               )}
               {currentOrder.customer.email && (
-                <div className="flex items-center gap-2 text-gray-600">
-                  <Mail className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Mail className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
                   <span>{currentOrder.customer.email}</span>
                 </div>
               )}
               {currentOrder.customer.address && (
-                <div className="flex items-start gap-2 text-gray-600">
-                  <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 text-muted-foreground">
+                  <MapPin className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0 mt-0.5" />
                   <span>{currentOrder.customer.address}</span>
                 </div>
               )}
             </div>
           ) : (
-            <p className="text-gray-400 text-sm italic">No customer profile linked.</p>
+            <p className="text-muted-foreground/80 text-sm italic">No customer profile linked.</p>
           )}
         </Card>
 
         {/* Shipping & Delivery Info */}
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-            <Truck className="w-4 h-4 text-gray-500" />
-            <h3 className="font-semibold text-gray-900 text-sm">Delivery & Tracking</h3>
+        <Card className="block space-y-4 p-5">
+          <div className="flex items-center gap-2 border-b border-border pb-3">
+            <Truck className="w-4 h-4 text-muted-foreground" />
+            <h3 className="font-semibold text-foreground text-sm">Delivery & Tracking</h3>
           </div>
 
           <div className="space-y-3 text-sm">
             <div>
-              <span className="text-xs text-gray-500 block mb-0.5">Delivery Reference</span>
+              <span className="text-xs text-muted-foreground block mb-0.5">Delivery Reference</span>
               {extraData.delivery_reference ? (
-                <span className="font-semibold text-gray-900 font-mono text-sm">
+                <span className="font-semibold text-foreground font-mono text-sm">
                   {extraData.delivery_reference}
                 </span>
               ) : (
-                <span className="text-gray-400 italic text-xs">Not dispatched yet</span>
+                <span className="text-muted-foreground/80 italic text-xs">Not dispatched yet</span>
               )}
             </div>
 
             {shippingAddress && (
               <div>
-                <span className="text-xs text-gray-500 block mb-1">
+                <span className="text-xs text-muted-foreground block mb-1">
                   Shipping Address
                 </span>
-                <div className="flex items-start gap-2 text-gray-700 bg-gray-50 p-2.5 rounded border border-gray-200 text-xs">
-                  <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 text-foreground/80 bg-muted/50 p-2.5 rounded border border-border text-xs">
+                  <MapPin className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="font-medium text-gray-900">
+                    <p className="font-medium text-foreground">
                       {shippingAddress.addressLine}
                     </p>
-                    <p className="text-gray-600">
+                    <p className="text-muted-foreground">
                       {[
                         shippingAddress.city,
                         shippingAddress.state,
@@ -280,7 +269,7 @@ export const OrderDetailsView: React.FC = () => {
                         .join(", ")}
                     </p>
                     {shippingAddress.country && (
-                      <p className="text-gray-500">{shippingAddress.country}</p>
+                      <p className="text-muted-foreground">{shippingAddress.country}</p>
                     )}
                   </div>
                 </div>
@@ -289,8 +278,8 @@ export const OrderDetailsView: React.FC = () => {
 
             {extraData.note && (
               <div>
-                <span className="text-xs text-gray-500 block mb-0.5">Instructions / Note</span>
-                <p className="text-gray-700 bg-gray-50 p-2.5 rounded border border-gray-200 text-xs">
+                <span className="text-xs text-muted-foreground block mb-0.5">Instructions / Note</span>
+                <p className="text-foreground/80 bg-muted/50 p-2.5 rounded border border-border text-xs">
                   {extraData.note}
                 </p>
               </div>
@@ -298,10 +287,10 @@ export const OrderDetailsView: React.FC = () => {
 
             {isRejected && extraData.rejection_reason && (
               <div>
-                <span className="text-xs text-red-500 font-medium block mb-0.5">
+                <span className="text-xs text-destructive font-medium block mb-0.5">
                   Rejection Reason
                 </span>
-                <p className="text-red-700 bg-red-50 p-2.5 rounded border border-red-200 text-xs">
+                <p className="text-destructive bg-destructive/5 p-2.5 rounded border border-destructive/20 text-xs">
                   {extraData.rejection_reason}
                 </p>
               </div>
@@ -310,11 +299,11 @@ export const OrderDetailsView: React.FC = () => {
         </Card>
 
         {/* Linked Invoice */}
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+        <Card className="block space-y-4 p-5">
+          <div className="flex items-center justify-between border-b border-border pb-3">
             <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-gray-500" />
-              <h3 className="font-semibold text-gray-900 text-sm">Linked Invoice</h3>
+              <FileText className="w-4 h-4 text-muted-foreground" />
+              <h3 className="font-semibold text-foreground text-sm">Linked Invoice</h3>
             </div>
             {currentOrder.invoice && (
               <Badge
@@ -328,15 +317,15 @@ export const OrderDetailsView: React.FC = () => {
 
           <div className="space-y-3 text-sm">
             <div>
-              <span className="text-xs text-gray-500 block mb-0.5">Invoice Number</span>
-              <span className="font-semibold text-gray-900">
+              <span className="text-xs text-muted-foreground block mb-0.5">Invoice Number</span>
+              <span className="font-semibold text-foreground">
                 {currentOrder.invoice?.invoiceNumber || "Draft Invoice"}
               </span>
             </div>
 
             <div>
-              <span className="text-xs text-gray-500 block mb-0.5">Payment Status</span>
-              <span className="font-medium text-gray-800">
+              <span className="text-xs text-muted-foreground block mb-0.5">Payment Status</span>
+              <span className="font-medium text-foreground">
                 {currentOrder.invoice?.dueAmount && currentOrder.invoice.dueAmount > 0
                   ? `Due (${currencySymbol}${currentOrder.invoice.dueAmount.toFixed(2)})`
                   : "Paid"}
@@ -360,17 +349,17 @@ export const OrderDetailsView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Ordered Items Table */}
         <div className="lg:col-span-2">
-          <Card className="p-0 overflow-hidden">
-            <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900 text-sm">Ordered Items</h3>
-              <span className="text-xs text-gray-500">
+          <Card className="block gap-0 p-0">
+            <div className="p-4 border-b border-border bg-muted/50 flex items-center justify-between">
+              <h3 className="font-semibold text-foreground text-sm">Ordered Items</h3>
+              <span className="text-xs text-muted-foreground">
                 {billItems.length} item{billItems.length !== 1 ? "s" : ""}
               </span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
+                <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
                   <tr>
                     <th scope="col" className="px-4 py-3">Product</th>
                     <th scope="col" className="px-4 py-3 text-center">Unit</th>
@@ -379,7 +368,7 @@ export const OrderDetailsView: React.FC = () => {
                     <th scope="col" className="px-4 py-3 text-right">Total</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-border">
                   {billItems.map((item, idx) => {
                     const unitPrice =
                       item.netQuantity > 0
@@ -387,26 +376,26 @@ export const OrderDetailsView: React.FC = () => {
                         : item.totalPrice.toFixed(2);
 
                     return (
-                      <tr key={item.id || idx} className="hover:bg-gray-50/60 transition-colors">
+                      <tr key={item.id || idx} className="hover:bg-muted/50 transition-colors">
                         <td className="px-4 py-3.5">
-                          <div className="font-medium text-gray-900">
+                          <div className="font-medium text-foreground">
                             {item.product?.name || "Product"}
                           </div>
                           {item.product?.sku && (
-                            <div className="text-xs text-gray-500">SKU: {item.product.sku}</div>
+                            <div className="text-xs text-muted-foreground">SKU: {item.product.sku}</div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-center text-gray-600">
+                        <td className="px-4 py-3.5 text-center text-muted-foreground">
                           {item.stockUnit}
                         </td>
-                        <td className="px-4 py-3.5 text-center font-medium text-gray-900">
+                        <td className="px-4 py-3.5 text-center font-medium text-foreground">
                           {item.netQuantity}
                         </td>
-                        <td className="px-4 py-3.5 text-right text-gray-600">
+                        <td className="px-4 py-3.5 text-right text-muted-foreground">
                           {currencySymbol}
                           {unitPrice}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-medium text-gray-900">
+                        <td className="px-4 py-3.5 text-right font-medium text-foreground">
                           {currencySymbol}
                           {item.totalPrice?.toFixed(2)}
                         </td>
@@ -416,7 +405,7 @@ export const OrderDetailsView: React.FC = () => {
 
                   {billItems.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="text-center py-8 text-gray-400 italic">
+                      <td colSpan={5} className="text-center py-8 text-muted-foreground/80 italic">
                         No bill items found for this order.
                       </td>
                     </tr>
@@ -429,13 +418,13 @@ export const OrderDetailsView: React.FC = () => {
 
         {/* Financial Summary Breakdown */}
         <div>
-          <Card className="p-5 space-y-4">
-            <h3 className="font-semibold text-gray-900 text-sm border-b border-gray-100 pb-3">
+          <Card className="block space-y-4 p-5">
+            <h3 className="font-semibold text-foreground text-sm border-b border-border pb-3">
               Payment Breakdown
             </h3>
 
             <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between text-gray-600">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span>Subtotal</span>
                 <span>
                   {currencySymbol}
@@ -444,11 +433,11 @@ export const OrderDetailsView: React.FC = () => {
               </div>
 
               {currentOrder.discountAmount > 0 && (
-                <div className="flex items-center justify-between text-emerald-600">
+                <div className="flex items-center justify-between text-success">
                   <span className="flex items-center gap-1.5">
                     Discount
                     {currentOrder.coupon && (
-                      <span className="text-[11px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
+                      <span className="text-[11px] bg-success/5 text-success px-1.5 py-0.5 rounded border border-success/20">
                         {currentOrder.coupon.code}
                       </span>
                     )}
@@ -461,7 +450,7 @@ export const OrderDetailsView: React.FC = () => {
               )}
 
               {currentOrder.taxAmount > 0 && (
-                <div className="flex items-center justify-between text-gray-600">
+                <div className="flex items-center justify-between text-muted-foreground">
                   <span>Taxes & GST</span>
                   <span>
                     +{currencySymbol}
@@ -470,7 +459,7 @@ export const OrderDetailsView: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-gray-600">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span>Shipping & Delivery</span>
                 <span>
                   {currentOrder.shippingAmount > 0
@@ -479,7 +468,7 @@ export const OrderDetailsView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="border-t border-gray-200 pt-3 flex items-center justify-between font-bold text-gray-900 text-base">
+              <div className="border-t border-border pt-3 flex items-center justify-between font-bold text-foreground text-base">
                 <span>Total Amount</span>
                 <span>
                   {currencySymbol}

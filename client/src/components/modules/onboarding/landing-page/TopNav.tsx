@@ -4,13 +4,13 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Menu, X, ArrowRight, ChevronRight } from "lucide-react";
 import clsx from "clsx";
-import { AppLogo, AppLogoFull } from "@/components/ui/AppLogo";
+import { AppLogo, AppLogoFull } from "@/components/ui/app-logo";
 import { useResize } from "@/contexts/ResizeContext";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSelector } from "react-redux";
 import { selectUserSate } from "@/store/features/userSlice";
-import { Avatar } from "@/components/ui/Avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 
 export const TopNav = () => {
   const { isAuthenticated } = useAuth();
@@ -93,7 +93,7 @@ export const TopNav = () => {
           {isAuthenticated ? (
             <Link href={"/profile"} className="flex items-center gap-1">
               <p className="text-sm font-medium">{user.userName}</p>
-              <Avatar userName={user.userName} size={40} />
+              <UserAvatar userName={user.userName} size={40} />
             </Link>
           ) : (
             <>
@@ -157,9 +157,9 @@ export const TopNav = () => {
                 href={"/profile"}
                 className="flex items-center gap-2 justify-center"
               >
-                <Avatar userName={user.userName} size={40} />
+                <UserAvatar userName={user.userName} size={40} />
                 <p className="text-sm font-medium">{user.userName}</p>
-                <ChevronRight size={15} className="text-gray-500"/>
+                <ChevronRight size={15} className="text-muted-foreground"/>
               </Link>
             ) : (
               <>

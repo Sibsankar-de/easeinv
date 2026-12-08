@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { ConditionalDiv } from "@/components/ui/ConditionalDiv";
-import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/button";
+import { ConditionalDiv } from "@/components/ui/conditional-div";
+import { Input } from "@/components/ui/input";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { CustomUnitType } from "@/types/dto/storeDto";
 import { Edit, Plus, Ruler, Save, Trash2, X } from "lucide-react";
@@ -102,14 +102,14 @@ export const ProductUnitAddSection = ({
           <Input
             placeholder="Unit key. eg, CARTON"
             value={input.key}
-            onChange={(e) => setInput((p) => ({ ...p, key: e }))}
+            onValueChange={(e) => setInput((p) => ({ ...p, key: e }))}
           />
         </div>
         <div className="flex-1">
           <Input
             placeholder="Unit value. eg, Carton"
             value={input.value}
-            onChange={(e) => setInput((p) => ({ ...p, value: e }))}
+            onValueChange={(e) => setInput((p) => ({ ...p, value: e }))}
           />
         </div>
 
@@ -124,7 +124,7 @@ export const ProductUnitAddSection = ({
             </Button>
             <Button
               variant="outline"
-              className="text-red-300 p-2"
+              className="text-destructive/70 p-2"
               onClick={handleCancelEdit}
             >
               <X size={18} />
@@ -135,7 +135,7 @@ export const ProductUnitAddSection = ({
 
       <ConditionalDiv
         condition={unitList.length}
-        className="p-3 bg-gray-100 rounded-lg space-y-2"
+        className="p-3 bg-muted rounded-lg space-y-2"
       >
         {unitList.map((item) => (
           <UnitItem
@@ -150,7 +150,7 @@ export const ProductUnitAddSection = ({
         ))}
       </ConditionalDiv>
       {!unitList.length && (
-        <p className="text-sm text-gray-500 text-center py-4 bg-gray-50 rounded-lg border border-dashed">
+        <p className="text-sm text-muted-foreground text-center py-4 bg-muted/50 rounded-lg border border-dashed">
           No units added yet. Add custom units like "KG", "PCS", etc.
         </p>
       )}
@@ -170,7 +170,7 @@ function UnitItem({
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+        <div className="w-10 h-10 bg-info/10 rounded-lg flex items-center justify-center">
           <Ruler className="w-5 h-5 text-primary" />
         </div>
         <div>
@@ -188,7 +188,7 @@ function UnitItem({
         </Button>
         <Button
           variant="danger"
-          className="text-red-400 p-2"
+          className="text-destructive p-2"
           onClick={() => onDelete(unitData.key)}
         >
           <Trash2 size={15} />

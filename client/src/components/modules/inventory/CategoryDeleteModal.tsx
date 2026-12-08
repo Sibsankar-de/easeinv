@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "@/utils/toast";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
-import { Label } from "@/components/ui/Label";
-import { Input } from "@/components/ui/Input";
-import { cn } from "@/components/utils";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/utils/cn";
 import { CategoryDto } from "@/types/dto/categoryDto";
 import {
   deleteCategoryThunk,
@@ -62,9 +62,9 @@ export function CategoryDeleteModal({
       className={cn("p-4 space-y-4 w-[90vw] sm:w-xl")}
       header={<ModalHeader title="Delete Category" />}
     >
-      <p className={cn("text-gray-700 text-sm")}>
+      <p className={cn("text-foreground/80 text-sm")}>
         This action will delete the category{" "}
-        <span className={cn("font-semibold text-gray-900")}>
+        <span className={cn("font-semibold text-foreground")}>
           "{category?.name}"
         </span>{" "}
         permanently.
@@ -73,14 +73,14 @@ export function CategoryDeleteModal({
       <div className={cn("mb-4 space-y-1.5")}>
         <Label>
           Type{" "}
-          <span className={cn("text-red-500 font-semibold")}>
+          <span className={cn("text-destructive font-semibold")}>
             {confirmationLine}
           </span>{" "}
           for confirmation.
         </Label>
         <Input
           placeholder={confirmationLine}
-          onChange={(val) => setConfInput(val)}
+          onValueChange={(val) => setConfInput(val)}
           value={confInput}
           isInvalid={confInput.length > 0 && confInput !== confirmationLine}
           disabled={isDeleting}

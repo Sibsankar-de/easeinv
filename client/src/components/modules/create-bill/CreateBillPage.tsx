@@ -1,10 +1,10 @@
 "use client";
 
 import { CustomerDetailsForm } from "./CustomerDetailsForm";
-import { Label } from "@/components/ui/Label";
-import { Input } from "@/components/ui/Input";
-import { DateInput } from "@/components/ui/DateInput";
-import { Button } from "@/components/ui/Button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
+import { Button } from "@/components/ui/button";
 import { CloudCheck, PrinterCheck, RotateCcw } from "lucide-react";
 import { BillingForm, BillCalculationsType } from "./BillingForm";
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -23,7 +23,7 @@ import {
   BillItemType,
 } from "@/types/dto/invoiceDto";
 import { toast } from "@/utils/toast";
-import { FormSkeleton } from "@/components/ui/Skeleton";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "@/components/modules/navbar/Navbar";
 import { useInvoiceActions } from "@/hooks/use-invoice-actions";
@@ -291,7 +291,7 @@ export const CreateBillPage = () => {
               placeholder="INV-001"
               disabled={isInvoiceIssued}
               value={formData.invoiceNumber}
-              onChange={(e) => handleFormChange("invoiceNumber", e)}
+              onValueChange={(e) => handleFormChange("invoiceNumber", e)}
             />
           </div>
           <div>
@@ -334,7 +334,7 @@ export const CreateBillPage = () => {
           </Button>
           <Button
             variant="outline"
-            className="text-green-700 bg-gray-100"
+            className="text-success bg-muted"
             disabled={isSaving || isInvoiceIssued}
             loading={isSaving}
             onClick={() => handleInvoiceSave(InvoiceStatus.DRAFTED)}
@@ -345,7 +345,7 @@ export const CreateBillPage = () => {
           <Button
             variant="outline"
             disabled={isSaving}
-            className="text-red-400 bg-gray-100"
+            className="text-destructive bg-muted"
             onClick={handleReset}
           >
             <RotateCcw size={18} />

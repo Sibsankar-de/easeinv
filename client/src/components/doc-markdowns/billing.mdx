@@ -1,73 +1,21 @@
 # Billing & Invoices
 
-The Invoices module enables you to construct professional bills, record client transactions, handle payments, and print standard invoices.
+Billing is where sales happen in EaseInv. You build a bill for a customer, then either keep it as a **draft** or **issue** it — issuing records the sale, updates stock and customer dues, and feeds your analytics.
+
+<SubPageCards />
 
 ---
 
-## Creating a New Invoice (Bill)
+## How billing works
 
-To draft a new invoice:
-1. Navigate to the **Billing** tab or select **Create Bill** in your dashboard.
-2. Complete the billing form sections:
-   * **Bill To (Customer)**: Enter the customer's name, phone, and address.
-   * **Items Selection**: Select products from your inventory, specify the quantity, and choose the active pricing breakdown.
-   * **Discounts & Taxes**: Input absolute discounts or custom tax percentages.
-   * **Payment Details**: Enter the paid amount to calculate any outstanding dues. Select a payment mode (Cash, Card, UPI, Bank Transfer).
+1. **Build the bill** — pick or type the customer, add items, apply a discount and record the paid amount.
+2. **Save or issue** — save a draft to finish later, or issue and print it.
+3. **Follow up** — find invoices later, update payments on dues, print copies or export.
 
----
-
-## Customer Auto-Linking
-
-When typing in the **Bill To** input field:
-* EaseInv performs a **search-as-you-type** query against your registered customers.
-* Selecting an existing customer auto-fills their phone, email, and address, and lists their current outstanding dues.
-* If the customer does not exist, type their info manually. EaseInv automatically creates a new customer profile when the invoice is saved!
-
----
-
-## Keyboard Shortcuts for Fast Billing
-
-Speed up invoice creation with built-in keyboard shortcuts:
-
-| Shortcut | Action | Description |
+| Status | Editable | Updates stock, dues & analytics |
 | :--- | :--- | :--- |
-| <kbd>Ctrl</kbd> + <kbd>S</kbd> | **Save / Update Draft** | Saves a new invoice as a draft, or updates an existing draft without issuing. |
-| <kbd>Ctrl</kbd> + <kbd>P</kbd> | **Issue & Print / Print** | Opens the print modal to issue and print a draft, or re-print an already issued invoice. |
-| <kbd>Ctrl</kbd> + <kbd>I</kbd> | **Add Item Row** | Appends a new item row to the billing table. |
-| <kbd>Ctrl</kbd> + <kbd>R</kbd> | **Reset Form** | Clears the form, resets customer & items, and loads a fresh invoice number. |
+| **Draft** | Yes | No |
+| **Issued** | No | Yes |
 
----
-
-## Saving, Drafting & Issuing Bills
-
-EaseInv provides a distinct lifecycle for invoices:
-
-### 1. Saving as Draft
-* Click **Save as Draft** or press <kbd>Ctrl</kbd> + <kbd>S</kbd>.
-* Saves the invoice without updating inventory stock, customer balance, or store revenue aggregates.
-* Once saved as draft, further edits will update the existing draft (**Update Draft**).
-
-### 2. Issuing & Printing
-* Click **Issue & Print** or press <kbd>Ctrl</kbd> + <kbd>P</kbd>.
-* Transitions the invoice to **ISSUED** status, deducts inventory, updates customer dues, and recalculates store analytics.
-* Once issued, the invoice cannot be modified or re-drafted, and the button switches to **Print bill** for future reprints.
-
-### 3. Resetting the Form
-* Click **Reset** or press <kbd>Ctrl</kbd> + <kbd>R</kbd>.
-* Clears all fields and initializes a fresh invoice.
-
-## Related Invoice Settings
-
-Customize your billing templates and details under [Store Settings > Invoice Settings](/stores/[store_id]/settings/invoice):
-
-### Invoice Numbering & Rounding
-* **Invoice Prefix**: Define a custom prefix (e.g. `INV-`) to generate serial numbering automatically (e.g. `INV-1001`, `INV-1002`).
-* **Roundup Invoice Total**: Toggle to round final amounts to the nearest whole integer (e.g., `$45.75` rounds to `$46.00`).
-
-### Branding
-* **Store Logo**: Upload a logo to be displayed in the header of the printed invoices.
-* **Footer Note**: Customize a message at the bottom of the invoice (e.g., *"Thank you for your business!"*).
-
-### Payments & Banking
-* **Payment QR Code**: Upload a UPI or payment QR code so customers can scan and pay directly from printed or digital invoices.
-* **Bank Account Details**: Provide bank details (Account Name, Bank Name, Account Number, IFSC/Bank Code) printed on invoices for direct bank transfers.
+> [!NOTE]
+> Numbering, logo, footer note and payment details printed on invoices are configured in [Store settings → Invoice](/docs/settings#invoice).

@@ -3,14 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
-import { Label } from "@/components/ui/Label";
-import { Button } from "@/components/ui/Button";
-import { ToggleButton } from "@/components/ui/ToggleButton";
-import { DateInput } from "@/components/ui/DateInput";
-import { FormSkeleton } from "@/components/ui/Skeleton";
-import { Separator } from "@/components/ui/Separator";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { CategorySelector } from "@/components/modules/inventory/CategorySelector";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { useNavContext } from "@/contexts/NavContext";
@@ -26,19 +23,21 @@ import {
 import { CouponCreateUpdateDto, CouponDto } from "@/types/dto/couponDto";
 import { CategoryDto } from "@/types/dto/categoryDto";
 import { toast } from "@/utils/toast";
-import {
-  CloudCheck,
-  Percent,
-  DollarSign,
-  Tag,
-  Calendar,
-  Layers,
-  ShieldCheck,
-} from "lucide-react";
+import { Banknote, CloudCheck, Copy, Percent } from "lucide-react";
 import { fetchCategoriesThunk } from "@/store/features/inventorySlice";
 import { AppDispatch } from "@/store/store";
 
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { InputGroupText } from "@/components/ui/input-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  FormActions,
+  FormField,
+  FormLayout,
+  FormSection,
+  FormSwitch,
+} from "@/components/ui/form-layout";
+import { formatDateDisplay } from "@/utils/date-utils";
 
 export const CouponForm = ({ formFor }: { formFor: "create" | "edit" }) => {
   const params = useParams();
@@ -259,196 +258,216 @@ export const CouponForm = ({ formFor }: { formFor: "create" | "edit" }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setActionButtons, isLoading, isSubmitting, formData, formFor]);
 
+  /* ---------------------------- live summary ---------------------------- */
+  const today = new Date().toISOString().slice(0, 10);
+  const startsAt = formData.startsAt ? String(formData.startsAt).slice(0, 10) : null;
+  const endsAt = formData.endsAt ? String(formData.endsAt).slice(0, 10) : null;
+  const status: { label: string; variant: BadgeVariant } = !formData.isActive
+    ? { label: "Inactive", variant: "secondary" }
+    : endsAt && endsAt < today
+      ? { label: "Expired", variant: "danger" }
+      : startsAt && startsAt > today
+        ? { label: "Scheduled", variant: "info" }
+        : { label: "Active", variant: "success" };
+
+  const money = (v?: number | null) => `${currencySymbol}${(v ?? 0).toLocaleString()}`;
+  const isPercent = formData.discountType === "PERCENT";
+  const summaryLines: string[] = [
+    formData.discountValue > 0
+      ? isPercent
+        ? `${formData.discountValue}% off${formData.maxDiscount ? `, up to ${money(formData.maxDiscount)}` : ""}`
+        : `${money(formData.discountValue)} off the order`
+      : "Set a discount value",
+    formData.minOrderValue
+      ? `Minimum order of ${money(formData.minOrderValue)}`
+      : "No minimum order requirement",
+    formData.useAllCategories
+      ? "Applies to all categories"
+      : selectedCategories.length
+        ? `Applies to ${selectedCategories.length} categor${selectedCategories.length === 1 ? "y" : "ies"}`
+        : "Applies to no categories yet",
+    formData.usageLimit
+      ? `Limited to ${formData.usageLimit} total uses`
+      : "Unlimited total uses",
+    formData.perCustomerLimit
+      ? `${formData.perCustomerLimit} use${formData.perCustomerLimit === 1 ? "" : "s"} per customer`
+      : "No per-customer limit",
+    startsAt || endsAt
+      ? `Active ${startsAt ? `from ${formatDateDisplay(startsAt)}` : "now"}${endsAt ? ` until ${formatDateDisplay(endsAt)}` : ""}`
+      : "Active with no end date",
+  ];
+
   if (formFor === "edit" && getStatus === "loading") {
-    return <FormSkeleton rows={6} />;
+    return (
+      <FormLayout aside={<FormSkeleton rows={3} />}>
+        <FormSkeleton rows={6} />
+      </FormLayout>
+    );
   }
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* 1. Basic Information */}
-      <Card>
-        <CardHeader
-          icon={<Tag className="w-5 h-5 text-indigo-600" />}
-          title="Basic Details"
+  const aside = (
+    <>
+      <FormSection
+        title="Status"
+        action={<Badge variant={status.variant}>{status.label}</Badge>}
+      >
+        <FormSwitch
+          id="coupon-active"
+          title="Active"
+          description="Inactive coupons can't be redeemed."
+          checked={formData.isActive ?? true}
+          onCheckedChange={(checked) => handleFieldChange("isActive", checked)}
+          disabled={isLoading}
         />
+      </FormSection>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <Label
-              htmlFor="name"
-              className="block text-gray-700 mb-1.5"
-              required
-            >
-              Coupon Name
-            </Label>
+      <FormSection title="Summary">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-primary/30 bg-accent/50 px-3 py-2.5">
+          <span className="truncate font-mono text-base font-semibold tracking-wider text-primary">
+            {formData.code || "CODE"}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            tooltip="Copy code"
+            aria-label="Copy code"
+            disabled={!formData.code}
+            onClick={() => {
+              navigator.clipboard?.writeText(formData.code);
+              toast.success("Code copied");
+            }}
+          >
+            <Copy />
+          </Button>
+        </div>
+        {formData.name && <p className="text-sm font-medium">{formData.name}</p>}
+        <ul className="space-y-2 text-sm text-muted-foreground">
+          {summaryLines.map((line) => (
+            <li key={line} className="flex gap-2">
+              <span className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground/60" />
+              {line}
+            </li>
+          ))}
+        </ul>
+      </FormSection>
+    </>
+  );
+
+  return (
+    <FormLayout aside={aside}>
+      {/* Details */}
+      <FormSection title="Coupon details">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Name" htmlFor="name" required hint="Shown to you, not to customers.">
             <Input
               id="name"
               placeholder="e.g. Summer Festival Special"
               value={formData.name}
-              onChange={(e) => handleFieldChange("name", e)}
+              onValueChange={(e) => handleFieldChange("name", e)}
               disabled={isLoading}
             />
-          </div>
-
-          <div>
-            <Label
-              htmlFor="code"
-              className="block text-gray-700 mb-1.5"
-              required
-            >
-              Coupon Code
-            </Label>
+          </FormField>
+          <FormField label="Code" htmlFor="code" required hint="Customers enter this at checkout.">
             <Input
               id="code"
               placeholder="e.g. SUMMER50"
               value={formData.code}
-              onChange={(e) => handleFieldChange("code", e.toUpperCase())}
+              onValueChange={(e) => handleFieldChange("code", e.toUpperCase())}
               disabled={isLoading}
-              className="uppercase font-mono"
+              className="font-mono uppercase"
             />
-          </div>
+          </FormField>
         </div>
-
-        <div>
-          <Label htmlFor="description" className="block text-gray-700 mb-1.5">
-            Description
-          </Label>
+        <FormField label="Description" htmlFor="description">
           <Textarea
             id="description"
-            placeholder="Brief explanation of when and how this coupon applies..."
+            placeholder="When and how this coupon applies…"
             value={formData.description || ""}
-            onChange={(e) => handleFieldChange("description", e)}
+            onValueChange={(e) => handleFieldChange("description", e)}
             disabled={isLoading}
             rows={2}
           />
-        </div>
-      </Card>
+        </FormField>
+      </FormSection>
 
-      {/* 2. Discount Configuration */}
-      <Card>
-        <CardHeader
-          icon={<Percent className="w-5 h-5 text-indigo-600" />}
-          title="Discount Configuration"
-        />
+      {/* Discount value */}
+      <FormSection title="Discount value">
+        <ToggleGroup
+          variant="outline"
+          value={[formData.discountType]}
+          onValueChange={(vals) => {
+            const next = vals[vals.length - 1] as CouponCreateUpdateDto["discountType"] | undefined;
+            if (next) handleFieldChange("discountType", next);
+          }}
+          disabled={isLoading}
+          className="w-full sm:w-auto"
+        >
+          <ToggleGroupItem value="PERCENT" className="flex-1 px-4 data-pressed:border-primary/30 data-pressed:bg-primary/10 data-pressed:text-primary sm:flex-none">
+            <Percent />
+            Percentage
+          </ToggleGroupItem>
+          <ToggleGroupItem value="FIXED" className="flex-1 px-4 data-pressed:border-primary/30 data-pressed:bg-primary/10 data-pressed:text-primary sm:flex-none">
+            <Banknote />
+            Fixed amount
+          </ToggleGroupItem>
+        </ToggleGroup>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div>
-            <Label className="block text-gray-700 mb-1.5" required>
-              Discount Type
-            </Label>
-            <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg">
-              <Button
-                type="button"
-                variant={
-                  formData.discountType === "PERCENT" ? "primary" : "none"
-                }
-                className={`py-2 text-xs font-semibold justify-center transition-all ${
-                  formData.discountType === "PERCENT"
-                    ? "shadow-xs"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-                onClick={() => handleFieldChange("discountType", "PERCENT")}
-                disabled={isLoading}
-              >
-                <Percent className="w-3.5 h-3.5 mr-1" />
-                Percentage (%)
-              </Button>
-              <Button
-                type="button"
-                variant={formData.discountType === "FIXED" ? "primary" : "none"}
-                className={`py-2 text-xs font-semibold justify-center transition-all ${
-                  formData.discountType === "FIXED"
-                    ? "shadow-xs"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-                onClick={() => handleFieldChange("discountType", "FIXED")}
-                disabled={isLoading}
-              >
-                <DollarSign className="w-3.5 h-3.5 mr-1" />
-                Fixed ({currencySymbol})
-              </Button>
-            </div>
-          </div>
-
-          <div>
-            <Label
-              htmlFor="discountValue"
-              className="block text-gray-700 mb-1.5"
-              required
-            >
-              {formData.discountType === "PERCENT"
-                ? "Discount Percentage"
-                : "Discount Amount"}
-            </Label>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField
+            label={isPercent ? "Discount percentage" : "Discount amount"}
+            htmlFor="discountValue"
+            required
+          >
             <Input
               id="discountValue"
               type="number"
               min="0"
-              max={formData.discountType === "PERCENT" ? "100" : undefined}
+              max={isPercent ? "100" : undefined}
               step="any"
-              placeholder={
-                formData.discountType === "PERCENT" ? "e.g. 20" : "e.g. 50"
-              }
+              placeholder={isPercent ? "e.g. 20" : "e.g. 50"}
               value={localInputs.discountValue}
-              onChange={(e) => handleNumberChange("discountValue", e)}
+              onValueChange={(e) => handleNumberChange("discountValue", e)}
               disabled={isLoading}
+              suffix={
+                <InputGroupText>{isPercent ? "%" : currencySymbol}</InputGroupText>
+              }
             />
-          </div>
-
-          {formData.discountType === "PERCENT" && (
-            <div>
-              <Label
-                htmlFor="maxDiscount"
-                className="block text-gray-700 mb-1.5"
-              >
-                Maximum Discount Cap ({currencySymbol})
-              </Label>
+          </FormField>
+          {isPercent && (
+            <FormField label="Maximum discount" htmlFor="maxDiscount" hint="Optional cap per order.">
               <Input
                 id="maxDiscount"
                 type="number"
                 min="0"
                 step="any"
-                placeholder="Optional (e.g. 100)"
+                placeholder="No cap"
                 value={localInputs.maxDiscount}
-                onChange={(e) => handleNumberChange("maxDiscount", e)}
+                onValueChange={(e) => handleNumberChange("maxDiscount", e)}
                 disabled={isLoading}
+                icon={<InputGroupText>{currencySymbol}</InputGroupText>}
               />
-            </div>
+            </FormField>
           )}
         </div>
-      </Card>
+      </FormSection>
 
-      {/* 3. Order & Usage Rules */}
-      <Card>
-        <CardHeader
-          icon={<ShieldCheck className="w-5 h-5 text-indigo-600" />}
-          title="Order & Usage Rules"
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div>
-            <Label
-              htmlFor="minOrderValue"
-              className="block text-gray-700 mb-1.5"
-            >
-              Minimum Order Value ({currencySymbol})
-            </Label>
+      {/* Requirements & limits */}
+      <FormSection title="Requirements & limits">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <FormField label="Minimum order value" htmlFor="minOrderValue">
             <Input
               id="minOrderValue"
               type="number"
               min="0"
               step="any"
-              placeholder="0 (No minimum)"
+              placeholder="No minimum"
               value={localInputs.minOrderValue}
-              onChange={(e) => handleNumberChange("minOrderValue", e)}
+              onValueChange={(e) => handleNumberChange("minOrderValue", e)}
               disabled={isLoading}
+              icon={<InputGroupText>{currencySymbol}</InputGroupText>}
             />
-          </div>
-
-          <div>
-            <Label htmlFor="usageLimit" className="block text-gray-700 mb-1.5">
-              Total Usage Limit
-            </Label>
+          </FormField>
+          <FormField label="Total usage limit" htmlFor="usageLimit">
             <Input
               id="usageLimit"
               type="number"
@@ -456,18 +475,11 @@ export const CouponForm = ({ formFor }: { formFor: "create" | "edit" }) => {
               step="1"
               placeholder="Unlimited"
               value={localInputs.usageLimit}
-              onChange={(e) => handleNumberChange("usageLimit", e)}
+              onValueChange={(e) => handleNumberChange("usageLimit", e)}
               disabled={isLoading}
             />
-          </div>
-
-          <div>
-            <Label
-              htmlFor="perCustomerLimit"
-              className="block text-gray-700 mb-1.5"
-            >
-              Per Customer Limit
-            </Label>
+          </FormField>
+          <FormField label="Per customer limit" htmlFor="perCustomerLimit">
             <Input
               id="perCustomerLimit"
               type="number"
@@ -475,107 +487,57 @@ export const CouponForm = ({ formFor }: { formFor: "create" | "edit" }) => {
               step="1"
               placeholder="Unlimited"
               value={localInputs.perCustomerLimit}
-              onChange={(e) => handleNumberChange("perCustomerLimit", e)}
+              onValueChange={(e) => handleNumberChange("perCustomerLimit", e)}
               disabled={isLoading}
             />
-          </div>
+          </FormField>
         </div>
-      </Card>
+      </FormSection>
 
-      {/* 4. Category Applicability */}
-      <Card>
-        <CardHeader
-          icon={<Layers className="w-5 h-5 text-indigo-600" />}
-          title="Applicable Categories"
+      {/* Eligibility */}
+      <FormSection title="Applies to">
+        <FormSwitch
+          id="all-categories"
+          title="All categories"
+          description="Every product in the store is eligible."
+          checked={formData.useAllCategories ?? false}
+          onCheckedChange={(checked) => handleFieldChange("useAllCategories", checked)}
+          disabled={isLoading}
         />
-
-        <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-lg border border-gray-200">
-          <div>
-            <span className="font-medium text-gray-900 block text-sm">
-              Apply to All Categories
-            </span>
-            <span className="text-gray-500 text-xs">
-              When enabled, this coupon will be applicable to all items across
-              every category in the store.
-            </span>
-          </div>
-          <ToggleButton
-            isActive={formData.useAllCategories ?? false}
-            onChange={(checked) =>
-              handleFieldChange("useAllCategories", checked)
-            }
-            disabled={isLoading}
-          />
-        </div>
-
         {!formData.useAllCategories && (
-          <div className="space-y-2 pt-1">
-            <Label className="block text-gray-700 text-sm">
-              Select Applicable Categories
-            </Label>
+          <FormField label="Specific categories">
             <CategorySelector
               value={selectedCategories}
               onChange={handleSelectedCategoryChange}
             />
-          </div>
+          </FormField>
         )}
-      </Card>
+      </FormSection>
 
-      {/* 5. Schedule & Active Status */}
-      <Card>
-        <CardHeader
-          icon={<Calendar className="w-5 h-5 text-indigo-600" />}
-          title="Schedule & Status"
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <Label htmlFor="startsAt" className="block text-gray-700 mb-1.5">
-              Start Date
-            </Label>
+      {/* Active dates */}
+      <FormSection title="Active dates" description="Leave empty to start now and never expire.">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Start date">
             <DateInput
               value={formData.startsAt || ""}
               onChange={(date) => handleFieldChange("startsAt", date || null)}
-              placeholder="Select start date"
+              placeholder="Starts immediately"
               disabled={isLoading}
             />
-          </div>
-
-          <div>
-            <Label htmlFor="endsAt" className="block text-gray-700 mb-1.5">
-              End Date (Expiry)
-            </Label>
+          </FormField>
+          <FormField label="End date">
             <DateInput
               value={formData.endsAt || ""}
               onChange={(date) => handleFieldChange("endsAt", date || null)}
-              placeholder="Select end date"
+              placeholder="No end date"
+              min={startsAt ?? undefined}
               disabled={isLoading}
             />
-          </div>
+          </FormField>
         </div>
+      </FormSection>
 
-        <Separator />
-
-        <div className="flex items-center justify-between pt-1">
-          <div>
-            <span className="font-medium text-gray-900 block text-sm">
-              Coupon Active Status
-            </span>
-            <span className="text-gray-500 text-xs">
-              Deactivating will immediately prevent customers from redeeming
-              this coupon.
-            </span>
-          </div>
-          <ToggleButton
-            isActive={formData.isActive ?? true}
-            onChange={(checked) => handleFieldChange("isActive", checked)}
-            disabled={isLoading}
-          />
-        </div>
-      </Card>
-
-      {/* Action Buttons */}
-      <div className="flex items-center justify-end gap-3 pt-3">
+      <FormActions>
         <Button
           type="button"
           variant="outline"
@@ -589,12 +551,11 @@ export const CouponForm = ({ formFor }: { formFor: "create" | "edit" }) => {
           onClick={handleSaveCoupon}
           disabled={isSubmitting || isLoading}
           loading={isSubmitting}
-          className="gap-2"
         >
-          <CloudCheck size={18} />
-          {formFor === "create" ? "Create Coupon" : "Save Changes"}
+          <CloudCheck />
+          {formFor === "create" ? "Create coupon" : "Save changes"}
         </Button>
-      </div>
-    </div>
+      </FormActions>
+    </FormLayout>
   );
 };

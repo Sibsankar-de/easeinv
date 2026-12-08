@@ -1,10 +1,10 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Textarea } from "@/components/ui/Textarea";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Textarea } from "@/components/ui/textarea";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   updateCustomerThunk,
@@ -130,7 +130,7 @@ export function CustomerCreateEditModal({
             id="name"
             placeholder="Enter customer name"
             value={formData.name}
-            onChange={(val) => handleChange("name", val)}
+            onValueChange={(val) => handleChange("name", val)}
             disabled={isLoading}
           />
         </div>
@@ -141,7 +141,7 @@ export function CustomerCreateEditModal({
             id="phoneNumber"
             placeholder="Enter phone number"
             value={formData.phoneNumber}
-            onChange={(val) => handleChange("phoneNumber", val)}
+            onValueChange={(val) => handleChange("phoneNumber", val)}
             disabled={isLoading}
           />
         </div>
@@ -153,7 +153,7 @@ export function CustomerCreateEditModal({
             type="email"
             placeholder="Enter email address"
             value={formData.email}
-            onChange={(val) => handleChange("email", val)}
+            onValueChange={(val) => handleChange("email", val)}
             disabled={isLoading}
           />
         </div>
@@ -164,7 +164,7 @@ export function CustomerCreateEditModal({
             id="address"
             placeholder="Enter address"
             value={formData.address}
-            onChange={(val) => handleChange("address", val)}
+            onValueChange={(val) => handleChange("address", val)}
             disabled={isLoading}
           />
         </div>

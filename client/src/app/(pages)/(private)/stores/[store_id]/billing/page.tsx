@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { CreateBillPage } from "@/components/modules/create-bill/CreateBillPage";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 import React, { Suspense } from "react";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export const metadata: Metadata = {
   title: "Create Invoice",
@@ -12,16 +13,12 @@ export const metadata: Metadata = {
 export default function BillingPage() {
   return (
     <StorePageContainer>
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-gray-900 mb-1">Create New Invoice</h1>
-          <p className="text-gray-600">
-            Generate a professional invoice for your client
-          </p>
-        </div>
-      </div>
+      <PageHeading
+        title="Create New Invoice"
+        description="Generate a professional invoice for your client"
+      />
 
-      <div className="bg-white rounded-xl border border-gray-200 p-8">
+      <div className="bg-card rounded-xl p-8 ring-1 ring-foreground/10">
         {/* Billing sector */}
         <Suspense fallback={null}>
           <CreateBillPage />

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { CouponForm } from "@/components/modules/coupons/CouponForm";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 import React from "react";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export const metadata: Metadata = {
   title: "Edit Coupon",
@@ -12,19 +13,11 @@ export const metadata: Metadata = {
 export default function CouponEditPage() {
   return (
     <StorePageContainer>
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <h1 className="text-gray-900 mb-2">Edit Coupon</h1>
-              <p className="text-gray-600">
-                Update coupon rules and applicability.
-              </p>
-            </div>
-          </div>
-        </div>
-        <CouponForm formFor="edit" />
-      </div>
+      <PageHeading
+        title="Edit Coupon"
+        description="Update coupon rules and applicability."
+      />
+      <CouponForm formFor="edit" />
     </StorePageContainer>
   );
 }

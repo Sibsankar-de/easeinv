@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "../../ui/Button";
-import { ConditionalDiv } from "../../ui/ConditionalDiv";
+import { Button } from "@/components/ui/button";
+import { ConditionalDiv } from "@/components/ui/conditional-div";
 import { UnitGroupType } from "@/types/dto/productDto";
 import { UnitGroupModal } from "./UnitGroupModal";
 import { convertUnit } from "@/utils/conversion";
@@ -70,7 +70,7 @@ export const UnitGroupsSection = ({
       {/* Group list */}
       <ConditionalDiv
         condition={value.length}
-        className="p-3 bg-gray-100 rounded-lg space-y-2"
+        className="p-3 bg-muted rounded-lg space-y-2"
       >
         {value.map((group) => (
           <GroupItem
@@ -87,7 +87,7 @@ export const UnitGroupsSection = ({
 
       {/* Empty state */}
       {!value.length && (
-        <p className="text-sm text-gray-500 text-center py-4 bg-gray-50 rounded-lg border border-dashed">
+        <p className="text-sm text-muted-foreground text-center py-4 bg-muted/50 rounded-lg border border-dashed">
           No unit groups added yet. Add groups like &quot;Packet (10 KG)&quot;,
           &quot;Carton (50 KG)&quot;.
         </p>
@@ -126,12 +126,12 @@ function GroupItem({
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
+        <div className="w-10 h-10 bg-info/10 rounded-lg flex items-center justify-center shrink-0">
           <Layers className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <p className="font-medium text-gray-800">{group.name}</p>
-          <p className="text-sm text-gray-500">
+          <p className="font-medium text-foreground">{group.name}</p>
+          <p className="text-sm text-muted-foreground">
             1 {groupUnitLabel} = {group.multiplier} {baseUnitLabel}
           </p>
         </div>
@@ -148,7 +148,7 @@ function GroupItem({
         </Button>
         <Button
           variant="danger"
-          className="text-red-400 p-2"
+          className="text-destructive p-2"
           onClick={onDelete}
           disabled={disabled}
         >

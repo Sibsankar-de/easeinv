@@ -1,0 +1,46 @@
+# Shipping profiles
+
+A shipping profile is a named set of delivery options — for example *Standard Delivery* and *Express Delivery*. Zones and rate rules always belong to a profile.
+
+---
+
+## Creating a profile
+
+1. Go to **Settings → Shipping** and click **Create Profile**.
+2. Fill in **General information**:
+   * **Profile name** (required) — e.g. *Standard Delivery*.
+   * **Description** — which orders or products the profile covers.
+3. Set the **Fallback rate** — the charge used when none of the profile's rules match an order. Enter `0` for free shipping as a fallback.
+4. In the **Status** panel, choose whether the profile is **enabled** and whether it is the **default profile**.
+5. Click **Create Profile**, then add zones and rules from the profile page.
+
+---
+
+## Status: enabled and default
+
+| Setting | Effect |
+| :--- | :--- |
+| **Enable profile** | Only enabled profiles are used to calculate shipping. Disable a profile to pause it without losing its zones and rules. |
+| **Default profile** | Only one profile can be the default — marking a new one clears the previous default. The default profile is checked **first** when calculating a charge. |
+
+---
+
+## The profile page
+
+Open a profile from the list to see:
+
+* its status badges (**Default**, **Active / Inactive**) and fallback rate,
+* **General Shipping Rates** — rules that apply to any destination,
+* **Delivery zones** — each with its own rules.
+
+From here you can edit the profile, add or edit zones and rules, and delete them. See [Zones & rate rules](/docs/shipping/zones-and-rules).
+
+---
+
+## Editing and deleting
+
+* **Edit** opens the same form with the profile's current values.
+* **Delete** removes the profile together with its zones and rules, after confirmation.
+
+> [!TIP]
+> Keep one broad default profile (with a sensible fallback rate) so every order gets a charge, and add specialised profiles only where pricing really differs.

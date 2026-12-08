@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Modal, ModalHeader } from "@/components/ui/modal";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   deleteCouponThunk,
@@ -56,18 +56,18 @@ export function CouponDeleteModal({
       className="p-4 space-y-4 w-[90vw] sm:w-[26rem]"
       header={<ModalHeader title="Delete Coupon" />}
     >
-      <p className="text-gray-600 text-sm">
-        This action will delete coupon <span className="font-semibold text-gray-900">{coupon?.name} ({coupon?.code})</span> permanently.
+      <p className="text-muted-foreground text-sm">
+        This action will delete coupon <span className="font-semibold text-foreground">{coupon?.name} ({coupon?.code})</span> permanently.
       </p>
       <div className="mb-6">
         <Label>
           Type{" "}
-          <span className="text-red-500 font-semibold">{confirmationLine}</span>{" "}
+          <span className="text-destructive font-semibold">{confirmationLine}</span>{" "}
           for confirmation.
         </Label>
         <Input
           placeholder={confirmationLine}
-          onChange={(e) => setConfInput(e)}
+          onValueChange={(e) => setConfInput(e)}
           value={confInput}
           isInvalid={confInput.length > 0 && confInput !== confirmationLine}
           disabled={isDeleting}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 import React from "react";
 import { DashboardOverview } from "@/components/modules/dashboard/DashboardOverview";
 

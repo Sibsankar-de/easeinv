@@ -27,13 +27,13 @@ export default function InteractiveFeaturesTabs() {
         "Automatic tracking for unpaid, partially paid, or overdue bills."
       ],
       preview: (
-        <div className="w-full bg-card border border-border/50 rounded-2xl p-6 shadow-xl space-y-4 text-left animate-in fade-in duration-300">
+        <div className="w-full bg-card rounded-xl p-6 shadow-xl space-y-4 text-left animate-in fade-in duration-300 ring-1 ring-foreground/10">
           <div className="flex justify-between items-center border-b border-border/40 pb-4">
             <div>
               <span className="text-[10px] uppercase font-bold text-primary tracking-widest block">Invoice Receipt</span>
               <span className="text-sm font-bold text-foreground">INV-2026-89</span>
             </div>
-            <span className="px-2 py-0.5 rounded text-[10px] bg-green-500/10 text-green-600 font-bold border border-green-500/20">PAID</span>
+            <span className="px-2 py-0.5 rounded text-[10px] bg-success/10 text-success font-bold border border-success/20">PAID</span>
           </div>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between">
@@ -85,31 +85,31 @@ export default function InteractiveFeaturesTabs() {
         "Automated batch adjustments for swift warehouse reconciliations."
       ],
       preview: (
-        <div className="w-full bg-card border border-border/50 rounded-2xl p-6 shadow-xl space-y-5 text-left animate-in fade-in duration-300">
+        <div className="w-full bg-card rounded-xl p-6 shadow-xl space-y-5 text-left animate-in fade-in duration-300 ring-1 ring-foreground/10">
           <div className="flex justify-between items-center border-b border-border/40 pb-3">
             <span className="text-xs font-bold text-foreground">Low Stock Alert Panel</span>
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping" />
+            <span className="w-2.5 h-2.5 rounded-full bg-warning animate-ping" />
           </div>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-semibold text-foreground">
                 <span>iPad Pro M4 (SKU-882)</span>
-                <span className="text-amber-600">3/10 units left</span>
+                <span className="text-warning">3/10 units left</span>
               </div>
               <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
-                <div className="bg-amber-500 h-full rounded-full" style={{ width: "30%" }} />
+                <div className="bg-warning h-full rounded-full" style={{ width: "30%" }} />
               </div>
             </div>
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-semibold text-foreground">
                 <span>Logitech MX Master (SKU-102)</span>
-                <span className="text-red-500">1/12 units left</span>
+                <span className="text-destructive">1/12 units left</span>
               </div>
               <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
-                <div className="bg-red-500 h-full rounded-full" style={{ width: "8%" }} />
+                <div className="bg-destructive h-full rounded-full" style={{ width: "8%" }} />
               </div>
             </div>
-            <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/20 bg-amber-500/5 text-amber-600 text-xs font-semibold">
+            <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/20 bg-warning/5 text-warning text-xs font-semibold">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>Threshold reached. Generate purchase requisition?</span>
             </div>
@@ -128,7 +128,7 @@ export default function InteractiveFeaturesTabs() {
         "Inline profiles containing emails, phone numbers, and addresses."
       ],
       preview: (
-        <div className="w-full bg-card border border-border/50 rounded-2xl p-6 shadow-xl space-y-4 text-left animate-in fade-in duration-300">
+        <div className="w-full bg-card rounded-xl p-6 shadow-xl space-y-4 text-left animate-in fade-in duration-300 ring-1 ring-foreground/10">
           <div className="flex items-center gap-3 border-b border-border/40 pb-4">
             <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-sm">
               ER
@@ -145,7 +145,7 @@ export default function InteractiveFeaturesTabs() {
             </div>
             <div className="p-3 bg-muted/20 border border-border/40 rounded-lg">
               <span className="text-[10px] text-muted-foreground block">Pending Dues</span>
-              <span className="font-bold text-red-500 text-sm">$1,200.00</span>
+              <span className="font-bold text-destructive text-sm">$1,200.00</span>
             </div>
           </div>
           <div className="space-y-2">
@@ -153,7 +153,7 @@ export default function InteractiveFeaturesTabs() {
             <div className="flex justify-between items-center text-xs p-2 bg-background border border-border/30 rounded">
               <span>INV-2026-004</span>
               <span className="font-bold text-foreground">$1,450.00</span>
-              <span className="text-green-500 font-bold">Paid</span>
+              <span className="text-success font-bold">Paid</span>
             </div>
           </div>
         </div>
@@ -170,10 +170,10 @@ export default function InteractiveFeaturesTabs() {
         "Filter stats across custom dates and specific store divisions."
       ],
       preview: (
-        <div className="w-full bg-card border border-border/50 rounded-2xl p-6 shadow-xl space-y-4 text-left animate-in fade-in duration-300">
+        <div className="w-full bg-card rounded-xl p-6 shadow-xl space-y-4 text-left animate-in fade-in duration-300 ring-1 ring-foreground/10">
           <div className="flex justify-between items-center border-b border-border/40 pb-3">
             <span className="text-xs font-bold text-foreground">Earnings Analysis</span>
-            <span className="text-[10px] text-green-500 font-semibold flex items-center gap-0.5">
+            <span className="text-[10px] text-success font-semibold flex items-center gap-0.5">
               <TrendingUp className="w-3.5 h-3.5" /> +24% YoY
             </span>
           </div>

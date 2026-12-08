@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Select } from "@/components/ui/Select";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   ShippingZoneDto,
   ShippingZoneType,
@@ -187,7 +187,7 @@ export const ShippingZoneModal: React.FC<ShippingZoneModalProps> = ({
           <Input
             placeholder="e.g. Local Metro, California, West Bengal, India"
             value={formData.name}
-            onChange={(val) => handleInputChange("name", val)}
+            onValueChange={(val) => handleInputChange("name", val)}
             isInvalid={!!errors.name}
             errorMessage={errors.name}
             disabled={isSaving}
@@ -211,12 +211,12 @@ export const ShippingZoneModal: React.FC<ShippingZoneModalProps> = ({
           <Input
             placeholder={getZoneCodePlaceholder(formData.type)}
             value={formData.code}
-            onChange={(val) => handleInputChange("code", val)}
+            onValueChange={(val) => handleInputChange("code", val)}
             isInvalid={!!errors.code}
             errorMessage={errors.code}
             disabled={isSaving}
           />
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             This code will be matched against the customer shipping address.
           </p>
         </div>

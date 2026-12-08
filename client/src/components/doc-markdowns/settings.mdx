@@ -1,0 +1,73 @@
+# Store settings
+
+Store settings control how your store looks on invoices, how inventory is measured, how shipping is charged and who can access the store. Open **Settings** at the bottom of the store sidebar and choose a section.
+
+> [!NOTE]
+> Settings apply to the current store only. Switch stores with the store switcher in the top bar to configure another one.
+
+---
+
+## General
+
+Your store's public identity and contact information:
+
+* **Store information** — store name, type (Retail, Wholesale or Online), currency and website.
+* **Contact details** — contact email and phone number.
+* **Address & location** — address, city, state, ZIP / postal code and country.
+* **Legal & registration** — tax ID or business registration number.
+
+Click **Save Changes** in the top bar to apply.
+
+---
+
+## Invoice
+
+Controls numbering and what appears on printed invoices:
+
+| Group | Setting | Effect |
+| :--- | :--- | :--- |
+| Numbering | **Invoice number prefix** | Prefix for generated invoice numbers, e.g. `INV-`. |
+| Numbering | **Roundup total** | Rounds the final amount, e.g. `4.5 → 5`. |
+| Branding | **Store logo** | Shown in the invoice header. |
+| Branding | **Store name in invoice** | The name printed on invoices. |
+| Branding | **Invoice footer note** | A closing message, e.g. *"Thank you for your business!"* |
+| Banking | **Payment QR code** | A UPI / payment QR printed on invoices. |
+| Banking | **Bank account details** | Account name, bank, account number and IFSC / bank code. |
+
+---
+
+## Inventory
+
+* **Enable stock tracking** — default tracking behaviour for products.
+* **Custom units** — add units such as `BOX` or `PKT`; they become available as a product's base unit and in unit groups.
+
+See [Inventory](/docs/inventory) for how units and price tiers work together.
+
+---
+
+## Shipping
+
+Create shipping profiles with delivery zones and rate rules, and choose a default profile. See [Shipping & delivery](/docs/shipping).
+
+---
+
+## Security & access
+
+* **Access control** — invite team members, change roles and revoke access. See [Access control](/docs/access-control).
+* **Security** — sensitive store actions, including **Delete Store Permanently**.
+
+> [!CAUTION]
+> Deleting a store removes its products, customers, invoices and settings. This cannot be undone.
+
+---
+
+## API & integrations
+
+Create API keys to connect EaseInv with your website or tools:
+
+1. Click **Create API Key** and give it a name.
+2. Choose the **scopes** the key needs (read, write, delete — globally or per resource).
+3. Optionally set an **expiry date**.
+4. Turn on **Allow Client Request** only if the key is used from a browser, and list the **whitelisted origins** that may use it.
+
+You can update a key's scopes and status, or remove it at any time. Direct platform integrations are coming soon. Read [Authentication](/docs/authentication) before using keys in code.

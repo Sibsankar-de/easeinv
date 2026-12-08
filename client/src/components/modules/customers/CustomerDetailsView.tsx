@@ -9,7 +9,7 @@ import {
   clearCurrentCustomer,
 } from "@/store/features/customerSlice";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { MetricGrid, MetricCard } from "@/components/ui/MetricCard";
+import { MetricGrid, MetricCard } from "@/components/ui/metric-card";
 import {
   Mail,
   Phone,
@@ -19,8 +19,8 @@ import {
   Pencil,
 } from "lucide-react";
 import { InvoiceListTable } from "../invoices/InvoiceListTable";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { CustomerCreateEditModal } from "./CustomerCreateEditModal";
 
 export const CustomerDetailsView = () => {
@@ -46,7 +46,7 @@ export const CustomerDetailsView = () => {
   if (fetchStatus === "loading") {
     return (
       <div className="space-y-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-card rounded-xl p-6 ring-1 ring-foreground/10">
           <Skeleton className="h-8 w-48 mb-4" />
           <Skeleton className="h-4 w-96" />
         </div>
@@ -63,10 +63,10 @@ export const CustomerDetailsView = () => {
   if (!currentCustomer) {
     return (
       <div className="text-center py-12">
-        <h2 className="text-xl font-semibold text-gray-900">
+        <h2 className="text-xl font-semibold text-foreground">
           Customer not found
         </h2>
-        <p className="text-gray-600 mt-2">
+        <p className="text-muted-foreground mt-2">
           The customer you are looking for does not exist or has been removed.
         </p>
       </div>
@@ -75,13 +75,13 @@ export const CustomerDetailsView = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div className="bg-card rounded-xl p-6 ring-1 ring-foreground/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-foreground">
               {currentCustomer.name}
             </h1>
-            <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-600">
+            <div className="mt-2 flex flex-wrap gap-4 text-sm text-muted-foreground">
               {currentCustomer.phoneNumber && (
                 <div className="flex items-center gap-1">
                   <Phone className="w-4 h-4" />
@@ -138,7 +138,7 @@ export const CustomerDetailsView = () => {
       </MetricGrid>
 
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900">Invoice History</h2>
+        <h2 className="text-lg font-semibold text-foreground">Invoice History</h2>
         <InvoiceListTable customerId={customerId as string} />
       </div>
 

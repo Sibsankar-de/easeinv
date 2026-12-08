@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 
 export default function PricingGrid() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annually">(

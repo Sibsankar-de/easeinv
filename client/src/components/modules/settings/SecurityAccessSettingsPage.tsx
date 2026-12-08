@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tabs, TabItem, TabContent } from "@/components/ui/Tabs";
+import { Tabs, TabItem, TabContent } from "@/components/ui/tabs";
 import { Users, Lock } from "lucide-react";
 import { AccessControlSettingsComponent } from "./AccessControlSettingsComponent";
 import { SecuritySettingsTabContent } from "./SecuritySettingsTabContent";

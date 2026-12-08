@@ -1,15 +1,21 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Card, CardHeader } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
-import { Label } from "@/components/ui/Label";
-import { LineToggle } from "@/components/ui/LineToggle";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { InputGroupText } from "@/components/ui/input-group";
+import { PageHeading } from "@/components/ui/page-heading";
 import {
+  FormActions,
+  FormField,
+  FormLayout,
+  FormSection,
+  FormSwitch,
+} from "@/components/ui/form-layout";
+import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";import {
   ShippingProfileDto,
   ShippingProfileCreateUpdateDto,
 } from "@/types/dto/shippingProfileDto";
@@ -24,8 +30,7 @@ import {
 } from "@/store/features/shippingProfileSlice";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { toast } from "@/utils/toast";
-import { ArrowLeft, Truck } from "lucide-react";
-import { FormSkeleton } from "@/components/ui/Skeleton";
+import { FormSkeleton } from "@/components/ui/skeleton";
 
 interface ShippingProfileFormProps {
   initialData?: ShippingProfileDto | null;
@@ -69,6 +74,9 @@ export const ShippingProfileForm: React.FC<ShippingProfileFormProps> = ({
   const params = useParams();
   const routeProfileId = params?.profile_id as string | undefined;
   const { storeId, navigate } = useStoreNavigation();
+  const {
+    data: { currencySymbol },
+  } = useSelector(selectCurrentStoreState);
   const dispatch = useDispatch<AppDispatch>();
   const {
     data: { currentProfile },
@@ -187,133 +195,125 @@ export const ShippingProfileForm: React.FC<ShippingProfileFormProps> = ({
     }
   };
 
+  const heading = (
+    <PageHeading
+      title={getFormTitle(isEditing)}
+      description={getFormDescription(isEditing)}
+    />
+  );
+
   if (isEditing && getStatus === "loading" && !profile) {
     return (
-      <div className="space-y-6 w-full">
-        <div>
-          <Link
-            href={
-              routeProfileId
-                ? `/stores/${storeId}/settings/shipping/${routeProfileId}`
-                : `/stores/${storeId}/settings/shipping`
-            }
-            className="inline-flex items-center text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 mr-1.5" />
-            Back to Profile Details
-          </Link>
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 mb-1">
-            Edit Shipping Profile
-          </h1>
-          <p className="text-sm text-gray-600">
-            Update your shipping profile details, description, and status.
-          </p>
-        </div>
-        <FormSkeleton rows={3} />
-      </div>
+      <>
+        {heading}
+        <FormLayout aside={<FormSkeleton rows={2} />}>
+          <FormSkeleton rows={3} />
+        </FormLayout>
+      </>
     );
   }
 
-  return (
-    <div className="space-y-6 w-full">
-      {/* Top Back Link */}
-      <div>
-        <Link
-          href={
-            isEditing && activeProfileId
-              ? `/stores/${storeId}/settings/shipping/${activeProfileId}`
-              : `/stores/${storeId}/settings/shipping`
-          }
-          className="inline-flex items-center text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4 mr-1.5" />
-          {isEditing ? "Back to Profile Details" : "Back to Shipping Profiles"}
-        </Link>
-      </div>
-
-      {/* Page Title & Description */}
-      <div>
-        <h1 className="text-xl font-bold text-gray-900 mb-1">
-          {getFormTitle(isEditing)}
-        </h1>
-        <p className="text-sm text-gray-600">{getFormDescription(isEditing)}</p>
-      </div>
-
-      <Card>
-        <CardHeader
-          icon={<Truck className="w-5 h-5 text-primary" />}
-          title={getCardTitle(isEditing)}
+  const aside = (
+    <>
+      <FormSection
+        title="Status"
+        action={
+          <Badge variant={formData.isActive ? "success" : "secondary"}>
+            {formData.isActive ? "Enabled" : "Disabled"}
+          </Badge>
+        }
+      >
+        <FormSwitch
+          id="shipping-profile-active-toggle"
+          title="Enable profile"
+          description="Orders can calculate delivery fees with this profile."
+          checked={formData.isActive}
+          onCheckedChange={(val) => handleInputChange("isActive", val)}
+          disabled={isSaving}
         />
+        <FormSwitch
+          id="shipping-profile-default-toggle"
+          title="Default profile"
+          description="Used for products without a specific profile."
+          checked={formData.isDefault}
+          onCheckedChange={(val) => handleInputChange("isDefault", val)}
+          disabled={isSaving}
+        />
+      </FormSection>
 
-        <form onSubmit={handleSubmit} className="space-y-5 pt-2">
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label required>Profile Name</Label>
+      <FormSection title="How rates are calculated">
+        <ol className="space-y-3 text-sm">
+          {[
+            ["Zones", "Group the regions you deliver to."],
+            ["Rules", "Set rates per zone by weight, order value or quantity."],
+            ["Fallback", "Applied when no zone or rule matches the order."],
+          ].map(([title, text], i) => (
+            <li key={title} className="flex gap-3">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                {i + 1}
+              </span>
+              <div>
+                <p className="font-medium">{title}</p>
+                <p className="text-xs text-muted-foreground">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {!isEditing && (
+          <p className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
+            You can add zones and rules after creating the profile.
+          </p>
+        )}
+      </FormSection>
+    </>
+  );
+
+  return (
+    <>
+      {heading}
+      <form onSubmit={handleSubmit}>
+        <FormLayout aside={aside}>
+          <FormSection title={getCardTitle(isEditing)}>
+            <FormField label="Profile name" required>
               <Input
                 placeholder="e.g. Standard Delivery, Express Shipping, Heavy Freight"
                 value={formData.name}
-                onChange={(val) => handleInputChange("name", val)}
+                onValueChange={(val) => handleInputChange("name", val)}
                 isInvalid={!!errors.name}
                 errorMessage={errors.name}
                 disabled={isSaving}
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Description</Label>
+            </FormField>
+            <FormField label="Description">
               <Textarea
-                placeholder="Provide notes or explain which orders/products this shipping profile covers..."
+                placeholder="Which orders or products this profile covers…"
                 value={formData.description}
-                onChange={(val) => handleInputChange("description", val)}
+                onValueChange={(val) => handleInputChange("description", val)}
                 disabled={isSaving}
                 rows={3}
               />
-            </div>
+            </FormField>
+          </FormSection>
 
-            <div className="space-y-1.5">
-              <Label>Fallback Rate (₹)</Label>
+          <FormSection
+            title="Fallback rate"
+            description="Charged when no shipping zone or rule matches an order."
+          >
+            <FormField label="Rate" className="max-w-xs">
               <Input
                 type="number"
                 placeholder="0.00"
                 value={formData.fallbackRate}
-                onChange={(val) => handleInputChange("fallbackRate", val)}
+                onValueChange={(val) => handleInputChange("fallbackRate", val)}
                 isInvalid={!!errors.fallbackRate}
                 errorMessage={errors.fallbackRate}
                 disabled={isSaving}
+                icon={<InputGroupText>{currencySymbol}</InputGroupText>}
               />
-              <p className="text-xs text-gray-500">
-                Default rate used when no specific shipping zone or rule
-                matches.
-              </p>
-            </div>
+            </FormField>
+          </FormSection>
 
-            <div className="border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-200">
-              <LineToggle
-                id="shipping-profile-default-toggle"
-                title="Default Profile"
-                subTitle="Set as the default shipping profile for your store"
-                toggleProps={{
-                  isActive: formData.isDefault,
-                  onChange: (val) => handleInputChange("isDefault", val),
-                  disabled: isSaving,
-                }}
-              />
-              <LineToggle
-                id="shipping-profile-active-toggle"
-                title="Enable Profile"
-                subTitle="When enabled, orders can calculate delivery fees using this shipping profile"
-                toggleProps={{
-                  isActive: formData.isActive,
-                  onChange: (val) => handleInputChange("isActive", val),
-                  disabled: isSaving,
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+          <FormActions>
             <Button
               type="button"
               variant="outline"
@@ -331,9 +331,9 @@ export const ShippingProfileForm: React.FC<ShippingProfileFormProps> = ({
             <Button type="submit" disabled={isSaving} loading={isSaving}>
               {getSubmitButtonLabel(isEditing)}
             </Button>
-          </div>
-        </form>
-      </Card>
-    </div>
+          </FormActions>
+        </FormLayout>
+      </form>
+    </>
   );
 };

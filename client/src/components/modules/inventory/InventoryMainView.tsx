@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Package, FolderTree } from "lucide-react";
-import { Tabs, TabContent, TabItem } from "@/components/ui/Tabs";
-import { cn } from "@/components/utils";
+import { Tabs, TabContent, TabItem } from "@/components/ui/tabs";
+import { PageHeading } from "@/components/ui/page-heading";
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { InventoryProductList } from "./InventoryProductList";
 import { InventoryCategoryList } from "./InventoryCategoryList";
 
@@ -13,20 +13,20 @@ const inventoryTabs: TabItem[] = [
 ];
 
 export function InventoryMainView() {
-  const [activeTab, setActiveTab] = useState("products");
+  const [activeTab, setActiveTab] = useUrlTab(
+    ["products", "categories"] as const,
+    "products",
+  );
 
   return (
     <div>
-      {/* Top Header */}
-      <div className={cn("mb-8")}>
-        <h1 className={cn("text-gray-900 mb-2")}>My Inventory</h1>
-        <p className={cn("text-gray-600")}>
-          Manage your product catalog, categories, and stock pricing
-        </p>
-      </div>
+      <PageHeading
+        title="Inventory"
+        description="Manage your product catalog, categories, and stock pricing"
+      />
 
       {/* Main Tabs */}
-      <Tabs tabs={inventoryTabs} activeTab={activeTab} onChange={setActiveTab}>
+      <Tabs tabs={inventoryTabs} activeTab={activeTab} onChange={(id: string) => setActiveTab(id as "products" | "categories")}>
         <TabContent tabId="products">
           <InventoryProductList />
         </TabContent>

@@ -12,12 +12,12 @@ export default function InteractiveWorkflow() {
       description:
         "Enter your business name, logo, currency, and tax structure to generate your store.",
       preview: (
-        <div className="bg-card/90 border border-border/60 rounded-xl p-6 shadow-lg space-y-4 text-left transition-all duration-300">
+        <div className="bg-card/90 rounded-xl p-6 shadow-lg space-y-4 text-left transition-all duration-300 ring-1 ring-foreground/10">
           <div className="flex items-center justify-between border-b border-border/40 pb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-primary">
               Store Generator
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-green-500"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-success"></span>
           </div>
           <div className="space-y-3">
             <div>
@@ -60,12 +60,12 @@ export default function InteractiveWorkflow() {
       description:
         "Import products dynamically or add them with unit types, purchase rates, sale prices, and stock counts.",
       preview: (
-        <div className="bg-card/90 border border-border/60 rounded-xl p-6 shadow-lg space-y-4 text-left transition-all duration-300">
+        <div className="bg-card/90 rounded-xl p-6 shadow-lg space-y-4 text-left transition-all duration-300 ring-1 ring-foreground/10">
           <div className="flex items-center justify-between border-b border-border/40 pb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary">
               Inventory Sync
             </span>
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20">
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-warning/10 text-warning border border-warning/20">
               Low Stock Alert
             </span>
           </div>
@@ -83,7 +83,7 @@ export default function InteractiveWorkflow() {
                 <div className="text-xs font-bold text-foreground">
                   12 Units
                 </div>
-                <div className="text-[10px] text-red-500 font-medium">
+                <div className="text-[10px] text-destructive font-medium">
                   Reorder Limit: 15
                 </div>
               </div>
@@ -101,7 +101,7 @@ export default function InteractiveWorkflow() {
                 <div className="text-xs font-bold text-foreground">
                   45 Units
                 </div>
-                <div className="text-[10px] text-green-500 font-medium">
+                <div className="text-[10px] text-success font-medium">
                   Optimal Stock
                 </div>
               </div>
@@ -119,12 +119,12 @@ export default function InteractiveWorkflow() {
       description:
         "Bill customers instantly. Tax calculations, discounts, and print layouts are generated automatically.",
       preview: (
-        <div className="bg-card/90 border border-border/60 rounded-xl p-6 shadow-lg space-y-4 text-left transition-all duration-300">
+        <div className="bg-card/90 rounded-xl p-6 shadow-lg space-y-4 text-left transition-all duration-300 ring-1 ring-foreground/10">
           <div className="flex items-center justify-between border-b border-border/40 pb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-green-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-success">
               Invoice Draft
             </span>
-            <span className="text-xs font-medium px-2 py-0.5 rounded bg-green-500/10 text-green-600">
+            <span className="text-xs font-medium px-2 py-0.5 rounded bg-success/10 text-success">
               Generated
             </span>
           </div>

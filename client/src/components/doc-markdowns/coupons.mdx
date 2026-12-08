@@ -1,0 +1,82 @@
+# Coupons & discounts
+
+Coupons let customers redeem a code for a percentage or fixed discount. You control how much they save, which categories qualify, how often a code can be used and when it is valid.
+
+---
+
+## Creating a coupon
+
+1. Open **Coupons → Create coupon** in the sidebar (or click **Create Coupon** in the top bar on the coupons list).
+2. Fill in **Coupon details**:
+   * **Name** — an internal label, e.g. *Summer Festival Special*. Customers don't see it.
+   * **Code** — what customers enter at checkout, e.g. `SUMMER20`. Codes are stored in upper case.
+   * **Description** — optional notes on when the coupon applies.
+3. Configure the discount, limits, eligibility and dates (see below).
+4. Click **Create coupon**.
+
+The **Summary** panel on the right turns your settings into plain sentences (for example *"20% off, up to ₹100"*) so you can check the offer before saving. Use the copy button to copy the code.
+
+---
+
+## Discount value
+
+Choose a discount type:
+
+| Type | Value | Notes |
+| :--- | :--- | :--- |
+| **Percentage** | 0 – 100 % | Optionally set a **Maximum discount** to cap the amount per order. |
+| **Fixed amount** | Any amount in store currency | Deducted from the order total. |
+
+---
+
+## Requirements & limits
+
+| Field | Behaviour when empty |
+| :--- | :--- |
+| **Minimum order value** | No minimum — the coupon applies to any order. |
+| **Total usage limit** | Unlimited redemptions across all customers. |
+| **Per customer limit** | A customer can use the code any number of times. |
+
+---
+
+## Applies to
+
+* Turn on **All categories** to make every product eligible.
+* Otherwise, add the **specific categories** the coupon should apply to. You can create a new category inline with the **+** button.
+
+---
+
+## Active dates & status
+
+* **Start date** — leave empty to start immediately.
+* **End date** — leave empty for no expiry. It can't be earlier than the start date.
+* **Active** switch (in the **Status** panel) — turn it off to pause a coupon without deleting it.
+
+The status badge is derived from these settings:
+
+| Badge | When |
+| :--- | :--- |
+| **Active** | Switched on and within its dates. |
+| **Scheduled** | Switched on, start date in the future. |
+| **Expired** | End date has passed. |
+| **Inactive** | Switched off. |
+
+---
+
+## Validation rules
+
+A coupon can't be saved unless:
+
+* it has a **name** and a **code**,
+* the **discount value** is greater than 0 (and at most 100 for percentages),
+* the **end date** is on or after the **start date**.
+
+---
+
+## Editing & deleting
+
+* Open **Coupons → All coupons**, then use the edit action on a row to change any field. Changes apply to future redemptions.
+* Use the delete action to remove a coupon permanently.
+
+> [!TIP]
+> To stop a promotion temporarily, switch the coupon to inactive instead of deleting it — you keep its configuration and history.

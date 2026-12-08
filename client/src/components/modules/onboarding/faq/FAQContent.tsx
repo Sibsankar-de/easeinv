@@ -182,7 +182,7 @@ export default function FAQContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
         {/* Category Sidebar Navigation */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
-          <div className="border border-border/40 rounded-2xl p-6 bg-card">
+          <div className="rounded-xl p-6 bg-card ring-1 ring-foreground/10">
             <h3 className="font-extrabold text-xs text-foreground uppercase tracking-wider mb-4">
               Categories
             </h3>
@@ -257,7 +257,7 @@ export default function FAQContent() {
         {/* Content Accordion Panel */}
         <div className="lg:col-span-8 space-y-12">
           {totalResults === 0 ? (
-            <div className="text-center py-20 bg-card border border-border/40 rounded-3xl space-y-4">
+            <div className="text-center py-20 bg-card rounded-xl space-y-4 ring-1 ring-foreground/10">
               <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
                 <Search className="w-5 h-5" />
               </div>
@@ -287,7 +287,7 @@ export default function FAQContent() {
                     return (
                       <div
                         key={i}
-                        className="bg-card border border-border/40 rounded-2xl overflow-hidden shadow-xs hover:border-primary/20 transition-all duration-300"
+                        className="bg-card rounded-xl overflow-hidden shadow-xs hover:ring-primary/20 transition-all duration-300 ring-1 ring-foreground/10"
                       >
                         <button
                           onClick={() => toggleFaq(itemKey)}
