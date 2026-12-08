@@ -18,11 +18,11 @@ import { useState } from "react";
 
 import { ChartCard } from "@/components/charts/DashboardChartCard";
 import { DashboardPageHeader } from "./DashboardPageHeader";
-import { DashboardSkeleton } from "@/components/ui/DashboardSkeleton";
-import { MetricCard, MetricGrid } from "@/components/ui/MetricCard";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
-import { cn } from "@/components/utils";
+import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
+import { MetricCard, MetricGrid } from "@/components/ui/metric-card";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 
 import { useSalesAnalytics } from "@/hooks/use-sales-analytics";
 import { useProductAnalytics } from "@/hooks/use-product-analytics";
@@ -122,7 +122,7 @@ const CountSelector = ({
   value: number;
   onChange: (n: number) => void;
 }) => (
-  <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
+  <div className="flex items-center gap-1 rounded-xl bg-card p-1 ring-1 ring-foreground/10">
     {[10, 25, 50].map((n) => (
       <Button
         key={n}

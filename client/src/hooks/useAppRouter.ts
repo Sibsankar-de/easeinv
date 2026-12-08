@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter as useNextRouter } from "next/navigation";
-import { startPageProgress } from "@/components/ui/NavigationProgressBar";
+import { startPageProgress } from "@/components/ui/navigation-progress-bar";
 import { useCallback, useMemo } from "react";
 import { NavigateOptions } from "next/dist/shared/lib/app-router-context.shared-runtime";
 

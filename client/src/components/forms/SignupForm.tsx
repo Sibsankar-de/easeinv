@@ -2,17 +2,17 @@
 
 import { useContext, useState } from "react";
 import { Lock, Mail, User } from "lucide-react";
-import { Label } from "../ui/Label";
-import { Input } from "../ui/Input";
-import { Button } from "../ui/Button";
-import { Checkbox } from "../ui/Checkbox";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import Link from "next/link";
 import { toast } from "@/utils/toast";
 import AuthContext from "@/contexts/AuthContext";
 import { GoogleIcon } from "../icons/GoogleIcon";
-import { Separator } from "../ui/Separator";
+import { Separator } from "@/components/ui/separator";
 import { useTurnstile } from "@/hooks/useTurnstile";
-import { TurnstileWidget } from "../ui/TurnstileWidget";
+import { TurnstileWidget } from "@/components/ui/turnstile-widget";
 
 export const SignupForm = () => {
   const { registerUser, loginWithGoogle } = useContext(AuthContext)!;
@@ -77,7 +77,7 @@ export const SignupForm = () => {
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-8">
+    <div className="bg-card rounded-xl shadow-xl p-8 ring-1 ring-foreground/10">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -95,9 +95,9 @@ export const SignupForm = () => {
               id="username"
               type="text"
               value={formData.userName}
-              onChange={(e) => handleFormData("userName", e)}
+              onValueChange={(e) => handleFormData("userName", e)}
               placeholder="Enter your name"
-              icon={<User className="w-5 h-5 text-gray-400" />}
+              icon={<User className="w-5 h-5 text-muted-foreground/80" />}
               required
               disabled={isLoading || isGoogleLoading}
             />
@@ -113,9 +113,9 @@ export const SignupForm = () => {
               id="email"
               type="email"
               value={formData.email}
-              onChange={(e) => handleFormData("email", e)}
+              onValueChange={(e) => handleFormData("email", e)}
               placeholder="Enter your email"
-              icon={<Mail className="w-5 h-5 text-gray-400" />}
+              icon={<Mail className="w-5 h-5 text-muted-foreground/80" />}
               required
               disabled={isLoading || isGoogleLoading}
             />
@@ -132,9 +132,9 @@ export const SignupForm = () => {
               id="password"
               type={"password"}
               value={formData.password}
-              onChange={(e) => handleFormData("password", e)}
+              onValueChange={(e) => handleFormData("password", e)}
               placeholder="Enter your password"
-              icon={<Lock className="w-5 h-5 text-gray-400" />}
+              icon={<Lock className="w-5 h-5 text-muted-foreground/80" />}
               required
               disabled={isLoading || isGoogleLoading}
             />
@@ -147,11 +147,11 @@ export const SignupForm = () => {
             <Checkbox
               id="remember"
               checked={formData.isAccepted}
-              onChange={(checked) => handleFormData("isAccepted", checked)}
+              onCheckedChange={(checked) => handleFormData("isAccepted", checked)}
             />
             <label
               htmlFor="remember"
-              className="text-sm text-gray-700 cursor-pointer"
+              className="text-sm text-foreground/80 cursor-pointer"
             >
               Accept{" "}
               <Link

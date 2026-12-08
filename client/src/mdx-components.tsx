@@ -6,47 +6,51 @@ import {
   AlertCircle,
   AlertTriangle,
   ShieldAlert,
+  Link as LinkIcon,
 } from "lucide-react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
-import { CopyButton } from "./components/modules/docs/CopyButton";
-import { cn } from "./components/utils";
+import { CopyButton } from "@/components/modules/docs/CopyButton";
+import { SubPageCards } from "@/components/modules/docs/SubPageCards";
+import { cn } from "@/utils/cn";
+import { nodeText, slugify } from "@/utils/slugify";
+import { Kbd } from "@/components/ui/kbd";
 
 const alertConfigs = {
   NOTE: {
-    bg: "bg-blue-50/50",
-    border: "border-l-4 border-blue-500",
-    text: "text-blue-900",
+    bg: "bg-info/5",
+    border: "border-info/25",
+    text: "text-info",
     icon: Info,
-    titleColor: "text-blue-800",
+    titleColor: "text-info",
   },
   TIP: {
-    bg: "bg-emerald-50/50",
-    border: "border-l-4 border-emerald-500",
-    text: "text-emerald-900",
+    bg: "bg-success/5",
+    border: "border-success/25",
+    text: "text-success",
     icon: Sparkles,
-    titleColor: "text-emerald-800",
+    titleColor: "text-success",
   },
   IMPORTANT: {
-    bg: "bg-purple-50/50",
-    border: "border-l-4 border-purple-500",
-    text: "text-purple-900",
+    bg: "bg-accent/50",
+    border: "border-primary/25",
+    text: "text-primary",
     icon: AlertCircle,
-    titleColor: "text-purple-800",
+    titleColor: "text-primary",
   },
   WARNING: {
-    bg: "bg-amber-50/50",
-    border: "border-l-4 border-amber-500",
-    text: "text-amber-900",
+    bg: "bg-warning/5",
+    border: "border-warning/30",
+    text: "text-warning",
     icon: AlertTriangle,
-    titleColor: "text-amber-800",
+    titleColor: "text-warning",
   },
   CAUTION: {
-    bg: "bg-rose-50/50",
-    border: "border-l-4 border-rose-500",
-    text: "text-rose-900",
+    bg: "bg-destructive/5",
+    border: "border-destructive/25",
+    text: "text-destructive",
     icon: ShieldAlert,
-    titleColor: "text-rose-800",
+    titleColor: "text-destructive",
   },
 };
 
@@ -114,52 +118,80 @@ function parseAlert(
   return null;
 }
 
+function Heading({
+  as: Tag,
+  className,
+  children,
+}: {
+  as: "h2" | "h3";
+  className: string;
+  children: React.ReactNode;
+}) {
+  const id = slugify(nodeText(children));
+  return (
+    <Tag id={id} className={cn("group scroll-mt-6", className)}>
+      {children}
+      <a
+        href={`#${id}`}
+        aria-label="Link to this section"
+        className="ml-2 inline-flex align-middle text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100 hover:text-primary"
+      >
+        <LinkIcon className="size-4" />
+      </a>
+    </Tag>
+  );
+}
+
 export function useMDXComponents(components: MDXComponents): MDXComponents {
   return {
     h1: ({ children }) => (
-      <h1
-        className={cn(
-          "text-3xl font-extrabold text-gray-900",
-          "tracking-tight mt-8 mb-4 border-b border-border pb-2",
-        )}
-      >
+      <h1 className="mb-3 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
         {children}
       </h1>
     ),
     h2: ({ children }) => (
-      <h2 className="text-2xl font-bold text-gray-900 tracking-tight mt-6 mb-3">
+      <Heading
+        as="h2"
+        className="mt-12 mb-4 border-b pb-2 text-2xl font-semibold tracking-tight text-foreground"
+      >
         {children}
-      </h2>
+      </Heading>
     ),
     h3: ({ children }) => (
-      <h3 className="text-xl font-semibold text-gray-900 mt-5 mb-2">
+      <Heading as="h3" className="mt-8 mb-3 text-lg font-semibold text-foreground">
         {children}
-      </h3>
+      </Heading>
     ),
     p: ({ children }) => (
-      <p className="text-base text-gray-600 leading-relaxed mb-4">{children}</p>
+      <p className="mb-4 leading-7 text-foreground/80">{children}</p>
     ),
     a: ({ href, children }) => (
       <a
         href={href}
-        className="text-primary hover:underline font-medium transition-colors"
+        className="font-medium text-primary underline-offset-4 hover:underline"
         target={href?.startsWith("http") ? "_blank" : undefined}
         rel={href?.startsWith("http") ? "noopener noreferrer" : undefined}
       >
         {children}
       </a>
     ),
+    strong: ({ children }) => (
+      <strong className="font-semibold text-foreground">{children}</strong>
+    ),
     ul: ({ children }) => (
-      <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-600">
+      <ul className="mb-4 ml-6 list-disc space-y-2 text-foreground/80 marker:text-muted-foreground">
         {children}
       </ul>
     ),
     ol: ({ children }) => (
-      <ol className="list-decimal pl-6 mb-4 space-y-2 text-gray-600">
+      <ol className="mb-4 ml-6 list-decimal space-y-2 text-foreground/80 marker:text-muted-foreground">
         {children}
       </ol>
     ),
-    li: ({ children }) => <li className="text-base">{children}</li>,
+    li: ({ children }) => <li className="pl-1 leading-7">{children}</li>,
+    kbd: ({ children }) => <Kbd>{children}</Kbd>,
+    // Custom components available in every MDX file without imports.
+    SubPageCards,
     blockquote: ({ children }) => {
       const alert = parseAlert(children);
       if (alert) {
@@ -170,24 +202,16 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 
         return (
           <div
-            className={cn(
-              `p-4 rounded-r-xl my-6 border border-border border-l-0 shadow-xs`,
-              config.bg,
-              config.border,
-            )}
+            role="note"
+            className={cn("my-6 rounded-xl border p-4", config.bg, config.border)}
           >
-            <div className="flex items-center gap-2 mb-2">
-              <Icon className={cn(`w-5 h-5 shrink-0`, config.titleColor)} />
-              <span
-                className={cn(
-                  `text-xs font-bold uppercase tracking-wider`,
-                  config.titleColor,
-                )}
-              >
+            <div className="mb-1.5 flex items-center gap-2">
+              <Icon className={cn("size-4 shrink-0", config.titleColor)} />
+              <span className={cn("text-xs font-semibold tracking-wide uppercase", config.titleColor)}>
                 {type}
               </span>
             </div>
-            <div className={cn(`text-sm leading-relaxed`, config.text)}>
+            <div className="text-sm leading-6 text-foreground/80 [&_p]:mb-0 [&_p]:text-sm">
               {cleanNodes}
             </div>
           </div>
@@ -197,7 +221,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       return (
         <blockquote
           className={cn(
-            "pl-4 py-2 pr-2 bg-primary/5 text-gray-700 italic",
+            "pl-4 py-2 pr-2 bg-primary/5 text-foreground/80 italic",
             "border-l-4 border-primary/40 rounded-r-lg my-4",
           )}
         >
@@ -210,10 +234,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       if (isInline) {
         return (
           <code
-            className={cn(
-              "bg-gray-100 text-red-600 px-1.5 py-0.5 rounded",
-              "text-sm font-mono font-medium",
-            )}
+            className="rounded-md border bg-muted px-1.5 py-0.5 font-mono text-[0.85em] font-medium text-foreground"
           >
             {children}
           </code>
@@ -251,13 +272,10 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 
       return (
         <pre
-          className={cn(
-            "bg-slate-800 rounded-xl shadow-md relative group",
-            "p-4 my-4 overflow-x-auto border border-slate-800",
-          )}
+          className="group relative my-6 overflow-x-auto rounded-xl border border-code-border bg-code p-4 text-sm leading-6"
         >
           {codeText && (
-            <div className="absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100">
+            <div className="absolute top-3 right-3 z-10 opacity-0 transition-opacity group-hover:opacity-100">
               <CopyButton text={codeText} />
             </div>
           )}
@@ -266,28 +284,26 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       );
     },
     table: ({ children }) => (
-      <div className="overflow-x-auto my-6">
-        <table className="min-w-full divide-y divide-border border border-border rounded-lg">
-          {children}
-        </table>
+      <div className="my-6 overflow-x-auto rounded-xl ring-1 ring-foreground/10">
+        <table className="w-full text-sm">{children}</table>
       </div>
     ),
-    thead: ({ children }) => <thead className="bg-gray-50">{children}</thead>,
+    thead: ({ children }) => <thead className="bg-muted/50">{children}</thead>,
     tbody: ({ children }) => (
-      <tbody className="divide-y divide-border">{children}</tbody>
+      <tbody>{children}</tbody>
     ),
-    tr: ({ children }) => <tr>{children}</tr>,
+    tr: ({ children }) => <tr className="border-b last:border-0">{children}</tr>,
     th: ({ children }) => (
-      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+      <th className="border-b px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
         {children}
       </th>
     ),
     td: ({ children }) => (
-      <td className="px-4 py-2 text-sm text-gray-600 whitespace-nowrap">
+      <td className="px-4 py-2.5 align-top text-foreground/80">
         {children}
       </td>
     ),
-    hr: () => <hr className="my-8 border-border" />,
+    hr: () => <hr className="my-10 border-border" />,
     ...components,
   };
 }

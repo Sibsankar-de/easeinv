@@ -1,12 +1,12 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { CurrencySelector } from "@/components/ui/CurrencySelector";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Select } from "@/components/ui/Select";
-import { Separator } from "@/components/ui/Separator";
+import { Button } from "@/components/ui/button";
+import { CurrencySelector } from "@/components/ui/currency-selector";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import {
   createNewStoreThunk,
   selectStoreState,
@@ -103,7 +103,7 @@ export const StoreCreateModal = ({
             <Input
               id="storeName"
               value={formData.name}
-              onChange={(e) => handleFormData("name", e)}
+              onValueChange={(e) => handleFormData("name", e)}
               placeholder="Enter store name"
               disabled={isLoading}
             />
@@ -135,7 +135,7 @@ export const StoreCreateModal = ({
           </div>
 
           {/* Section: Contact Details */}
-          <Separator text="Contact details" className="col-span-2" />
+          <Separator text="Contact details" className="col-span-2 my-4" />
 
           <div className="space-y-1.5">
             <Label htmlFor="businessEmail">Contact Email</Label>
@@ -143,7 +143,7 @@ export const StoreCreateModal = ({
               type="email"
               id="businessEmail"
               value={formData.contactEmail}
-              onChange={(e) => handleFormData("contactEmail", e)}
+              onValueChange={(e) => handleFormData("contactEmail", e)}
               placeholder="Enter business email or personal"
               disabled={isLoading}
               icon={<Mail size={18} />}
@@ -155,7 +155,7 @@ export const StoreCreateModal = ({
             <Input
               id="contactNo"
               value={formData.contactNo}
-              onChange={(e) => handleFormData("contactNo", e)}
+              onValueChange={(e) => handleFormData("contactNo", e)}
               placeholder="Enter contact phone number"
               disabled={isLoading}
               icon={<Phone size={18} />}
@@ -163,14 +163,14 @@ export const StoreCreateModal = ({
           </div>
 
           {/* Section: Address */}
-          <Separator text="Address & Location" className="col-span-2" />
+          <Separator text="Address & Location" className="col-span-2 my-4" />
 
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="address">Address</Label>
             <Input
               id="address"
               value={formData.address}
-              onChange={(e) => handleFormData("address", e)}
+              onValueChange={(e) => handleFormData("address", e)}
               placeholder="e.g., Street address, P.O. box, company name"
               disabled={isLoading}
             />
@@ -181,7 +181,7 @@ export const StoreCreateModal = ({
             <Input
               id="city"
               value={formData.city}
-              onChange={(e) => handleFormData("city", e)}
+              onValueChange={(e) => handleFormData("city", e)}
               placeholder="Enter city"
               disabled={isLoading}
             />
@@ -192,7 +192,7 @@ export const StoreCreateModal = ({
             <Input
               id="state"
               value={formData.state}
-              onChange={(e) => handleFormData("state", e)}
+              onValueChange={(e) => handleFormData("state", e)}
               placeholder="Enter state"
               disabled={isLoading}
             />
@@ -203,7 +203,7 @@ export const StoreCreateModal = ({
             <Input
               id="zipCode"
               value={formData.zipCode}
-              onChange={(e) => handleFormData("zipCode", e)}
+              onValueChange={(e) => handleFormData("zipCode", e)}
               placeholder="Enter zip code"
               disabled={isLoading}
             />
@@ -224,7 +224,7 @@ export const StoreCreateModal = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
           <Button variant="outline" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>

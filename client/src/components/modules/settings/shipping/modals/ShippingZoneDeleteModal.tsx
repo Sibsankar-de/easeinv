@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 import { ShippingZoneDto } from "@/types/dto/shippingProfileDto";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch } from "@/store/store";
@@ -51,9 +51,9 @@ export const ShippingZoneDeleteModal: React.FC<
       className="p-4 sm:p-6 space-y-4 w-[92vw] sm:w-md"
       header={<ModalHeader title="Delete Shipping Zone" />}
     >
-      <p className="text-gray-600 text-sm">
+      <p className="text-muted-foreground text-sm">
         Are you sure you want to delete zone{" "}
-        <span className="font-semibold text-gray-900">{zone.name}</span> (
+        <span className="font-semibold text-foreground">{zone.name}</span> (
         {zone.type}: {zone.code})? All specific rate rules under this zone will
         also be removed.
       </p>

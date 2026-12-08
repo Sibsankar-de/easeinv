@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Button } from "../../ui/Button";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Plus, X } from "lucide-react";
 import { CategoryDto } from "@/types/dto/categoryDto";
 import { useDispatch, useSelector } from "react-redux";
@@ -10,8 +11,8 @@ import {
   selectInventoryState,
 } from "@/store/features/inventorySlice";
 import { useParams } from "next/navigation";
-import { LocalSearchableInput } from "@/components/ui/LocalSearchableInputDropdown";
-import { SelectableItem } from "@/components/ui/SelectableInputDropdown";
+import { LocalSearchableInput } from "@/components/ui/local-searchable-input";
+import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
 import { SearchRule } from "@/utils/genericSearch";
 
 export const CategorySelector = ({
@@ -54,7 +55,7 @@ export const CategorySelector = ({
 
   return (
     <div>
-      <div className="flex items-center gap-2 w-2xl">
+      <div className="flex w-full items-center gap-2">
         <LocalSearchableInput
           items={categoryList}
           rules={searchRule}
@@ -76,32 +77,37 @@ export const CategorySelector = ({
           )}
         </LocalSearchableInput>
         <Button
-          className="py-2"
+          size="icon"
+          variant="primary"
+          tooltip="Create category"
+          aria-label="Create category"
           onClick={handleAddCategory}
           disabled={inputValue.trim() === "" || categoryStatus === "loading"}
           loading={categoryStatus === "loading"}
         >
-          <Plus size={18} />
+          <Plus />
         </Button>
       </div>
 
-      <div className="mt-3">
-        <ul className="flex flex-wrap gap-2">
-          {value.map((category, index) => (
-            <li
-              key={index}
-              className="bg-blue-100 w-fit px-3 py-1 flex items-center gap-2 rounded-lg border border-blue-300"
-            >
-              <span>{category.name}</span>
-              <X
-                size={15}
-                className="cursor-pointer"
-                onClick={() => handleRemoveCategory(category.id)}
-              />
+      {value.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {value.map((category) => (
+            <li key={category.id}>
+              <Badge variant="secondary" className="h-6 gap-1 pr-1 text-xs">
+                {category.name}
+                <button
+                  type="button"
+                  aria-label={`Remove ${category.name}`}
+                  className="rounded-full p-0.5 text-muted-foreground hover:bg-muted-foreground/15 hover:text-foreground"
+                  onClick={() => handleRemoveCategory(category.id)}
+                >
+                  <X className="size-3" />
+                </button>
+              </Badge>
             </li>
           ))}
         </ul>
-      </div>
+      )}
     </div>
   );
 };

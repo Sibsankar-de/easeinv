@@ -8,8 +8,7 @@ import { NotificationProvider } from "@/contexts/NotificationContext";
 import { NavContextProvider } from "@/contexts/NavContext";
 import { AppLoadingLayout } from "@/components/layout/AppLoadingLayout";
 import { ResizeProvider } from "@/contexts/ResizeContext";
-import { SidebarProvider } from "@/contexts/SidebarContext";
-import { NavigationProgressBar } from "@/components/ui/NavigationProgressBar";
+import { NavigationProgressBar } from "@/components/ui/navigation-progress-bar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -78,15 +77,13 @@ export default function RootLayout({
         <ResizeProvider>
           <ToastProvider>
             <NavContextProvider>
-              <SidebarProvider>
-                <StoreProvider>
-                  <AuthProvider>
-                    <NotificationProvider>
-                      <AppLoadingLayout>{children}</AppLoadingLayout>
-                    </NotificationProvider>
-                  </AuthProvider>
-                </StoreProvider>
-              </SidebarProvider>
+              <StoreProvider>
+                <AuthProvider>
+                  <NotificationProvider>
+                    <AppLoadingLayout>{children}</AppLoadingLayout>
+                  </NotificationProvider>
+                </AuthProvider>
+              </StoreProvider>
             </NavContextProvider>
           </ToastProvider>
         </ResizeProvider>

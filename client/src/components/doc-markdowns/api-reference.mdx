@@ -1,171 +1,91 @@
 # API Reference
 
-This document describes the endpoints available in the EaseInv API. For authentication instructions, please refer to the [Authentication Guide](/docs/authentication).
+The EaseInv REST API lets your website, apps and tools read and manage your store's products, categories, customers, invoices and orders.
+
+<SubPageCards />
 
 ---
 
-## Products API
+## Base URL
 
-Manage your store catalog and product inventory.
+```bash
+https://api.easeinv.com/api/v1
+```
 
-### 1. List Products
-`GET /v1/products`
+All endpoints use HTTPS and JSON. Send `Content-Type: application/json` with request bodies.
 
-Retrieve a paginated list of products for the active store.
+---
 
-**Response (200 OK)**
+## Authentication
+
+Every request must include an API key in the `Authorization` header:
+
+```bash
+curl https://api.easeinv.com/api/v1/products \
+  -H "Authorization: Bearer <YOUR_API_KEY>"
+```
+
+Keys are created in **Settings → API & integrations** and carry **scopes** that decide which endpoints they can call. Each endpoint page lists the scopes it accepts. See [Authentication](/docs/authentication).
+
+> [!CAUTION]
+> Treat API keys like passwords. Only enable **Allow Client Request** for keys that must run in a browser, and restrict them to your whitelisted origins.
+
+---
+
+## Response format
+
+Successful responses share one envelope:
+
 ```json
 {
+  "statuscode": 200,
   "success": true,
-  "data": [
-    {
-      "id": "prod_01J0EAW",
-      "name": "Wireless Ergonomic Mouse",
-      "sku": "WRLS-MSE-01",
-      "buyingPrice": 15.00,
-      "sellingPrice": 29.99,
-      "stock": 42,
-      "currency": "USD"
-    }
-  ]
+  "messege": "Products fetched",
+  "data": {}
 }
 ```
 
-### 2. Create Product
-`POST /v1/products`
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `statuscode` | number | HTTP status code. |
+| `success` | boolean | `true` for 2xx/3xx responses. |
+| `messege` | string | Human-readable message. Note the spelling — use this exact key. |
+| `data` | object · array | The result. |
 
-Add a new product to your inventory.
+---
 
-**Request Body**
+## Errors
+
+Failed requests return a non-2xx status with `success: false`, `data: null`, a `message` and, for validation failures, an `errors` array describing each invalid field.
+
+| Status | Typical cause |
+| :--- | :--- |
+| `400` | Invalid body or query parameters. |
+| `401` | API key missing, invalid, inactive or expired. |
+| `403` | The key lacks a required scope, or the store is suspended. |
+| `404` | The resource doesn't exist in this store. |
+| `500` | Unexpected server error — retry later. |
+
+---
+
+## Pagination
+
+List endpoints accept `page` and `limit` query parameters and return a page object in `data`:
+
 ```json
 {
-  "name": "Bluetooth Mechanical Keyboard",
-  "sku": "KB-MECH-87",
-  "buyingPrice": 45.00,
-  "sellingPrice": 89.99,
-  "stock": 15
+  "docs": [],
+  "totalDocs": 42,
+  "limit": 20,
+  "page": 1,
+  "totalPages": 3,
+  "hasNextPage": true,
+  "hasPrevPage": false
 }
 ```
 
 ---
 
-## Invoices API
+## Trying requests
 
-Create, update, and fetch invoice records.
-
-### 1. List Invoices
-`GET /v1/invoices`
-
-Retrieve a list of drafted and paid invoices.
-
-### 2. Create Invoice
-`POST /v1/invoices`
-
-Create a new billing invoice transaction.
-
-**Request Body**
-```json
-{
-  "customerId": "cust_01J0EBF",
-  "items": [
-    {
-      "productId": "prod_01J0EAW",
-      "quantity": 2
-    }
-  ],
-  "taxRate": 8.5,
-  "discount": 5.00,
-  "paymentMode": "UPI"
-}
-```
-
----
-
-## Customers API
-
-Manage customer profiles and view their transaction histories.
-
-### 1. List Customers
-`GET /v1/customers`
-
-Retrieve a list of customers associated with your store.
-
----
-
-## Orders API
-
-Manage customer orders, calculate shipping charges, track fulfillment states, and dispatch packages.
-
-### 1. List Orders
-`GET /v1/orders`
-
-Retrieve a paginated list of orders with status, customer, and search filters.
-
-### 2. Calculate Order Shipping
-`POST /v1/orders/calculate-shipping`
-
-Pre-calculate applicable shipping rates for an order based on the destination address and line items.
-
-**Request Body**
-```json
-{
-  "shippingAddress": {
-    "addressLine": "123 Market St, Suite 400",
-    "city": "San Francisco",
-    "state": "California",
-    "pincode": "94103",
-    "country": "United States"
-  },
-  "items": [
-    {
-      "productId": "prod_01J0EAW",
-      "netQuantity": 2
-    }
-  ]
-}
-```
-
-### 3. Create Order
-`POST /v1/orders`
-
-Place a new order for a customer with delivery address and line items. Shipping charges and product prices are calculated automatically server-side based on configured shipping profiles, and an automatic draft invoice is created.
-
-**Request Body**
-```json
-{
-  "customerId": "cust_01J0EBF",
-  "shippingAddress": {
-    "addressLine": "123 Market St, Suite 400",
-    "city": "San Francisco",
-    "state": "California",
-    "pincode": "94103",
-    "country": "United States"
-  },
-  "couponCode": "SUMMER10",
-  "note": "Please leave at reception",
-  "invoiceData": {
-    "billItems": [
-      {
-        "productId": "prod_01J0EAW",
-        "netQuantity": 2,
-        "stockUnit": "pcs"
-      }
-    ]
-  }
-}
-```
-
-### 4. Update Order Status
-`PATCH /v1/orders/:orderId/status`
-
-Update the lifecycle state of an order (`PROCESSING`, `DISPATCHED`, `COMPLETED`, `REJECTED`). Completing an order automatically issues the linked invoice and decrements product inventory.
-
-**Request Body (Dispatched)**
-```json
-{
-  "status": "DISPATCHED",
-  "deliveryReference": "TRK-987654321",
-  "note": "Dispatched via Express Delivery"
-}
-```
-
+Every endpoint page has a **Try it** link that opens the [API explorer](/docs/api) with that endpoint selected.

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Users, Eye, Trash2, UserPlus } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
@@ -12,19 +13,19 @@ import {
   invalidateCustomerPages,
 } from "@/store/features/customerSlice";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { DataTable } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable } from "@/components/ui/data-table";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { CustomerDto } from "@/types/dto/customerDto";
-import { Button } from "@/components/ui/Button";
-import { cn } from "@/components/utils";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
 import { CustomerDeleteModal } from "./CustomerDeleteModal";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SearchInput } from "@/components/ui/search-input";
 import { CustomerCreateEditModal } from "./CustomerCreateEditModal";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "../navbar/Navbar";
-import { ExportButton } from "@/components/ui/ExportButton";
+import { ExportButton } from "@/components/ui/export-button";
 import { downloadExportFile } from "@/utils/export-utils";
 
 const columnHelper = createColumnHelper<CustomerDto>();
@@ -163,7 +164,12 @@ export const CustomerListTable = () => {
       columnHelper.accessor("name", {
         header: "Name",
         cell: (info) => (
-          <span className="text-gray-900">{info.getValue()}</span>
+          <Link
+            href={`/stores/${storeId}/customers/${info.row.original.id}`}
+            className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+          >
+            {info.getValue()}
+          </Link>
         ),
         meta: { className: "text-left" },
       }),
@@ -172,7 +178,7 @@ export const CustomerListTable = () => {
         enableSorting: false,
         cell: (info) => (
           <span
-            className={cn(info.getValue() ? "text-gray-900" : "text-gray-400")}
+            className={cn(info.getValue() ? "text-foreground" : "text-muted-foreground/80")}
           >
             {info.getValue() || "Not provided"}
           </span>
@@ -184,7 +190,7 @@ export const CustomerListTable = () => {
         enableSorting: false,
         cell: (info) => (
           <span
-            className={cn(info.getValue() ? "text-gray-900" : "text-gray-400")}
+            className={cn(info.getValue() ? "text-foreground" : "text-muted-foreground/80")}
           >
             {info.getValue() || "Not provided"}
           </span>
@@ -194,14 +200,14 @@ export const CustomerListTable = () => {
       columnHelper.accessor("totalInvoices", {
         header: "Total Invoices",
         cell: (info) => (
-          <span className="text-gray-900">{info.getValue() || 0}</span>
+          <span className="text-foreground">{info.getValue() || 0}</span>
         ),
         meta: { className: "text-center" },
       }),
       columnHelper.accessor("totalDue", {
         header: "Total Due",
         cell: (info) => (
-          <span className={info.getValue() ? "text-red-400" : "text-gray-900"}>
+          <span className={info.getValue() ? "text-destructive" : "text-foreground"}>
             {currencySymbol}
             {info.getValue() || 0}
           </span>
@@ -216,7 +222,7 @@ export const CustomerListTable = () => {
         meta: { className: "text-right" },
       }),
     ],
-    [currencySymbol],
+    [currencySymbol, storeId],
   );
 
   const pageData = useMemo(
@@ -241,7 +247,7 @@ export const CustomerListTable = () => {
           <SearchInput
             placeholder="Search by name or phone number..."
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
             className="w-full"
           />
         </div>
@@ -284,7 +290,7 @@ export const CustomerListTable = () => {
         }}
         emptyState={
           <EmptyState
-            icon={<Users className="w-8 h-8 text-gray-400" />}
+            icon={<Users className="w-8 h-8 text-muted-foreground/80" />}
             title="No customers found"
             description="Start adding customers to manage their invoices and track their due amounts."
           />

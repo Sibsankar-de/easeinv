@@ -1,10 +1,10 @@
 "use client";
 
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { LogoUploader } from "@/components/ui/LogoUploader";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { LogoUploader } from "@/components/ui/logo-uploader";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   selectCurrentStoreState,
@@ -22,10 +22,10 @@ import {
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "@/utils/toast";
-import { FormSkeleton } from "@/components/ui/Skeleton";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "@/components/modules/navbar/Navbar";
-import { LineToggle } from "@/components/ui/LineToggle";
+import { LineToggle } from "@/components/ui/line-toggle";
 
 export const InvoiceSettingsComponent = () => {
   const { storeId } = useStoreNavigation();
@@ -161,9 +161,9 @@ export const InvoiceSettingsComponent = () => {
             value={formData.invoiceNumberPrefix}
             placeholder="INV"
             disabled={isUpdating}
-            onChange={(e) => handleFormDataChange("invoiceNumberPrefix", e)}
+            onValueChange={(e) => handleFormDataChange("invoiceNumberPrefix", e)}
           />
-          <p className="text-xs text-gray-500">Example: INV-1001, INV-1002</p>
+          <p className="text-xs text-muted-foreground">Example: INV-1001, INV-1002</p>
         </div>
         <div>
           <LineToggle
@@ -181,12 +181,12 @@ export const InvoiceSettingsComponent = () => {
 
       <PrimaryBox className="space-y-6">
         <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-            <Palette className="w-5 h-5 text-purple-600" />
+          <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+            <Palette className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h2 className="text-gray-900">Branding</h2>
-            <p className="text-sm text-gray-600">Configure invoice branding</p>
+            <h2 className="text-foreground">Branding</h2>
+            <p className="text-sm text-muted-foreground">Configure invoice branding</p>
           </div>
         </div>
 
@@ -196,7 +196,7 @@ export const InvoiceSettingsComponent = () => {
             id="invoiceStoreName"
             placeholder="Write the name"
             value={formData.invoiceStoreName}
-            onChange={(e) => handleFormDataChange("invoiceStoreName", e)}
+            onValueChange={(e) => handleFormDataChange("invoiceStoreName", e)}
           />
         </div>
 
@@ -206,7 +206,7 @@ export const InvoiceSettingsComponent = () => {
             id="invoiceFooter"
             placeholder="Write the footer line. eg, Thank you!"
             value={formData.invoiceFooterNote}
-            onChange={(e) => handleFormDataChange("invoiceFooterNote", e)}
+            onValueChange={(e) => handleFormDataChange("invoiceFooterNote", e)}
           />
         </div>
 
@@ -225,12 +225,12 @@ export const InvoiceSettingsComponent = () => {
 
       <PrimaryBox className="space-y-6">
         <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-            <Landmark className="w-5 h-5 text-green-600" />
+          <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center">
+            <Landmark className="w-5 h-5 text-success" />
           </div>
           <div>
-            <h2 className="text-gray-900">Banking</h2>
-            <p className="text-sm text-gray-600">Configure invoice banking</p>
+            <h2 className="text-foreground">Banking</h2>
+            <p className="text-sm text-muted-foreground">Configure invoice banking</p>
           </div>
         </div>
 
@@ -240,25 +240,25 @@ export const InvoiceSettingsComponent = () => {
             id="invoiceBankDetals"
             placeholder="Account Name"
             value={invoiceBankDetails.accountName}
-            onChange={(e) => handleBankDetailsChange("accountName", e)}
+            onValueChange={(e) => handleBankDetailsChange("accountName", e)}
           />
           <Input
             id="accountNumber"
             placeholder="Account number"
             value={invoiceBankDetails.accountNumber}
-            onChange={(e) => handleBankDetailsChange("accountNumber", e)}
+            onValueChange={(e) => handleBankDetailsChange("accountNumber", e)}
           />
           <Input
             id="bankName"
             placeholder="Bank Name"
             value={invoiceBankDetails.bankName}
-            onChange={(e) => handleBankDetailsChange("bankName", e)}
+            onValueChange={(e) => handleBankDetailsChange("bankName", e)}
           />
           <Input
             id="bankCode"
             placeholder="Bank Code / IFSC code"
             value={invoiceBankDetails.bankCode}
-            onChange={(e) => handleBankDetailsChange("bankCode", e)}
+            onValueChange={(e) => handleBankDetailsChange("bankCode", e)}
           />
         </div>
 

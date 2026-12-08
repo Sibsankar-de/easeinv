@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { AppLogoFull } from "@/components/ui/AppLogo";
+import { AppLogoFull } from "@/components/ui/app-logo";
 import { Twitter, Linkedin, Github, Mail, SendHorizontal } from "lucide-react";
 import React, { useState } from "react";
-import { FooterLink } from "@/components/ui/FooterLink";
-import { FooterSocialLink } from "@/components/ui/FooterSocialLink";
-import { Input } from "../ui/Input";
-import { Button } from "../ui/Button";
+import { FooterLink } from "@/components/ui/footer-link";
+import { FooterSocialLink } from "@/components/ui/footer-social-link";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 export const Footer = () => {
   const [email, setEmail] = useState("");
@@ -135,7 +135,7 @@ export const Footer = () => {
                   required
                   placeholder="name@email.com"
                   value={email}
-                  onChange={(e) => setEmail(e)}
+                  onValueChange={(e) => setEmail(e)}
                   icon={<Mail className="w-4 h-4 text-muted-foreground" />}
                 />
                 <Button

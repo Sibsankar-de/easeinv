@@ -2,14 +2,14 @@
 
 import React, { useState } from "react";
 import { Mail, HelpCircle, MessageSquare, CheckCircle, Send } from "lucide-react";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
-import { Button } from "@/components/ui/Button";
-import { Label } from "@/components/ui/Label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import websiteStaticMetaData from "@/configs/websiteStaticMetaData";
 import { useTurnstile } from "@/hooks/useTurnstile";
-import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
+import { TurnstileWidget } from "@/components/ui/turnstile-widget";
 import api from "@/configs/axios-config";
 import { toast } from "@/utils/toast";
 
@@ -68,7 +68,7 @@ export default function ContactForm() {
 
           <div className="space-y-4">
             {/* Direct Email Card */}
-            <div className="p-5 border border-border/40 bg-card rounded-2xl flex items-start gap-4">
+            <div className="p-5 bg-card rounded-xl flex items-start gap-4 ring-1 ring-foreground/10">
               <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
                 <Mail className="w-5 h-5" />
               </div>
@@ -88,8 +88,8 @@ export default function ContactForm() {
             </div>
 
             {/* Help Docs Card */}
-            <div className="p-5 border border-border/40 bg-card rounded-2xl flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500 shrink-0">
+            <div className="p-5 bg-card rounded-xl flex items-start gap-4 ring-1 ring-foreground/10">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
                 <HelpCircle className="w-5 h-5" />
               </div>
               <div>
@@ -105,8 +105,8 @@ export default function ContactForm() {
             </div>
 
             {/* SLA Response time Card */}
-            <div className="p-5 border border-border/40 bg-card rounded-2xl flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
+            <div className="p-5 bg-card rounded-xl flex items-start gap-4 ring-1 ring-foreground/10">
+              <div className="w-10 h-10 rounded-xl bg-warning/10 border border-warning/20 flex items-center justify-center text-warning shrink-0">
                 <MessageSquare className="w-5 h-5" />
               </div>
               <div>
@@ -120,10 +120,10 @@ export default function ContactForm() {
         </div>
 
         {/* Right Column: Contact Message Form */}
-        <div className="lg:col-span-7 bg-card border border-border/40 rounded-3xl p-8 shadow-xs relative">
+        <div className="lg:col-span-7 bg-card rounded-xl p-8 shadow-xs relative ring-1 ring-foreground/10">
           {isSubmitted ? (
             <div className="py-16 text-center space-y-4 animate-in fade-in zoom-in-95 duration-300">
-              <div className="mx-auto w-16 h-16 rounded-full bg-green-500/10 border border-green-500/20 flex items-center justify-center text-green-500">
+              <div className="mx-auto w-16 h-16 rounded-full bg-success/10 border border-success/20 flex items-center justify-center text-success">
                 <CheckCircle className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-bold text-foreground">Message Sent Successfully!</h3>
@@ -161,7 +161,7 @@ export default function ContactForm() {
                     required
                     placeholder="Jane Doe"
                     value={name}
-                    onChange={setName}
+                    onValueChange={setName}
                   />
                 </div>
 
@@ -175,7 +175,7 @@ export default function ContactForm() {
                     required
                     placeholder="jane@company.com"
                     value={email}
-                    onChange={setEmail}
+                    onValueChange={setEmail}
                   />
                 </div>
 
@@ -188,7 +188,7 @@ export default function ContactForm() {
                     required
                     placeholder="Tell us about your store requirements..."
                     value={message}
-                    onChange={setMessage}
+                    onValueChange={setMessage}
                   />
                 </div>
               </div>

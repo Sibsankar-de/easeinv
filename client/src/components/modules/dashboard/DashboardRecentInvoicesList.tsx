@@ -1,10 +1,10 @@
 import { RecentInvoiceAnalytics } from "@/types/DashboardAnalyticsType";
-import { Pagination } from "@/components/ui/Pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { formatDateStr } from "@/utils/formatDate";
 import { FileText } from "lucide-react";
 import { useState } from "react";
 import { formatCurrency } from "@/utils/currency-formatters";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const RecentInvoicesList = ({
   invoices,

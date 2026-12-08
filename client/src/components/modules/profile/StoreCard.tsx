@@ -1,8 +1,8 @@
 "use client";
 
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { cn } from "@/components/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 import { RoleBadgeVarient } from "@/constants/storeUserRole";
 import { StoreDto } from "@/types/dto/storeDto";
 import { formatDateStr } from "@/utils/formatDate";
@@ -15,7 +15,7 @@ import {
   Store,
 } from "lucide-react";
 import { useAppRouter as useRouter } from "@/hooks/useAppRouter";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
+import { PrimaryBox } from "@/components/ui/primary-box";
 
 export const StoreCard = ({ store }: { store: StoreDto }) => {
   const router = useRouter();
@@ -31,11 +31,11 @@ export const StoreCard = ({ store }: { store: StoreDto }) => {
         {/* Left: Store Icon */}
         <div
           className={cn(
-            "w-12 h-12 rounded-xl flex items-center justify-center bg-indigo-50 border border-indigo-100 shrink-0",
+            "w-12 h-12 rounded-xl flex items-center justify-center bg-accent border border-primary/15 shrink-0",
             "group-hover:scale-105 transition-transform",
           )}
         >
-          <Store className="w-6 h-6 text-indigo-600" />
+          <Store className="w-6 h-6 text-primary" />
         </div>
 
         {/* Content Details (Grouped together) */}
@@ -43,7 +43,7 @@ export const StoreCard = ({ store }: { store: StoreDto }) => {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3
               className={cn(
-                "text-base font-semibold text-gray-900 truncate leading-snug",
+                "text-base font-semibold text-foreground truncate leading-snug",
                 "group-hover:text-primary transition-colors duration-100",
               )}
             >
@@ -56,10 +56,10 @@ export const StoreCard = ({ store }: { store: StoreDto }) => {
           </div>
 
           {/* Metadata Row */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-gray-500">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
             {store.addressLine && (
               <div className="flex items-center gap-1.5 min-w-0">
-                <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
                 <span className="truncate max-w-[200px]">
                   {store.addressLine}
                 </span>
@@ -68,13 +68,13 @@ export const StoreCard = ({ store }: { store: StoreDto }) => {
 
             {store.country && (
               <div className="flex items-center gap-1.5 min-w-0">
-                <Globe className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <Globe className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
                 <span className="truncate max-w-[200px]">{store.country}</span>
               </div>
             )}
 
             <div className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <Calendar className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
               <span>Since {formatDateStr(store?.createdAt || "").dateStr}</span>
             </div>
           </div>

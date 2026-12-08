@@ -1,22 +1,28 @@
 "use client";
 
-import React from "react";
+import { useMemo, useState } from "react";
 import {
-  ChevronDown,
+  ChevronRight,
   Package,
+  ShoppingBag,
+  Tag,
   Users,
   Receipt,
-  Tag,
-  ShoppingBag,
-  LucideIcon,
+  type LucideIcon,
 } from "lucide-react";
-import { cn } from "../../utils";
-import { SpreadText } from "../../ui/SpreadText";
 import {
-  ApiEndpoint,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { SearchInput } from "@/components/ui/search-input";
+import {
   ApiCollection,
+  ApiEndpoint,
   ENDPOINT_COLLECTIONS,
 } from "@/lib/api-explorer/endpoints";
+import { MethodBadge } from "./MethodBadge";
+import { cn } from "@/utils/cn";
 
 const collectionIcons: Record<ApiCollection, LucideIcon> = {
   products: Package,
@@ -26,114 +32,95 @@ const collectionIcons: Record<ApiCollection, LucideIcon> = {
   orders: ShoppingBag,
 };
 
-const methodColors: Record<string, string> = {
-  GET: "bg-emerald-100 text-emerald-700",
-  POST: "bg-blue-100 text-blue-700",
-  PATCH: "bg-orange-100 text-orange-700",
-  DELETE: "bg-rose-100 text-rose-700",
-};
-
 interface CollectionAccordionProps {
   endpoints: ApiEndpoint[];
   activeEndpointId: string;
   onSelectEndpoint: (id: string) => void;
 }
 
+/** Searchable endpoint list grouped by collection (Collapsible per group). */
 export function CollectionAccordion({
   endpoints,
   activeEndpointId,
   onSelectEndpoint,
 }: CollectionAccordionProps) {
-  const [expanded, setExpanded] = React.useState<Record<string, boolean>>(
-    Object.fromEntries(ENDPOINT_COLLECTIONS.map((c) => [c.key, true])),
-  );
+  const [query, setQuery] = useState("");
 
-  const toggle = (col: string) => {
-    setExpanded((prev) => ({ ...prev, [col]: !prev[col] }));
-  };
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return endpoints;
+    return endpoints.filter(
+      (ep) =>
+        ep.name.toLowerCase().includes(q) ||
+        ep.path.toLowerCase().includes(q) ||
+        ep.method.toLowerCase() === q,
+    );
+  }, [endpoints, query]);
 
   return (
-    <div className="space-y-2.5">
-      {ENDPOINT_COLLECTIONS.map((grp) => {
-        const isOpen = expanded[grp.key];
-        const groupEndpoints = endpoints.filter(
-          (ep) => ep.collection === grp.key,
-        );
-        if (groupEndpoints.length === 0) return null;
-        const Icon = collectionIcons[grp.key];
+    <div className="space-y-3">
+      <SearchInput
+        placeholder="Filter endpoints…"
+        value={query}
+        onValueChange={setQuery}
+      />
 
-        return (
-          <div
-            key={grp.key}
-            className={cn(
-              "border border-slate-200/80 rounded-xl",
-              "overflow-hidden bg-white shadow-sm transition-all",
-            )}
-          >
-            <button
-              onClick={() => toggle(grp.key)}
-              className={cn(
-                "w-full flex items-center justify-between p-3.5",
-                "bg-slate-50/50 hover:bg-slate-50 transition-colors text-left",
-              )}
-            >
-              <div className="flex items-center gap-2.5">
-                <Icon className="w-4 h-4 text-slate-500" />
-                <SpreadText tracking="wide" className="text-xs text-slate-700">
-                  {grp.title}
-                </SpreadText>
-              </div>
-              <ChevronDown
-                className={cn(
-                  "w-4 h-4 text-slate-400 transition-transform duration-200",
-                  isOpen && "transform rotate-180",
-                )}
-              />
-            </button>
+      {filtered.length === 0 && (
+        <p className="px-1 py-6 text-center text-sm text-muted-foreground">
+          No endpoints match “{query}”.
+        </p>
+      )}
 
-            {isOpen && (
-              <div className="p-1.5 space-y-0.5 bg-white border-t border-slate-100">
-                {groupEndpoints.map((ep) => {
-                  const isSelected = activeEndpointId === ep.id;
-                  // Shorten path for display: strip /api/v1 prefix
-                  const displayPath = ep.path.replace(/^\/api\/v1/, "");
-                  return (
-                    <button
-                      key={ep.id}
-                      onClick={() => onSelectEndpoint(ep.id)}
-                      className={cn(
-                        "w-full flex items-center gap-2 p-2.5 rounded-lg text-left transition-all",
-                        isSelected
-                          ? "bg-indigo-50/70 border-l-4 border-indigo-600"
-                          : "hover:bg-slate-50 border-l-4 border-transparent",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "text-[8px] font-bold px-1.5 py-0.5 rounded font-mono uppercase tracking-wider shrink-0",
-                          methodColors[ep.method] ?? "bg-slate-100 text-slate-700",
-                        )}
-                      >
-                        {ep.method}
-                      </span>
-                      <span
-                        className={cn(
-                          "text-[11px] font-mono truncate",
-                          isSelected
-                            ? "text-indigo-900 font-semibold"
-                            : "text-slate-600",
-                        )}
-                      >
-                        {displayPath}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
+      <div className="space-y-1">
+        {ENDPOINT_COLLECTIONS.map((group) => {
+          const items = filtered.filter((ep) => ep.collection === group.key);
+          if (items.length === 0) return null;
+          const Icon = collectionIcons[group.key];
+
+          return (
+            <Collapsible key={group.key} defaultOpen>
+              <CollapsibleTrigger className="group/trigger flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:bg-muted hover:text-foreground">
+                <ChevronRight className="size-3.5 transition-transform group-data-panel-open/trigger:rotate-90" />
+                <Icon className="size-3.5" />
+                {group.title}
+                <span className="ml-auto font-normal tabular-nums">{items.length}</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <ul className="mt-0.5 mb-2 space-y-0.5">
+                  {items.map((ep) => {
+                    const active = ep.id === activeEndpointId;
+                    return (
+                      <li key={ep.id}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectEndpoint(ep.id)}
+                          aria-current={active || undefined}
+                          className={cn(
+                            "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors",
+                            active
+                              ? "bg-accent text-accent-foreground"
+                              : "hover:bg-muted",
+                          )}
+                        >
+                          <MethodBadge method={ep.method} className="mt-0.5" />
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">
+                              {ep.name}
+                            </span>
+                            <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                              {ep.path.replace(/^\/api\/v1/, "")}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
+      </div>
     </div>
   );
 }

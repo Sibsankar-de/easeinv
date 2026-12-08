@@ -1,15 +1,15 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Plus, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StoreCreateModal } from "./StoreCreateModal";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchStoreList, selectStoreState } from "@/store/features/storeSlice";
 import { StoreCard } from "./StoreCard";
-import { StoreCardSkeleton } from "@/components/ui/Skeleton";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { cn } from "@/components/utils";
+import { StoreCardSkeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/utils/cn";
 import { selectUserSate } from "@/store/features/userSlice";
 
 export const StoreListSection = () => {
@@ -36,10 +36,10 @@ export const StoreListSection = () => {
         )}
       >
         <div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-1">
+          <h2 className="text-xl font-semibold text-foreground mb-1">
             My Stores
           </h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             Manage and switch between your business stores
           </p>
         </div>
@@ -62,8 +62,8 @@ export const StoreListSection = () => {
             ))}
         {storeStatus !== "loading" && storeList.length === 0 && (
           <EmptyState
-            className="col-span-full bg-white border border-dashed rounded-xl py-12"
-            icon={<Store className="w-8 h-8 text-gray-400" />}
+            className="col-span-full bg-card border border-dashed rounded-xl py-12"
+            icon={<Store className="w-8 h-8 text-muted-foreground/80" />}
             title="No stores found"
             description="You haven't created any stores yet. Create your first store to start managing your business."
             action={

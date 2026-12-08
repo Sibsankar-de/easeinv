@@ -1,5 +1,5 @@
 import { NotificationType } from "@/types/dto/notificationDto";
-import { BadgeVariant } from "@/components/ui/Badge";
+import { BadgeVariant } from "@/components/ui/badge";
 import {
   FileText,
   CheckCircle2,
@@ -49,99 +49,99 @@ export function getNotificationMeta(type: NotificationType): NotificationMeta {
     case "INVOICE_CREATED":
       return {
         icon: FileText,
-        iconBg: "bg-blue-50 hover:bg-blue-100/80",
+        iconBg: "bg-info/5 hover:bg-info/10",
         iconColor: "text-primary",
-        borderColor: "border-blue-200/80",
+        borderColor: "border-info/20",
         badgeLabel: "Invoice",
         badgeVariant: "info",
       };
     case "INVOICE_PAID":
       return {
         icon: CheckCircle2,
-        iconBg: "bg-emerald-50 hover:bg-emerald-100/80",
-        iconColor: "text-emerald-600",
-        borderColor: "border-emerald-200/80",
+        iconBg: "bg-success/5 hover:bg-success/10",
+        iconColor: "text-success",
+        borderColor: "border-success/20",
         badgeLabel: "Paid",
         badgeVariant: "success",
       };
     case "INVOICE_OVERDUE":
       return {
         icon: AlertCircle,
-        iconBg: "bg-red-50 hover:bg-red-100/80",
-        iconColor: "text-red-600",
-        borderColor: "border-red-200/80",
+        iconBg: "bg-destructive/5 hover:bg-destructive/10",
+        iconColor: "text-destructive",
+        borderColor: "border-destructive/20",
         badgeLabel: "Overdue",
         badgeVariant: "danger",
       };
     case "STOCK_LOW":
       return {
         icon: AlertTriangle,
-        iconBg: "bg-amber-50 hover:bg-amber-100/80",
-        iconColor: "text-amber-600",
-        borderColor: "border-amber-200/80",
+        iconBg: "bg-warning/5 hover:bg-warning/10",
+        iconColor: "text-warning",
+        borderColor: "border-warning/20",
         badgeLabel: "Low Stock",
         badgeVariant: "warning",
       };
     case "STOCK_OUT":
       return {
         icon: PackageX,
-        iconBg: "bg-rose-50 hover:bg-rose-100/80",
-        iconColor: "text-rose-600",
-        borderColor: "border-rose-200/80",
+        iconBg: "bg-destructive/5 hover:bg-destructive/10",
+        iconColor: "text-destructive",
+        borderColor: "border-destructive/20",
         badgeLabel: "Out of Stock",
         badgeVariant: "danger",
       };
     case "STORE_USER_INVITED":
       return {
         icon: UserPlus,
-        iconBg: "bg-purple-50 hover:bg-purple-100/80",
-        iconColor: "text-purple-600",
-        borderColor: "border-purple-200/80",
+        iconBg: "bg-accent hover:bg-primary/10",
+        iconColor: "text-primary",
+        borderColor: "border-primary/20",
         badgeLabel: "Invite",
         badgeVariant: "secondary",
       };
     case "STORE_USER_JOINED":
       return {
         icon: Users,
-        iconBg: "bg-indigo-50 hover:bg-indigo-100/80",
-        iconColor: "text-indigo-600",
-        borderColor: "border-indigo-200/80",
+        iconBg: "bg-accent hover:bg-primary/10",
+        iconColor: "text-primary",
+        borderColor: "border-primary/20",
         badgeLabel: "Team",
         badgeVariant: "info",
       };
     case "STORE_USER_ROLE_CHANGED":
       return {
         icon: ShieldCheck,
-        iconBg: "bg-teal-50 hover:bg-teal-100/80",
-        iconColor: "text-teal-600",
-        borderColor: "border-teal-200/80",
+        iconBg: "bg-success/5 hover:bg-success/10",
+        iconColor: "text-success",
+        borderColor: "border-success/20",
         badgeLabel: "Role",
         badgeVariant: "dark",
       };
     case "EMAIL_VERIFIED":
       return {
         icon: MailCheck,
-        iconBg: "bg-green-50 hover:bg-green-100/80",
-        iconColor: "text-green-600",
-        borderColor: "border-green-200/80",
+        iconBg: "bg-success/5 hover:bg-success/10",
+        iconColor: "text-success",
+        borderColor: "border-success/20",
         badgeLabel: "Account",
         badgeVariant: "success",
       };
     case "PASSWORD_CHANGED":
       return {
         icon: KeyRound,
-        iconBg: "bg-orange-50 hover:bg-orange-100/80",
-        iconColor: "text-orange-600",
-        borderColor: "border-orange-200/80",
+        iconBg: "bg-warning/5 hover:bg-warning/10",
+        iconColor: "text-warning",
+        borderColor: "border-warning/20",
         badgeLabel: "Security",
         badgeVariant: "warning",
       };
     default:
       return {
         icon: Bell,
-        iconBg: "bg-slate-50 hover:bg-slate-100",
-        iconColor: "text-slate-600",
-        borderColor: "border-slate-200",
+        iconBg: "bg-muted/50 hover:bg-muted",
+        iconColor: "text-muted-foreground",
+        borderColor: "border-border",
         badgeLabel: "System",
         badgeVariant: "outline",
       };

@@ -6,8 +6,8 @@ import { InvoiceFormState } from "@/helpers/invoiceHelper";
 import { formatDateStr } from "@/utils/formatDate";
 import { convertUnit, formatQuantityWithUnit } from "@/utils/conversion";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { ConditionalDiv } from "../ui/ConditionalDiv";
-import { cn } from "../utils";
+import { ConditionalDiv } from "@/components/ui/conditional-div";
+import { cn } from "@/utils/cn";
 import { Dot } from "lucide-react";
 
 interface Props extends React.ComponentPropsWithoutRef<"div"> {
@@ -36,8 +36,8 @@ const DetailLine = ({ label, value, className }: DetailLineProps) => {
       condition={hasValue(value)}
       className={cn("flex justify-between gap-3 leading-snug", className)}
     >
-      <span className="text-gray-500">{label}</span>
-      <span className="text-right font-medium text-gray-900 wrap-break-word">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right font-medium text-foreground wrap-break-word">
         {value}
       </span>
     </ConditionalDiv>
@@ -81,7 +81,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
         id="print-section"
         ref={ref}
         className={cn(
-          "h-full bg-white text-gray-900 border border-gray-200 rounded-lg shadow-sm",
+          "h-full bg-card text-foreground border border-border rounded-lg shadow-sm",
           "print:shadow-none print:rounded-none print:m-0 print:border-none",
           isCompact ? "p-2 text-[10px]" : "p-4 text-xs",
           className,
@@ -91,19 +91,19 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
       >
         <header
           className={cn(
-            "border-b border-gray-200 pb-2",
+            "border-b border-border pb-2",
             isCompact ? "space-y-2" : "flex items-start justify-between gap-4",
           )}
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 pr-1">
+                <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground pr-1">
                   Invoice
                 </p>
                 <h1
                   className={cn(
-                    "font-bold leading-tight text-gray-950 wrap-break-word",
+                    "font-bold leading-tight text-foreground wrap-break-word",
                     isCompact ? "text-sm" : "text-xl",
                   )}
                 >
@@ -115,7 +115,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
                   src={storeSettings.invoiceStoreLogoUrl}
                   alt={storeName}
                   className={cn(
-                    "shrink-0 rounded border border-gray-200 object-contain",
+                    "shrink-0 rounded border border-border object-contain",
                     isCompact ? "h-9 w-9" : "h-12 w-12",
                   )}
                 />
@@ -127,7 +127,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
                 currentStore?.contactNo ||
                 currentStore?.contactEmail
               }
-              className="mt-1 text-gray-600"
+              className="mt-1 text-muted-foreground"
             >
               <ConditionalDiv
                 condition={storeAddress}
@@ -160,7 +160,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
 
           <div
             className={cn(
-              "shrink-0 rounded bg-gray-50 p-2",
+              "shrink-0 rounded bg-muted/50 p-2",
               isCompact ? "space-y-0.5" : "min-w-36 space-y-1",
             )}
           >
@@ -179,30 +179,30 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
           )}
         >
           <ConditionalDiv condition={hasCustomerDetails} className="min-w-0">
-            <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-gray-500">
+            <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
               Bill To
             </p>
             <ConditionalDiv
               condition={customerDetails?.name}
-              className="font-semibold text-gray-950 wrap-break-word"
+              className="font-semibold text-foreground wrap-break-word"
             >
               {customerDetails?.name}
             </ConditionalDiv>
             <ConditionalDiv
               condition={customerDetails?.phoneNumber}
-              className="text-gray-700 wrap-break-word"
+              className="text-foreground/80 wrap-break-word"
             >
               {customerDetails?.phoneNumber}
             </ConditionalDiv>
             <ConditionalDiv
               condition={customerDetails?.email}
-              className="text-gray-700 wrap-break-word"
+              className="text-foreground/80 wrap-break-word"
             >
               {customerDetails?.email}
             </ConditionalDiv>
             <ConditionalDiv
               condition={customerDetails?.address}
-              className="whitespace-pre-line text-gray-700 wrap-break-word"
+              className="whitespace-pre-line text-foreground/80 wrap-break-word"
             >
               {customerDetails?.address}
             </ConditionalDiv>
@@ -211,7 +211,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
           <div
             className={cn("space-y-0.5", !hasCustomerDetails && "col-span-2")}
           >
-            <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-gray-500">
+            <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
               Payment Summary
             </p>
             <DetailLine
@@ -221,7 +221,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
             <DetailLine
               label="Due"
               value={formatAmountWithCurrency(invoice.dueAmount)}
-              className={invoice.dueAmount > 0 ? "text-red-600" : undefined}
+              className={invoice.dueAmount > 0 ? "text-destructive" : undefined}
             />
           </div>
         </section>
@@ -234,7 +234,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
               <col className="w-3/12" />
             </colgroup>
             <thead>
-              <tr className="border-b border-gray-300 text-[9px] uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-input text-[9px] uppercase tracking-wide text-muted-foreground">
                 <th className="py-1.5 pr-2 text-left font-semibold">Item</th>
                 <th className="px-1 py-1.5 text-center font-semibold">Qty</th>
                 <th className="py-1.5 pl-2 text-right font-semibold">Amount</th>
@@ -245,14 +245,14 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
               {invoice.billItems?.map((item) => (
                 <tr
                   key={item.id}
-                  className="border-b border-gray-100 last:border-0"
+                  className="border-b border-border last:border-0"
                 >
                   <td className="py-1.5 pr-2 align-top">
-                    <p className="font-medium leading-tight text-gray-950 wrap-break-word">
+                    <p className="font-medium leading-tight text-foreground wrap-break-word">
                       {item.product?.name || item.productName}
                     </p>
                   </td>
-                  <td className="px-1 py-1.5 text-center align-top text-gray-700">
+                  <td className="px-1 py-1.5 text-center align-top text-foreground/80">
                     <span className="inline-block min-w-10 wrap-break-word">
                       {formatQuantityWithUnit(
                         item.netQuantity,
@@ -288,7 +288,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
                 value={formatAmountWithCurrency(invoice.taxAmount)}
               />
             </ConditionalDiv>
-            <div className="mt-1.5 flex justify-between gap-3 border-t border-gray-300 pt-1.5 text-sm font-bold">
+            <div className="mt-1.5 flex justify-between gap-3 border-t border-input pt-1.5 text-sm font-bold">
               <span>Total</span>
               <span className="text-right">
                 {formatAmountWithCurrency(invoice.total)}
@@ -300,7 +300,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
         <ConditionalDiv condition={hasPaymentDetails}>
           <section
             className={cn(
-              "mt-2 border-t border-gray-200 pt-2",
+              "mt-2 border-t border-border pt-2",
               isCompact
                 ? "space-y-2"
                 : "flex items-start justify-between gap-4",
@@ -310,7 +310,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
               condition={hasBankDetails}
               className="min-w-0 flex-1"
             >
-              <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-gray-500">
+              <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Bank Details
               </p>
               <DetailLine label="Name" value={bankDetails?.accountName} />
@@ -326,14 +326,14 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
                   isCompact ? "text-left" : "text-center",
                 )}
               >
-                <p className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-gray-500">
+                <p className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Scan To Pay
                 </p>
                 <img
                   src={storeSettings.invoicePaymentQrCode}
                   alt="Payment QR code"
                   className={cn(
-                    "rounded border border-gray-200 object-contain",
+                    "rounded border border-border object-contain",
                     isCompact ? "h-[72px] w-[72px]" : "h-20 w-20",
                   )}
                 />
@@ -342,7 +342,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
           </section>
         </ConditionalDiv>
 
-        <footer className="mt-2 border-t border-gray-200 pt-2 text-center text-[9px] leading-tight text-gray-500">
+        <footer className="mt-2 border-t border-border pt-2 text-center text-[9px] leading-tight text-muted-foreground">
           {storeSettings?.invoiceFooterNote || "Thank you for your business!"}
         </footer>
       </div>

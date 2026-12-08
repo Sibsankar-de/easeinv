@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 import { CouponForm } from "@/components/modules/coupons/CouponForm";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export const metadata: Metadata = {
   title: "Create Coupon",
@@ -11,19 +12,11 @@ export const metadata: Metadata = {
 export default function AddCouponPage() {
   return (
     <StorePageContainer>
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <h1 className="text-gray-900 mb-1">Create Coupon</h1>
-              <p className="text-gray-600">
-                Add a new promotional coupon code for your store.
-              </p>
-            </div>
-          </div>
-        </div>
-        <CouponForm formFor="create" />
-      </div>
+      <PageHeading
+        title="Create Coupon"
+        description="Add a new promotional coupon code for your store."
+      />
+      <CouponForm formFor="create" />
     </StorePageContainer>
   );
 }

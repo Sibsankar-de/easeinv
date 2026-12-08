@@ -12,7 +12,7 @@ import {
   Trash2,
   PrinterCheck,
 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { useDispatch, useSelector } from "react-redux";
 import {
   fetchInvoiceListThunk,
@@ -20,26 +20,27 @@ import {
   invalidateInvoicePages,
 } from "@/store/features/invoiceSlice";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import { InvoiceStatus, InvoiceSummaryDto } from "@/types/dto/invoiceDto";
 import { pageLimits } from "@/constants/pageLimits";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { FilterSelector } from "@/components/ui/FilterSelector";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterSelector } from "@/components/ui/filter-selector";
 import { SelectOptionType } from "@/types/SelectType";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable } from "@/components/ui/data-table";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { formatDateStr } from "@/utils/formatDate";
 import { InvoiceDueEditModal } from "./InvoiceDueEditModal";
 import { InvoiceViewModal } from "./InvoiceViewModal";
 import { InvoiceDeleteModal } from "./InvoiceDeleteModal";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
-import { cn } from "@/components/utils";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { cn } from "@/utils/cn";
+import { SearchInput } from "@/components/ui/search-input";
 import { useInvoiceDownload } from "@/hooks/use-invoice-download";
-import { ExportButton } from "@/components/ui/ExportButton";
+import { ExportButton } from "@/components/ui/export-button";
 import { downloadExportFile } from "@/utils/export-utils";
-import { Tabs, TabItem } from "@/components/ui/Tabs";
+import { Tabs, TabItem } from "@/components/ui/tabs";
 
 const invoiceTabs: TabItem[] = [
   { id: InvoiceStatus.ISSUED, label: "Issued Invoices", icon: FileCheck },
@@ -170,7 +171,10 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
     data: { currencySymbol },
   } = useSelector(selectCurrentStoreState);
 
-  const [activeTab, setActiveTab] = useState<string>(InvoiceStatus.ISSUED);
+  // `?tab=drafts` selects drafts; default is issued (linked from the sidebar).
+  const [urlTab, setUrlTab] = useUrlTab(["issued", "drafts"] as const, "issued");
+  const activeTab: string =
+    urlTab === "drafts" ? InvoiceStatus.DRAFTED : InvoiceStatus.ISSUED;
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [pagination, setPagination] = useState({
     pageIndex: 0,
@@ -184,11 +188,24 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
   ]);
   const [isExporting, setIsExporting] = useState(false);
 
-  const handleTabChange = (tabId: string) => {
-    setActiveTab(tabId);
+  // Reset filters/paging whenever the tab changes (tab click or sidebar link).
+  const [prevTab, setPrevTab] = useState(activeTab);
+  if (prevTab !== activeTab) {
+    setPrevTab(activeTab);
     setPaymentFilter("all");
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+  }
+  const isFirstTabRender = React.useRef(true);
+  useEffect(() => {
+    if (isFirstTabRender.current) {
+      isFirstTabRender.current = false;
+      return;
+    }
     dispatch(invalidateInvoicePages());
+  }, [activeTab, dispatch]);
+
+  const handleTabChange = (tabId: string) => {
+    setUrlTab(tabId === InvoiceStatus.DRAFTED ? "drafts" : "issued");
   };
 
   const handleExport = async (format: "xlsx" | "csv") => {
@@ -279,7 +296,7 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
       columnHelper.accessor("invoiceNumber", {
         header: "Invoice Number",
         cell: (info) => (
-          <span className="text-indigo-600 font-medium">{info.getValue()}</span>
+          <span className="text-primary font-medium">{info.getValue()}</span>
         ),
         meta: { className: "text-left" },
       }),
@@ -301,7 +318,7 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
         enableSorting: false,
         cell: (info) => (
           <span
-            className={cn(info.getValue() ? "text-gray-900" : "text-gray-400")}
+            className={cn(info.getValue() ? "text-foreground" : "text-muted-foreground/80")}
           >
             {info.getValue() || "Not provided"}
           </span>
@@ -311,7 +328,7 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
       columnHelper.accessor("issueDate", {
         header: "Date",
         cell: (info) => (
-          <span className="text-gray-900">
+          <span className="text-foreground">
             {formatDateStr(info.getValue()).dashedDate}
           </span>
         ),
@@ -320,7 +337,7 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
       columnHelper.accessor("total", {
         header: "Total",
         cell: (info) => (
-          <span className="text-gray-900 font-medium">
+          <span className="text-foreground font-medium">
             {currencySymbol}
             {info.getValue()}
           </span>
@@ -333,8 +350,8 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
           <span
             className={
               info.getValue()
-                ? "text-red-400 font-medium"
-                : "text-green-600 font-medium"
+                ? "text-destructive font-medium"
+                : "text-success font-medium"
             }
           >
             {currencySymbol}
@@ -381,7 +398,7 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
                 : "Search draft invoices or customer..."
             }
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
             className="w-full"
           />
         </div>
@@ -429,7 +446,7 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
         }}
         emptyState={
           <EmptyState
-            icon={<FileText className="w-8 h-8 text-gray-400" />}
+            icon={<FileText className="w-8 h-8 text-muted-foreground/80" />}
             title={
               activeTab === InvoiceStatus.ISSUED
                 ? "No issued invoices found"

@@ -1,32 +1,24 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Play } from "lucide-react";
-import { cn } from "../../utils";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Check, Copy, KeyRound, Send } from "lucide-react";
 import { ApiKeyInput } from "./ApiKeyInput";
 import { CollectionAccordion } from "./CollectionAccordion";
-import { QueryParamInputs } from "./QueryParamTable";
-import { PathParamInputs } from "./PathParamInputs";
-import { ScopeBadges } from "./ScopeBadges";
+import { MethodBadge } from "./MethodBadge";
+import { ParamsTable } from "./QueryParamTable";
 import { RequestSnippet } from "./RequestSnippet";
 import { ResponseConsole, ProxyResponse } from "./ResponseConsole";
-import { Textarea } from "@/components/ui/Textarea";
-import { Label } from "@/components/ui/Label";
-import { Button } from "@/components/ui/Button";
-import { SpreadText } from "@/components/ui/SpreadText";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavContext } from "@/contexts/NavContext";
 import { API_ENDPOINTS, ApiEndpoint } from "@/lib/api-explorer/endpoints";
 
 const DUMMY_TEST_KEY = "sk_easeinv_test_dummy_key";
 const LS_KEY = "easeinv_docs_api_key";
-
-const METHOD_COLORS: Record<string, string> = {
-  GET: "bg-emerald-50 text-emerald-700 border-emerald-100",
-  POST: "bg-blue-50 text-blue-700 border-blue-100",
-  PATCH: "bg-orange-50 text-orange-700 border-orange-100",
-  DELETE: "bg-rose-50 text-rose-700 border-rose-100",
-};
+const DISPLAY_BASE = "https://api.easeinv.com";
 
 /** Extract :paramName tokens from a path string */
 function extractPathParams(path: string): string[] {
@@ -85,18 +77,50 @@ function initStateForEndpoint(endpoint: ApiEndpoint) {
   return { pathValues, queryValues, bodyStr };
 }
 
+/** Endpoint from `?endpoint=` or the first one of `?collection=`. */
+function endpointFromParams(params: URLSearchParams): ApiEndpoint {
+  const byId = API_ENDPOINTS.find((e) => e.id === params.get("endpoint"));
+  if (byId) return byId;
+  const byCollection = API_ENDPOINTS.find((e) => e.collection === params.get("collection"));
+  return byCollection ?? API_ENDPOINTS[0];
+}
+
+/**
+ * Interactive API explorer (design.md §4.5): endpoint list · request line ·
+ * params/body/auth tabs · response console · code snippet.
+ */
 export function InteractiveApiDocs() {
   const { navHeight } = useNavContext();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const activeEndpoint = endpointFromParams(searchParams);
 
   const [apiKey, setApiKey] = useState(DUMMY_TEST_KEY);
-  const [activeEndpointId, setActiveEndpointId] = useState(API_ENDPOINTS[0].id);
-  const [pathValues, setPathValues] = useState<Record<string, string>>({});
-  const [queryValues, setQueryValues] = useState<Record<string, string>>({});
-  const [bodyStr, setBodyStr] = useState("");
+  const [inputs, setInputs] = useState(() => ({
+    endpointId: activeEndpoint.id,
+    ...initStateForEndpoint(activeEndpoint),
+  }));
+  const [tab, setTab] = useState("params");
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<ProxyResponse | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  // Load saved API key from localStorage
+  // Reset request inputs whenever the selected endpoint changes (list click or URL).
+  if (inputs.endpointId !== activeEndpoint.id) {
+    setInputs({ endpointId: activeEndpoint.id, ...initStateForEndpoint(activeEndpoint) });
+    setResponse(null);
+    setTab("params");
+  }
+  const { pathValues, queryValues, bodyStr } = inputs;
+  const setPathValues = (fn: (p: Record<string, string>) => Record<string, string>) =>
+    setInputs((prev) => ({ ...prev, pathValues: fn(prev.pathValues) }));
+  const setQueryValues = (fn: (p: Record<string, string>) => Record<string, string>) =>
+    setInputs((prev) => ({ ...prev, queryValues: fn(prev.queryValues) }));
+  const setBodyStr = (v: string) => setInputs((prev) => ({ ...prev, bodyStr: v }));
+
+  // Load saved API key from localStorage.
   useEffect(() => {
     const saved = localStorage.getItem(LS_KEY);
     if (saved) setApiKey(saved);
@@ -106,42 +130,22 @@ export function InteractiveApiDocs() {
     setApiKey(key);
     localStorage.setItem(LS_KEY, key);
   };
+  const handleResetKey = () => handleKeyChange(DUMMY_TEST_KEY);
 
-  const handleResetKey = () => {
-    setApiKey(DUMMY_TEST_KEY);
-    localStorage.setItem(LS_KEY, DUMMY_TEST_KEY);
-  };
-
-  const activeEndpoint =
-    API_ENDPOINTS.find((e) => e.id === activeEndpointId) ?? API_ENDPOINTS[0];
-
-  const handleSelectEndpoint = useCallback((id: string) => {
-    const ep = API_ENDPOINTS.find((e) => e.id === id) ?? API_ENDPOINTS[0];
-    setActiveEndpointId(id);
-    const { pathValues, queryValues, bodyStr } = initStateForEndpoint(ep);
-    setPathValues(pathValues);
-    setQueryValues(queryValues);
-    setBodyStr(bodyStr);
-    setResponse(null);
-  }, []);
-
-  // Init state for the first endpoint on mount
-  useEffect(() => {
-    const { pathValues, queryValues, bodyStr } = initStateForEndpoint(
-      API_ENDPOINTS[0],
-    );
-    setPathValues(pathValues);
-    setQueryValues(queryValues);
-    setBodyStr(bodyStr);
-  }, []);
+  const handleSelectEndpoint = useCallback(
+    (id: string) => {
+      router.replace(`${pathname}?endpoint=${id}`, { scroll: false });
+    },
+    [router, pathname],
+  );
 
   const pathParams = (activeEndpoint.params || []).filter((p) => p.in === "path");
   const queryParams = (activeEndpoint.params || []).filter((p) => p.in === "query");
   const hasBody = ["POST", "PATCH"].includes(activeEndpoint.method);
-
   const resolvedPath = buildResolvedPath(activeEndpoint, pathValues, queryValues);
+  const missingPath = pathParams.filter((p) => !pathValues[p.name]?.trim());
 
-  const runPlayground = async () => {
+  const runPlayground = useCallback(async () => {
     setLoading(true);
     setResponse(null);
 
@@ -156,6 +160,7 @@ export function InteractiveApiDocs() {
           data: { message: "Invalid JSON in request body" },
           elapsed: 0,
         });
+        setTab("body");
         setLoading(false);
         return;
       }
@@ -184,148 +189,209 @@ export function InteractiveApiDocs() {
     } finally {
       setLoading(false);
     }
+  }, [hasBody, bodyStr, activeEndpoint.method, resolvedPath, apiKey]);
+
+  // Ctrl/⌘ + Enter sends the request.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !loading) {
+        e.preventDefault();
+        runPlayground();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [runPlayground, loading]);
+
+  const fullUrl = `${DISPLAY_BASE}${resolvedPath}`;
+  const copyUrl = async () => {
+    await navigator.clipboard?.writeText(fullUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
 
+  const paramCount = pathParams.length + queryParams.length;
+  const stickyStyle = useMemo(
+    () => ({
+      top: `${navHeight + 16}px`,
+      maxHeight: `calc(100vh - ${navHeight + 32}px)`,
+    }),
+    [navHeight],
+  );
+
   return (
-    <div className="space-y-5">
-      {/* API Key Input */}
-      <ApiKeyInput
-        apiKey={apiKey}
-        onKeyChange={handleKeyChange}
-        onReset={handleResetKey}
-      />
+    <div className="not-prose space-y-5">
+      <ApiKeyInput apiKey={apiKey} onKeyChange={handleKeyChange} onReset={handleResetKey} />
 
-      {/* Main Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Collection Accordion */}
-        <div
-          className="lg:col-span-4 sticky pr-1.5"
-          style={{
-            top: `${navHeight + 8}px`,
-            maxHeight: `calc(100vh - ${navHeight + 24}px)`,
-            overflowY: "auto",
-          }}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        {/* Endpoint list */}
+        <aside
+          className="overflow-y-auto rounded-xl bg-card p-3 ring-1 ring-foreground/10 lg:sticky"
+          style={stickyStyle}
         >
-          <div className="space-y-2">
-            <SpreadText
-              as="h4"
-              tracking="widest"
-              className="text-[10px] text-slate-400 px-1"
-            >
-              API Collections
-            </SpreadText>
-            <CollectionAccordion
-              endpoints={API_ENDPOINTS}
-              activeEndpointId={activeEndpointId}
-              onSelectEndpoint={handleSelectEndpoint}
-            />
-          </div>
-        </div>
+          <CollectionAccordion
+            endpoints={API_ENDPOINTS}
+            activeEndpointId={activeEndpoint.id}
+            onSelectEndpoint={handleSelectEndpoint}
+          />
+        </aside>
 
-        {/* Right: Endpoint details + Playground */}
-        <div className="lg:col-span-8 space-y-5">
-          {/* Endpoint Header */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span
-                className={cn(
-                  "text-[10px] font-extrabold px-2 py-0.5 rounded font-mono border",
-                  METHOD_COLORS[activeEndpoint.method],
-                )}
-              >
-                {activeEndpoint.method}
-              </span>
-              <code className="text-xs font-bold font-mono text-slate-600">
-                {activeEndpoint.path}
+        {/* Request / response */}
+        <section className="min-w-0 space-y-5">
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-semibold tracking-tight">{activeEndpoint.name}</h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              {activeEndpoint.description}
+            </p>
+          </div>
+
+          {/* Request line */}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card py-1.5 pr-1.5 pl-2">
+              <MethodBadge method={activeEndpoint.method} />
+              <code className="min-w-0 flex-1 truncate font-mono text-xs" title={fullUrl}>
+                <span className="text-muted-foreground">{DISPLAY_BASE}</span>
+                {resolvedPath}
               </code>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={copyUrl}
+                tooltip={copied ? "Copied" : "Copy URL"}
+                aria-label="Copy URL"
+              >
+                {copied ? <Check className="text-success" /> : <Copy />}
+              </Button>
             </div>
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-bold text-slate-900">
-                {activeEndpoint.name}
-              </h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                {activeEndpoint.description}
-              </p>
-            </div>
-          </div>
-
-          {/* Scopes */}
-          <ScopeBadges scopes={activeEndpoint.scopes} />
-
-          {/* Request Inputs Card */}
-          <div className="bg-white border border-border rounded-2xl p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <SpreadText className="text-xs text-slate-800">
-                Request Inputs
-              </SpreadText>
-              {activeEndpoint.method !== "GET" && (
-                <Badge variant="info" className="text-[10px]">
-                  {activeEndpoint.method}
-                </Badge>
-              )}
-            </div>
-
-            {/* Path params */}
-            {pathParams.length > 0 && (
-              <PathParamInputs
-                params={pathParams}
-                values={pathValues}
-                onChange={(name, val) =>
-                  setPathValues((prev) => ({ ...prev, [name]: val }))
-                }
-              />
-            )}
-
-            {/* Query params */}
-            <QueryParamInputs
-              params={queryParams}
-              values={queryValues}
-              onChange={(name, val) =>
-                setQueryValues((prev) => ({ ...prev, [name]: val }))
-              }
-            />
-
-            {/* Request body */}
-            {hasBody && (
-              <div className="space-y-2">
-                <Label>
-                  <SpreadText className="text-xs text-slate-800">
-                    Request Body (JSON)
-                  </SpreadText>
-                </Label>
-                <Textarea
-                  value={bodyStr}
-                  onChange={setBodyStr}
-                  rows={8}
-                  className="font-mono text-xs"
-                  placeholder="{}"
-                />
-              </div>
-            )}
-
             <Button
-              className="w-full justify-center gap-2"
-              loadingMessage="Sending request..."
-              loading={loading}
-              disabled={loading}
               onClick={runPlayground}
+              loading={loading}
+              loadingMessage="Sending…"
+              className="sm:min-w-28"
+              tooltip={
+                missingPath.length
+                  ? `Fill in: ${missingPath.map((p) => p.name).join(", ")}`
+                  : "Send request (Ctrl + Enter)"
+              }
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              Try it Out
+              <Send />
+              Send
             </Button>
           </div>
 
-          {/* Code Snippet */}
+          {/* Request tabs */}
+          <div className="rounded-xl bg-card ring-1 ring-foreground/10">
+            <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-0">
+              <TabsList variant="line" className="h-auto! w-full justify-start gap-5 border-b px-4">
+                <TabsTrigger value="params" className="flex-none rounded-none px-0.5 pt-3 pb-2.5 after:bg-primary">
+                  Params
+                  {paramCount > 0 && (
+                    <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
+                      {paramCount}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+                {hasBody && (
+                  <TabsTrigger value="body" className="flex-none rounded-none px-0.5 pt-3 pb-2.5 after:bg-primary">
+                    Body
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="auth" className="flex-none rounded-none px-0.5 pt-3 pb-2.5 after:bg-primary">
+                  Auth
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="params" className="space-y-5 p-4">
+                {paramCount === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    This endpoint has no parameters.
+                  </p>
+                ) : (
+                  <>
+                    <ParamsTable
+                      title="Path parameters"
+                      params={pathParams}
+                      values={pathValues}
+                      onChange={(name, val) => setPathValues((prev) => ({ ...prev, [name]: val }))}
+                    />
+                    <ParamsTable
+                      title="Query parameters"
+                      params={queryParams}
+                      values={queryValues}
+                      onChange={(name, val) => setQueryValues((prev) => ({ ...prev, [name]: val }))}
+                    />
+                  </>
+                )}
+              </TabsContent>
+
+              {hasBody && (
+                <TabsContent value="body" className="space-y-2 p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase">
+                      JSON body
+                    </p>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setBodyStr(initStateForEndpoint(activeEndpoint).bodyStr)}
+                    >
+                      Reset example
+                    </Button>
+                  </div>
+                  <Textarea
+                    value={bodyStr}
+                    onValueChange={setBodyStr}
+                    rows={12}
+                    spellCheck={false}
+                    className="min-h-64 font-mono text-xs leading-5"
+                    placeholder="{}"
+                  />
+                  {activeEndpoint.bodyFields && activeEndpoint.bodyFields.length > 0 && (
+                    <ul className="grid gap-x-6 gap-y-1.5 pt-2 text-xs sm:grid-cols-2">
+                      {activeEndpoint.bodyFields.map((f) => (
+                        <li key={f.name} className="flex gap-1.5">
+                          <code className="font-mono font-semibold">{f.name}</code>
+                          <span className="text-muted-foreground">
+                            {f.type}
+                            {f.required ? " · required" : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </TabsContent>
+              )}
+
+              <TabsContent value="auth" className="space-y-3 p-4 text-sm">
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <KeyRound className="size-4" />
+                  Sent as <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Authorization: Bearer &lt;API key&gt;</code>
+                </p>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase">
+                    Required scopes (any one)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeEndpoint.scopes.map((scope) => (
+                      <Badge key={scope} variant="outline" className="font-mono text-[11px]">
+                        {scope}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          <ResponseConsole loading={loading} response={response} />
+
           <RequestSnippet
             endpoint={activeEndpoint}
             apiKey={apiKey}
             resolvedPath={resolvedPath}
             bodyStr={bodyStr}
           />
-
-          {/* Response */}
-          <ResponseConsole loading={loading} response={response} />
-        </div>
+        </section>
       </div>
     </div>
   );

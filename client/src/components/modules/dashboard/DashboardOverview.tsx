@@ -18,10 +18,10 @@ import {
 } from "lucide-react";
 import { AnalyticsLinkGrid } from "./DashboardAnalyticsLinkGrid";
 import { DashboardPageHeader } from "./DashboardPageHeader";
-import { DashboardSkeleton } from "@/components/ui/DashboardSkeleton";
-import { MetricCard, MetricGrid } from "@/components/ui/MetricCard";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
+import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
+import { MetricCard, MetricGrid } from "@/components/ui/metric-card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PrimaryBox } from "@/components/ui/primary-box";
 
 export const DashboardOverview = () => {
   const { navigate } = useStoreNavigation();

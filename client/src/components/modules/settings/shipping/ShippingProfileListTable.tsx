@@ -19,18 +19,18 @@ import {
   invalidateShippingProfilePages,
   selectShippingProfileState,
 } from "@/store/features/shippingProfileSlice";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { DataTable } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable } from "@/components/ui/data-table";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { ShippingProfileSummaryDto } from "@/types/dto/shippingProfileDto";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   DebounceContext,
   getTableSearchDebounceTime,
 } from "@/utils/get-debounce";
-import { SearchInput } from "@/components/ui/SearchInput";
-import { Select } from "@/components/ui/Select";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { SelectOptionType } from "@/types/SelectType";
 import { formatDateStr } from "@/utils/formatDate";
 import { ShippingProfileDeleteModal } from "./modals/ShippingProfileDeleteModal";
@@ -72,7 +72,7 @@ const ProfileActions = ({
 
       <Button
         variant="outline"
-        className="p-2 text-gray-700 hover:text-gray-900"
+        className="p-2 text-foreground/80 hover:text-foreground"
         tooltip="Edit Profile"
         onClick={() => navigate(`/settings/shipping/${profile.id}/edit`)}
       >
@@ -181,13 +181,13 @@ export const ShippingProfileListTable = () => {
             <div className="space-y-0.5">
               <Link
                 href={`/stores/${storeId}/settings/shipping/${profile.id}`}
-                className="font-semibold text-gray-900 hover:text-primary transition-colors flex items-center gap-1.5"
+                className="font-semibold text-foreground hover:text-primary transition-colors flex items-center gap-1.5"
               >
                 <span>{profile.name}</span>
                 {profile.isDefault && <Badge variant="primary">Default</Badge>}
               </Link>
               {profile.description && (
-                <p className="text-xs text-gray-500 max-w-sm truncate">
+                <p className="text-xs text-muted-foreground max-w-sm truncate">
                   {profile.description}
                 </p>
               )}
@@ -198,8 +198,8 @@ export const ShippingProfileListTable = () => {
       columnHelper.accessor("zoneCount", {
         header: "Delivery Zones",
         cell: (info) => (
-          <div className="flex items-center gap-1.5 text-sm text-gray-700">
-            <Globe className="w-4 h-4 text-gray-400" />
+          <div className="flex items-center gap-1.5 text-sm text-foreground/80">
+            <Globe className="w-4 h-4 text-muted-foreground/80" />
             <span>{info.getValue()} zones</span>
           </div>
         ),
@@ -207,8 +207,8 @@ export const ShippingProfileListTable = () => {
       columnHelper.accessor("ruleCount", {
         header: "Rate Rules",
         cell: (info) => (
-          <div className="flex items-center gap-1.5 text-sm text-gray-700">
-            <DollarSign className="w-4 h-4 text-gray-400" />
+          <div className="flex items-center gap-1.5 text-sm text-foreground/80">
+            <DollarSign className="w-4 h-4 text-muted-foreground/80" />
             <span>{info.getValue()} rules</span>
           </div>
         ),
@@ -216,7 +216,7 @@ export const ShippingProfileListTable = () => {
       columnHelper.accessor("fallbackRate", {
         header: "Fallback Rate",
         cell: (info) => (
-          <span className="text-sm font-medium text-gray-800">
+          <span className="text-sm font-medium text-foreground">
             ₹{info.getValue()?.toFixed(2) ?? "0.00"}
           </span>
         ),
@@ -228,7 +228,7 @@ export const ShippingProfileListTable = () => {
       columnHelper.accessor("createdAt", {
         header: "Created Date",
         cell: (info) => (
-          <span className="text-xs text-gray-600">
+          <span className="text-xs text-muted-foreground">
             {formatDateStr(info.getValue()).dateStr}
           </span>
         ),
@@ -254,7 +254,7 @@ export const ShippingProfileListTable = () => {
           <SearchInput
             placeholder="Search shipping profiles..."
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
           />
         </div>
 
@@ -308,7 +308,7 @@ export const ShippingProfileListTable = () => {
         isLoading={isLoading}
         emptyState={
           <EmptyState
-            icon={<Truck className="w-8 h-8 text-gray-400" />}
+            icon={<Truck className="w-8 h-8 text-muted-foreground/80" />}
             title={
               debouncedSearch || activeFilter !== "all"
                 ? "No shipping profiles found"

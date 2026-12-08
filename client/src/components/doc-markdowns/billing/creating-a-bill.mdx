@@ -1,0 +1,58 @@
+# Creating a bill
+
+Open **Create Bill** in the store sidebar. The bill is a single form: customer at the top, invoice details, the items table, then discount and payment.
+
+---
+
+## Bill to (customer)
+
+Start typing in **Bill To**:
+
+* After two characters EaseInv searches your customers by name. Each result shows any **outstanding due**, so you can collect it.
+* **Select** a customer to fill in their phone and address.
+* **New customer?** Just type their name, phone number and address. A customer profile is created automatically when the invoice is saved.
+
+---
+
+## Invoice details
+
+| Field | Notes |
+| :--- | :--- |
+| **Invoice Number** | Generated from your invoice prefix (see [Store settings](/docs/settings#invoice)). |
+| **Invoice Date** | Defaults to today; pick another date from the calendar if needed. |
+
+---
+
+## Adding items
+
+1. In the **Items** table, type a product **name, SKU or barcode** — results show price per unit, stock status and stock left.
+2. Pick the product, then enter the **quantity**. If the product has [unit groups](/docs/inventory/pricing-and-units#unit-groups), choose the unit (e.g. Box) next to the quantity.
+3. The **price** is calculated from the product's selling-price tiers; you can adjust it on the row.
+4. Click **Add Item** (or press <kbd>Ctrl</kbd> + <kbd>I</kbd>) for another row. Remove a row with its delete button.
+
+> [!WARNING]
+> Products with stock tracking show their remaining stock in the search results. Check it before billing large quantities.
+
+---
+
+## Discount, total & payment
+
+* **Discount percent (%)** — applied to the subtotal.
+* **Roundup total** — rounds the final amount to a whole number. The default comes from your invoice settings.
+* **Paid Amount** — what the customer pays now. **Due Amount** is calculated automatically and added to the customer's dues when the bill is issued.
+
+The summary on the right shows **Subtotal**, **Total**, **Paid Amount** and **Due Amount** as you type.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Focus the product search in the items table. |
+| <kbd>Ctrl</kbd> + <kbd>I</kbd> | Add an item row. |
+| <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save as draft / update the draft. |
+| <kbd>Ctrl</kbd> + <kbd>P</kbd> | Open the issue & print dialog (or print an issued bill). |
+| <kbd>Ctrl</kbd> + <kbd>R</kbd> | Reset the form and start a new bill. |
+
+Next: [Drafts, issuing & printing](/docs/billing/drafts-and-printing).

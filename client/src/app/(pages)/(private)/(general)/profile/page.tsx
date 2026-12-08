@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { ProfileDetailsSection } from "@/components/modules/profile/ProfileDetailsSection";
 import { StoreListSection } from "@/components/modules/profile/StoreListSection";
-import { PageContainer } from "@/components/ui/PageContainer";
-import { cn } from "@/components/utils";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { cn } from "@/utils/cn";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export const metadata: Metadata = {
   title: "Profile and Stores",
@@ -13,15 +14,10 @@ export const metadata: Metadata = {
 export default function ProfilePage() {
   return (
     <PageContainer>
-      <div className="mb-10">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1.5">
-          Profile & Stores
-        </h1>
-        <p className="text-sm text-gray-500">
-          Manage your personal account details, review connected stores, and
-          build new business storefronts.
-        </p>
-      </div>
+      <PageHeading
+        title="Profile & Stores"
+        description="Manage your personal account details, review connected stores, and build new business storefronts."
+      />
 
       <div className="space-y-8">
         {/* User Profile Section */}

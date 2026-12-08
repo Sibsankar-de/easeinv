@@ -1,4 +1,5 @@
 import { MetadataRoute } from "next";
+import { allDocPages } from "@/constants/docs-nav";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://easeinv.app";
@@ -12,12 +13,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/pricing",
     "/privacy-policy",
     "/terms-of-service",
-    "/docs/introduction",
-    "/docs/api",
-    "/docs/customers",
-    "/docs/inventory",
-    "/docs/authentication",
-    "/docs/billing",
+    "/docs",
+    ...allDocPages.map((p) => p.href),
   ];
 
   return publicRoutes.map((route) => ({

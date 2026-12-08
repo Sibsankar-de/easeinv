@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CouponListTable } from "@/components/modules/coupons/CouponListTable";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export const metadata: Metadata = {
   title: "Coupons",
@@ -11,12 +12,10 @@ export const metadata: Metadata = {
 export default function CouponsPage() {
   return (
     <StorePageContainer>
-      <div className="mb-8">
-        <h1 className="text-gray-900 mb-2">Coupons & Discounts</h1>
-        <p className="text-gray-600">
-          Create and manage promotional discount coupons for your store.
-        </p>
-      </div>
+      <PageHeading
+        title="Coupons & Discounts"
+        description="Create and manage promotional discount coupons for your store."
+      />
 
       <CouponListTable />
     </StorePageContainer>

@@ -10,13 +10,13 @@ import {
   fetchCategoriesThunk,
   selectInventoryState,
 } from "@/store/features/inventorySlice";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { pageLimits } from "@/constants/pageLimits";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { DataTable } from "@/components/ui/DataTable";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable } from "@/components/ui/data-table";
+import { SearchInput } from "@/components/ui/search-input";
 import { paginate } from "@/utils/paginate";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "../navbar/Navbar";
@@ -40,7 +40,7 @@ const CategoryActions = ({
     <div className={cn("flex items-center justify-end gap-2")}>
       <Button
         variant="outline"
-        className={cn("p-2 text-indigo-400")}
+        className={cn("p-2 text-primary")}
         tooltip="Edit category"
         onClick={() => onEdit(category)}
       >
@@ -164,7 +164,7 @@ export const InventoryCategoryList = () => {
       columnHelper.accessor("name", {
         header: "Category Name",
         cell: (info) => (
-          <span className={cn("text-gray-900 font-medium")}>
+          <span className={cn("text-foreground font-medium")}>
             {info.getValue()}
           </span>
         ),
@@ -194,7 +194,7 @@ export const InventoryCategoryList = () => {
           <SearchInput
             placeholder="Search category by name..."
             value={searchTerm}
-            onChange={(val) => {
+            onValueChange={(val) => {
               setSearchTerm(val);
               setPagination((prev) => ({ ...prev, pageIndex: 0 }));
             }}
@@ -230,7 +230,7 @@ export const InventoryCategoryList = () => {
         }}
         emptyState={
           <EmptyState
-            icon={<FolderTree className={cn("w-8 h-8 text-gray-400")} />}
+            icon={<FolderTree className={cn("w-8 h-8 text-muted-foreground/80")} />}
             title="No categories found"
             description="Organize your product catalog by creating product categories."
             action={

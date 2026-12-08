@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
-import { Label } from "@/components/ui/Label";
-import { Select } from "@/components/ui/Select";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { OrderDto, OrderStatus, OrderSummaryDto } from "@/types/dto/orderDto";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { useDispatch, useSelector } from "react-redux";
@@ -18,7 +18,7 @@ import {
 } from "@/store/features/orderSlice";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { toast } from "@/utils/toast";
-import { Banner } from "@/components/ui/Banner";
+import { Banner } from "@/components/ui/banner";
 import {
   Truck,
   RefreshCw,
@@ -134,8 +134,8 @@ export const OrderStatusChangeModal: React.FC<OrderStatusChangeModalProps> = ({
       }
     >
       {/* Current Status */}
-      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
-        <span className="text-sm font-medium text-gray-600">
+      <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border border-border">
+        <span className="text-sm font-medium text-muted-foreground">
           Current Status
         </span>
         <OrderStatusBadge status={order.status} />
@@ -179,7 +179,7 @@ export const OrderStatusChangeModal: React.FC<OrderStatusChangeModalProps> = ({
             <Input
               placeholder="e.g. TRK-987654321, FEDEX-12345"
               value={deliveryReference}
-              onChange={(val) => {
+              onValueChange={(val) => {
                 setDeliveryReference(val);
                 if (errors.deliveryReference) setErrors({});
               }}
@@ -194,7 +194,7 @@ export const OrderStatusChangeModal: React.FC<OrderStatusChangeModalProps> = ({
             <Textarea
               placeholder="e.g. Handed over to courier. Expected delivery within 2-3 business days."
               value={note}
-              onChange={(val) => setNote(val)}
+              onValueChange={(val) => setNote(val)}
               disabled={isUpdating}
               rows={2}
             />
@@ -227,7 +227,7 @@ export const OrderStatusChangeModal: React.FC<OrderStatusChangeModalProps> = ({
             <Input
               placeholder="e.g. Customer request / Item out of stock / Delivery location unserviceable"
               value={reason}
-              onChange={(val) => setReason(val)}
+              onValueChange={(val) => setReason(val)}
               disabled={isUpdating}
             />
           </div>
@@ -235,7 +235,7 @@ export const OrderStatusChangeModal: React.FC<OrderStatusChangeModalProps> = ({
       )}
 
       {/* Buttons */}
-      <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+      <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
         <Button variant="outline" onClick={onClose} disabled={isUpdating}>
           Cancel
         </Button>

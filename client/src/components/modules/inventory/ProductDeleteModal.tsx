@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Modal, ModalHeader } from "@/components/ui/modal";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   deleteProductThunk,
@@ -58,12 +58,12 @@ export function ProductDeleteModal({
       <div className="mb-6">
         <Label>
           Type{" "}
-          <span className="text-red-400 font-semibold">{confirmationLine}</span>{" "}
+          <span className="text-destructive font-semibold">{confirmationLine}</span>{" "}
           for confirmation.
         </Label>
         <Input
           placeholder={confirmationLine}
-          onChange={(e) => setConfInpt(e)}
+          onValueChange={(e) => setConfInpt(e)}
           value={confInput}
           isInvalid={confInput.length > 0 && confInput !== confirmationLine}
           disabled={isDeleting}

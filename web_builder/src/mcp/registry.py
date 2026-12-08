@@ -2,13 +2,31 @@ from collections.abc import Mapping
 from fastmcp import FastMCP
 
 from src.tools.base import BaseTool
+from src.tools.create_file_or_folder import CreateFileOrFolderTool
+from src.tools.create_zip import CreateZipTool
 from src.tools.enums import ToolName
+from src.tools.execute_python import ExecutePythonTool
+from src.tools.get_dir_tree import GetDirTreeTool
+from src.tools.read_file import ReadFileTool
+from src.tools.remove_file import RemoveFileTool
+from src.tools.search_content import SearchContentTool
+from src.tools.search_files import SearchFilesTool
+from src.tools.update_file import UpdateFileTool
 from src.tools.web_fetch import WebFetchTool
 from src.tools.web_search import WebSearchTool
 
 TOOLS_MAP: dict[ToolName, BaseTool] = {
     ToolName.WEB_SEARCH: WebSearchTool(),
     ToolName.WEB_FETCH: WebFetchTool(),
+    ToolName.CREATE_ZIP: CreateZipTool(),
+    ToolName.CREATE_FILE_OR_FOLDER: CreateFileOrFolderTool(),
+    ToolName.REMOVE_FILE: RemoveFileTool(),
+    ToolName.READ_FILE: ReadFileTool(),
+    ToolName.UPDATE_FILE: UpdateFileTool(),
+    ToolName.GET_DIR_TREE: GetDirTreeTool(),
+    ToolName.SEARCH_FILES: SearchFilesTool(),
+    ToolName.SEARCH_CONTENT: SearchContentTool(),
+    ToolName.EXECUTE_PYTHON: ExecutePythonTool(),
 }
 
 

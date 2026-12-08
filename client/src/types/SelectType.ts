@@ -16,4 +16,9 @@ export type SelectType = {
   errorMessage?: string;
   /** Option to add an icon on the left side */
   icon?: React.ReactNode;
+  /**
+   * Used when `value` is empty: shown as selected AND reported via `onChange`,
+   * so the parent's state holds the value the user sees.
+   */
+  defaultValue?: string;
 };

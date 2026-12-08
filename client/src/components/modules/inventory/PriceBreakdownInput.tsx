@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "../../ui/Button";
+import { Button } from "@/components/ui/button";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "@/utils/toast";
 import { PricePerQuantityType, UnitGroupType } from "@/types/dto/productDto";
-import { StockInput } from "../../ui/StockInput";
+import { StockInput } from "@/components/ui/stock-input";
 import { calculateProfit } from "@/utils/price-calculator";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 import { SelectOptionType } from "@/types/SelectType";
-import { PriceInput } from "@/components/ui/PriceInput";
+import { PriceInput } from "@/components/ui/price-input";
 
 export const PriceBreakdownInput = ({
   value,
@@ -137,7 +137,7 @@ export const PriceBreakdownInput = ({
               <Button
                 variant="none"
                 type="button"
-                className="py-2 bg-red-200/50 text-red-400 hover:bg-red-200 hover:text-red-600"
+                className="py-2 bg-destructive/20 text-destructive hover:bg-destructive/20 hover:text-destructive"
                 onClick={() => handleDeleteBreakdown(item.id)}
               >
                 <Trash2 size={18} />
@@ -207,9 +207,9 @@ function BreakdownItem({
   };
 
   function getColor(profit: number) {
-    if (profit > 0) return "text-green-700";
-    else if (profit < 0) return "text-red-400";
-    else return "text-gray-700";
+    if (profit > 0) return "text-success";
+    else if (profit < 0) return "text-destructive";
+    else return "text-foreground/80";
   }
 
   return (
@@ -218,9 +218,9 @@ function BreakdownItem({
         placeholder="Enter price"
         id={"price-" + id}
         value={localInputs.price}
-        onChange={(e) => handleLocalChange("price", e)}
+        onValueChange={(e) => handleLocalChange("price", e)}
       />
-      <p className="text-gray-500">/</p>
+      <p className="text-muted-foreground">/</p>
       <StockInput
         id={"stock-" + id}
         placeholder="Enter quantity"
@@ -228,14 +228,14 @@ function BreakdownItem({
         unit={item.unit}
         isSelect={true}
         options={unitOptions}
-        onChange={(e) => handleLocalChange("quantity", e)}
+        onValueChange={(e) => handleLocalChange("quantity", e)}
         onUnitChange={(u) => handleInputChange("unit", u)}
       />
       {item.profitMargin !== undefined && (
         <div
           className={cn(
             "flex flex-col text-[0.8em] text-center px-3",
-            "bg-gray-100 border border-gray-300 rounded-lg text-gray-700",
+            "bg-muted border border-input rounded-lg text-foreground/80",
           )}
         >
           <span>Margin</span>

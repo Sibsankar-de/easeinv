@@ -1,8 +1,8 @@
 "use client";
 
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
-import { Button } from "@/components/ui/Button";
-import { Label } from "@/components/ui/Label";
+import { PrimaryBox } from "@/components/ui/primary-box";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   selectCurrentStoreState,
@@ -12,10 +12,10 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "@/utils/toast";
 import { ProductUnitAddSection } from "./ProductUnitAddSection";
-import { FormSkeleton } from "@/components/ui/Skeleton";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "@/components/modules/navbar/Navbar";
-import { LineToggle } from "@/components/ui/LineToggle";
+import { LineToggle } from "@/components/ui/line-toggle";
 import { CloudCheck } from "lucide-react";
 
 export const InventorySettingsComponent = () => {

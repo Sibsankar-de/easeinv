@@ -1,130 +1,205 @@
 "use client";
 
 import Link from "next/link";
-import { NavMenuType } from "@/types/NavMenuTypes";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
-  LayoutDashboard,
+  ChevronRight,
   FileText,
+  LayoutDashboard,
   Package,
   Receipt,
-  Users,
-  Ticket,
   ShoppingBag,
+  Ticket,
+  Users,
 } from "lucide-react";
-import { Button } from "../../ui/Button";
+import { NavMenuType } from "@/types/NavMenuTypes";
 import { useStoreNavigation } from "@/hooks/store-navigation";
-import { cn } from "../../utils";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
 
-const menuItems: NavMenuType[] = [
-  {
-    id: "dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-    basePath: "/dashboard",
-  },
-  {
-    id: "orders",
-    label: "Orders",
-    icon: ShoppingBag,
-    basePath: "/orders",
-  },
-  {
-    id: "billing",
-    label: "Create Bill",
-    icon: Receipt,
-    basePath: "/billing",
-  },
+/** A sub-navigation entry. `href` is store-relative and may carry a `?tab=` query. */
+type NavSubItem = {
+  id: string;
+  label: string;
+  href: string;
+  /** Active when this returns true for the store-relative path + `tab` param. */
+  isActive: (path: string, tab: string | null) => boolean;
+};
+
+type StoreNavItem = NavMenuType & { items?: NavSubItem[] };
+
+export const storeMenuItems: StoreNavItem[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, basePath: "/dashboard" },
+  { id: "orders", label: "Orders", icon: ShoppingBag, basePath: "/orders" },
+  { id: "billing", label: "Create Bill", icon: Receipt, basePath: "/billing" },
   {
     id: "invoices",
     label: "Invoices",
     icon: FileText,
     basePath: "/invoices",
+    items: [
+      {
+        id: "issued",
+        label: "Issued",
+        href: "/invoices",
+        isActive: (path, tab) => path === "/invoices" && tab !== "drafts",
+      },
+      {
+        id: "drafts",
+        label: "Drafts",
+        href: "/invoices?tab=drafts",
+        isActive: (path, tab) => path === "/invoices" && tab === "drafts",
+      },
+    ],
   },
-  {
-    id: "customers",
-    label: "Customers",
-    icon: Users,
-    basePath: "/customers",
-  },
+  { id: "customers", label: "Customers", icon: Users, basePath: "/customers" },
   {
     id: "inventory",
     label: "Inventory",
     icon: Package,
     basePath: "/inventory",
+    items: [
+      {
+        id: "products",
+        label: "Products",
+        href: "/inventory",
+        isActive: (path, tab) =>
+          (path === "/inventory" && tab !== "categories") ||
+          path.startsWith("/inventory/product/"),
+      },
+      {
+        id: "categories",
+        label: "Categories",
+        href: "/inventory?tab=categories",
+        isActive: (path, tab) => path === "/inventory" && tab === "categories",
+      },
+      {
+        id: "add-product",
+        label: "Add product",
+        href: "/inventory/add-product",
+        isActive: (path) => path === "/inventory/add-product",
+      },
+    ],
   },
   {
     id: "coupons",
     label: "Coupons",
     icon: Ticket,
     basePath: "/coupons",
+    items: [
+      {
+        id: "all-coupons",
+        label: "All coupons",
+        href: "/coupons",
+        isActive: (path) => path === "/coupons" || /^\/coupons\/[^/]+\/edit$/.test(path),
+      },
+      {
+        id: "create-coupon",
+        label: "Create coupon",
+        href: "/coupons/add-coupon",
+        isActive: (path) => path === "/coupons/add-coupon",
+      },
+    ],
   },
 ];
 
-export const SideNavMenu = ({ isCollapsed }: { isCollapsed?: boolean }) => {
-  return (
-    <ul className="space-y-1 list-none p-0 m-0">
-      {menuItems.map((item) => (
-        <NavMenuItem key={item.id} item={item} isCollapsed={isCollapsed} />
-      ))}
-    </ul>
-  );
-};
+export const isRouteActive = (currentPath: string, targetPath: string) =>
+  currentPath === targetPath || currentPath.startsWith(`${targetPath}/`);
 
-const isRouteActive = (currentPath: string, targetPath: string) => {
-  if (currentPath === targetPath) return true;
-  if (currentPath.startsWith(`${targetPath}/`)) return true;
-
-  return false;
-};
-
-export const NavMenuItem = ({
-  item,
-  onClick,
-  isCollapsed = false,
-}: {
-  item: NavMenuType;
-  onClick?: () => void;
-  isCollapsed?: boolean;
-}) => {
+/** Primary store navigation (shadcn Sidebar) with collapsible sub-navigation. */
+export const SideNavMenu = () => {
   const { storeId } = useStoreNavigation();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab");
+  const { isMobile, setOpenMobile } = useSidebar();
 
-  const Icon = item.icon;
-
-  const targetUrl = `/stores/${storeId}${item.basePath}`;
-  const isActive = isRouteActive(pathname, targetUrl);
-
-  const navButton = (
-    <Button
-      variant="nav"
-      onClick={onClick}
-      tooltip={isCollapsed ? item.label : undefined}
-      tooltipId={`nav-tooltip-${item.id}`}
-      className={cn(
-        "w-full transition-all duration-200",
-        isCollapsed
-          ? "justify-center px-2 py-2.5 gap-0"
-          : "justify-start px-3 py-2 gap-3",
-        isActive
-          ? "bg-indigo-100 text-primary font-medium"
-          : "text-gray-700 hover:bg-gray-100",
-      )}
-    >
-      <Icon className="w-5 h-5 shrink-0" />
-      {!isCollapsed && <span className="truncate">{item.label}</span>}
-    </Button>
-  );
+  const storeBase = `/stores/${storeId}`;
+  const storePath = pathname.startsWith(storeBase)
+    ? pathname.slice(storeBase.length) || "/"
+    : pathname;
+  const closeOnMobile = () => isMobile && setOpenMobile(false);
 
   return (
-    <li className="list-none">
-      {item.id === "settings" ? (
-        navButton
-      ) : (
-        <Link href={targetUrl} className="block w-full">
-          {navButton}
-        </Link>
-      )}
-    </li>
+    <SidebarGroup>
+      <SidebarGroupLabel>Store</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {storeMenuItems.map((item) => {
+            const href = `${storeBase}${item.basePath}`;
+            const Icon = item.icon;
+            const sectionActive = isRouteActive(pathname, href);
+
+            const button = (
+              <SidebarMenuButton
+                isActive={sectionActive}
+                tooltip={item.label}
+                render={<Link href={href} onClick={closeOnMobile} />}
+              >
+                <Icon />
+                <span>{item.label}</span>
+              </SidebarMenuButton>
+            );
+
+            if (!item.items?.length) {
+              return <SidebarMenuItem key={item.id}>{button}</SidebarMenuItem>;
+            }
+
+            return (
+              // Re-keyed on section change so the active section opens automatically.
+              <Collapsible
+                key={`${item.id}-${sectionActive}`}
+                defaultOpen={sectionActive}
+                render={<SidebarMenuItem />}
+              >
+                {button}
+                <CollapsibleTrigger
+                  render={
+                    <SidebarMenuAction
+                      aria-label={`Toggle ${item.label} menu`}
+                      className="data-panel-open:rotate-90"
+                    />
+                  }
+                >
+                  <ChevronRight />
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <SidebarMenuSub>
+                    {item.items.map((sub) => (
+                      <SidebarMenuSubItem key={sub.id}>
+                        <SidebarMenuSubButton
+                          isActive={sub.isActive(storePath, tab)}
+                          render={
+                            <Link href={`${storeBase}${sub.href}`} onClick={closeOnMobile} />
+                          }
+                        >
+                          <span>{sub.label}</span>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
+                </CollapsibleContent>
+              </Collapsible>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 };

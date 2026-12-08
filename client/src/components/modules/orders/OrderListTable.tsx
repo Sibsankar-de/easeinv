@@ -17,15 +17,15 @@ import {
   invalidateOrderPages,
 } from "@/store/features/orderSlice";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { DataTable } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable } from "@/components/ui/data-table";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { OrderStatus, OrderSummaryDto } from "@/types/dto/orderDto";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
-import { SearchInput } from "@/components/ui/SearchInput";
-import { Select } from "@/components/ui/Select";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { SelectOptionType } from "@/types/SelectType";
 import { formatDateStr } from "@/utils/formatDate";
 import { OrderStatusChangeModal } from "./OrderStatusChangeModal";
@@ -64,7 +64,7 @@ const OrderActions = ({ order }: { order: OrderSummaryDto }) => {
 
       <Button
         variant="outline"
-        className="p-2 text-gray-700 hover:text-gray-900"
+        className="p-2 text-foreground/80 hover:text-foreground"
         tooltip="View order details"
         onClick={() => navigate(`/orders/${order.id}`)}
       >
@@ -198,13 +198,13 @@ export const OrderListTable = () => {
         cell: (info) => {
           const customer = info.getValue();
           if (!customer) {
-            return <span className="text-gray-400 italic">Guest Customer</span>;
+            return <span className="text-muted-foreground/80 italic">Guest Customer</span>;
           }
           return (
             <div>
-              <div className="font-medium text-gray-900">{customer.name}</div>
+              <div className="font-medium text-foreground">{customer.name}</div>
               {customer.phoneNumber && (
-                <div className="text-xs text-gray-500">{customer.phoneNumber}</div>
+                <div className="text-xs text-muted-foreground">{customer.phoneNumber}</div>
               )}
             </div>
           );
@@ -213,7 +213,7 @@ export const OrderListTable = () => {
       columnHelper.accessor("orderDate", {
         header: "Order Date",
         cell: (info) => (
-          <span className="text-gray-600 text-sm whitespace-nowrap">
+          <span className="text-muted-foreground text-sm whitespace-nowrap">
             {formatDateStr(info.getValue()).dateStr}
           </span>
         ),
@@ -221,7 +221,7 @@ export const OrderListTable = () => {
       columnHelper.accessor("subtotal", {
         header: "Subtotal",
         cell: (info) => (
-          <span className="text-gray-600 text-sm">
+          <span className="text-muted-foreground text-sm">
             {currencySymbol}
             {info.getValue()?.toFixed(2)}
           </span>
@@ -230,7 +230,7 @@ export const OrderListTable = () => {
       columnHelper.accessor("totalAmount", {
         header: "Total Amount",
         cell: (info) => (
-          <span className="font-semibold text-gray-900 text-sm">
+          <span className="font-semibold text-foreground text-sm">
             {currencySymbol}
             {info.getValue()?.toFixed(2)}
           </span>
@@ -259,7 +259,7 @@ export const OrderListTable = () => {
           <SearchInput
             placeholder="Search by order # or customer..."
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
           />
         </div>
 
@@ -306,7 +306,7 @@ export const OrderListTable = () => {
         }}
         emptyState={
           <EmptyState
-            icon={<ShoppingBag className="w-8 h-8 text-gray-400" />}
+            icon={<ShoppingBag className="w-8 h-8 text-muted-foreground/80" />}
             title="No orders found"
             description={
               debouncedSearchTerm || statusFilter !== "all"

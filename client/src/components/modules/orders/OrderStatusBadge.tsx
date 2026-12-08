@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import { Badge, BadgeVariant } from "@/components/ui/Badge";
+import { Badge, BadgeVariant } from "@/components/ui/badge";
 import { OrderStatus } from "@/types/dto/orderDto";
 import { Clock, RefreshCw, Truck, CheckCircle2, XCircle } from "lucide-react";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 
 interface OrderStatusBadgeProps {
   status: OrderStatus;

@@ -2,13 +2,25 @@
 
 import { useState } from "react";
 import { Terminal } from "lucide-react";
-import { cn } from "../../utils";
-import { CodeHighlight } from "./CodeHighlight";
-import { CopyButton } from "./CopyButton";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { HighlightedLines } from "./CodeHighlight";
 import { ApiEndpoint } from "@/lib/api-explorer/endpoints";
-import { SpreadText } from "../../ui/SpreadText";
 
 type CodeLang = "curl" | "javascript" | "python";
+
+const LANG_LABELS: Record<CodeLang, string> = {
+  curl: "cURL",
+  javascript: "JavaScript",
+  python: "Python",
+};
 
 interface RequestSnippetProps {
   endpoint: ApiEndpoint;
@@ -75,6 +87,12 @@ print(response.json())`;
   return "";
 }
 
+/** `sk_inv_688f…48cf` — keeps the prefix and last 4 characters. */
+function maskKey(key: string): string {
+  if (key.length <= 14) return key;
+  return `${key.slice(0, 10)}…${key.slice(-4)}`;
+}
+
 export function RequestSnippet({
   endpoint,
   apiKey,
@@ -83,59 +101,47 @@ export function RequestSnippet({
 }: RequestSnippetProps) {
   const [codeLang, setCodeLang] = useState<CodeLang>("curl");
 
+  // The copy button gets the real key; the on-screen snippet shows a masked one
+  // so keys don't leak through screenshots or screen sharing.
   const codeSnippet = buildSnippet(endpoint, codeLang, apiKey, resolvedPath, bodyStr);
+  const displaySnippet = buildSnippet(endpoint, codeLang, maskKey(apiKey), resolvedPath, bodyStr);
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0f172a] overflow-hidden shadow-sm">
-      <div
-        className={cn(
-          "flex items-center justify-between",
-          "border-b border-slate-800 bg-slate-950/40 px-4 py-2.5",
-        )}
-      >
-        <div className="flex items-center gap-1.5">
-          <Terminal className="w-3.5 h-3.5 text-primary" />
-          <SpreadText className="text-xs text-slate-200">
-            Request Snippet
-          </SpreadText>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+    <CodeBlock size="sm" className="bg-card">
+      <CodeBlockHeader className="border-b pb-2.5">
+        <CodeBlockTitle>
+          <Terminal />
+          Request
+        </CodeBlockTitle>
+        <CodeBlockActions>
+          <ToggleGroup
+            size="sm"
+            variant="outline"
+            value={[codeLang]}
+            onValueChange={(vals) => {
+              const next = vals[vals.length - 1] as CodeLang | undefined;
+              if (next) setCodeLang(next);
+            }}
+          >
             {(["curl", "javascript", "python"] as CodeLang[]).map((lang) => (
-              <button
+              <ToggleGroupItem
                 key={lang}
-                onClick={() => setCodeLang(lang)}
-                className={cn(
-                  "text-[10px] px-2.5 py-1 rounded font-semibold transition-all capitalize cursor-pointer",
-                  codeLang === lang
-                    ? "bg-slate-800 text-white shadow-sm"
-                    : "text-slate-400 hover:text-slate-200",
-                )}
+                value={lang}
+                className="h-6 px-2 text-xs data-pressed:bg-accent data-pressed:text-accent-foreground"
               >
-                {lang === "javascript" ? "JS fetch" : lang}
-              </button>
+                {LANG_LABELS[lang]}
+              </ToggleGroupItem>
             ))}
-          </div>
-          <CopyButton text={codeSnippet} />
-        </div>
-      </div>
-
-      <CodeHighlight
-        code={codeSnippet}
-        language={
-          codeLang === "javascript"
-            ? "javascript"
-            : codeLang === "python"
-              ? "python"
-              : "bash"
-        }
-        customStyle={{
-          border: "none",
-          borderRadius: "0",
-          backgroundColor: "transparent",
-          padding: "1rem",
-        }}
-      />
-    </div>
+          </ToggleGroup>
+          <CodeBlockCopyButton value={codeSnippet} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeBlockContent>
+        <HighlightedLines
+          code={displaySnippet}
+          language={codeLang === "curl" ? "bash" : codeLang}
+        />
+      </CodeBlockContent>
+    </CodeBlock>
   );
 }

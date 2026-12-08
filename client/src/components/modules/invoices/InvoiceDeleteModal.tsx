@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   deleteInvoiceThunk,
@@ -54,9 +54,9 @@ export function InvoiceDeleteModal({
         />
       }
     >
-      <p className="text-gray-600 text-sm">
+      <p className="text-muted-foreground text-sm">
         Are you sure you want to delete draft invoice{" "}
-        <span className="font-semibold text-gray-900">
+        <span className="font-semibold text-foreground">
           {invoice.invoiceNumber || invoice.id}
         </span>
         ?

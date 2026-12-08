@@ -8,20 +8,20 @@ import {
   selectApiKeyState,
 } from "@/store/features/apiKeySlice";
 import { ApiKeyDto } from "@/types/dto/apiKeyDto";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Label } from "@/components/ui/Label";
-import { Input } from "@/components/ui/Input";
-import { DateInput } from "@/components/ui/DateInput";
-import { WhitelistedOriginsInput } from "@/components/ui/WhitelistedOriginsInput";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
+import { WhitelistedOriginsInput } from "@/components/ui/whitelisted-origins-input";
 import {
   ApiKeyScopeSelector,
   getClientSideAllowedScopes,
-} from "@/components/ui/ApiKeyScopeSelector";
-import { Button } from "@/components/ui/Button";
-import { LineToggle } from "@/components/ui/LineToggle";
+} from "@/components/ui/api-key-scope-selector";
+import { Button } from "@/components/ui/button";
+import { LineToggle } from "@/components/ui/line-toggle";
 import descriptiveTooltip from "@/constants/descriptiveTooltip";
 import { apiKeyStatus } from "@/constants/apiKeyConstants";
-import { IconTooltip } from "@/components/ui/IconTooltip";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 interface ApiKeyCreateUpdateModalProps {
   isOpen: boolean;
@@ -153,7 +153,7 @@ export const ApiKeyCreateUpdateModal = ({
             placeholder="e.g. My store invoices"
             value={formData.name}
             disabled={isLoading}
-            onChange={(val) => handleFormChange("name", val)}
+            onValueChange={(val) => handleFormChange("name", val)}
           />
         </div>
 

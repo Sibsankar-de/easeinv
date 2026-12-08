@@ -7,11 +7,11 @@ export default function HeroSection() {
     <section className="relative overflow-hidden px-6 lg:px-12 py-24 md:py-32 flex flex-col items-center text-center">
       {/* Animated decorative shapes */}
       <div className="absolute top-1/3 left-1/4 -translate-x-1/2 w-[350px] h-[350px] bg-primary/15 rounded-full blur-[90px] -z-10 animate-pulse duration-8000" />
-      <div className="absolute top-1/4 right-1/4 translate-x-1/2 w-[400px] h-[400px] bg-indigo-500/10 rounded-full blur-[100px] -z-10 animate-pulse duration-10000" />
+      <div className="absolute top-1/4 right-1/4 translate-x-1/2 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] -z-10 animate-pulse duration-10000" />
 
       <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight max-w-4xl mb-6 leading-[1.15] animate-in fade-in slide-in-from-bottom-6 duration-700">
         Billing & Inventory,{" "}
-        <span className="text-transparent bg-clip-text bg-linear-to-r from-primary via-indigo-500 to-indigo-600">
+        <span className="text-primary">
           Beautifully Unified
         </span>
       </h1>

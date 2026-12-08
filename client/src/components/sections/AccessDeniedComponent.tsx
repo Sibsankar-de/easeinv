@@ -1,15 +1,15 @@
 "use client";
 
 import { ArrowLeft, Home } from "lucide-react";
-import { Button } from "../ui/Button";
-import { PrimaryBox } from "../ui/PrimaryBox";
+import { Button } from "@/components/ui/button";
+import { PrimaryBox } from "@/components/ui/primary-box";
 
 export const AccessDeniedComponent = () => {
   return (
     <div className="flex items-center justify-center p-4">
       <div className="max-w-2xl w-full text-center">
         {/* Error Code */}
-        <h1 className="text-8xl font-bold text-red-300 mb-4">403</h1>
+        <h1 className="text-8xl font-bold text-destructive/70 mb-4">403</h1>
 
         {/* Title */}
         <h2 className="text-3xl font-semibold text-primary mb-4">
@@ -56,7 +56,7 @@ export const AccessDeniedComponent = () => {
           Need help?{" "}
           <a
             href="/support"
-            className="font-semibold underline hover:text-indigo-800"
+            className="font-semibold underline hover:text-primary"
           >
             Contact Support
           </a>

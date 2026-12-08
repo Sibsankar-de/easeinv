@@ -99,7 +99,7 @@ export default function TermsContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
         {/* Table of Contents Side Panel */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24 h-fit space-y-6">
-          <div className="border border-border/40 rounded-2xl p-6 bg-card">
+          <div className="rounded-xl p-6 bg-card ring-1 ring-foreground/10">
             <h3 className="font-extrabold text-sm text-foreground uppercase tracking-wider mb-4">
               Sections
             </h3>
@@ -127,7 +127,7 @@ export default function TermsContent() {
             <div
               key={sec.id}
               id={sec.id}
-              className="scroll-mt-28 p-8 border border-border/40 bg-card rounded-2xl shadow-xs space-y-4 hover:border-primary/20 transition-all duration-300"
+              className="scroll-mt-28 p-8 bg-card rounded-xl shadow-xs space-y-4 hover:ring-primary/20 transition-all duration-300 ring-1 ring-foreground/10"
             >
               <h3 className="font-extrabold text-lg text-foreground flex items-center gap-3">
                 <span className="p-2 rounded-lg bg-primary/10 border border-primary/20 text-primary">

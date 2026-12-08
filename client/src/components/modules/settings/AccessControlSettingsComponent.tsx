@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable } from "@/components/ui/data-table";
 import { ColumnDef } from "@tanstack/react-table";
-import { Button } from "@/components/ui/Button";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Select } from "@/components/ui/Select";
+import { Button } from "@/components/ui/button";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "@/components/modules/navbar/Navbar";
 import { Mail, Trash2, Edit2, UserPlus, Users } from "lucide-react";
 import { toast } from "@/utils/toast";
-import { Avatar } from "@/components/ui/Avatar";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useDispatch, useSelector } from "react-redux";
 import {
   inviteStoreUserThunk,
@@ -24,12 +24,12 @@ import {
   updateStoreAccessorRoleThunk,
 } from "@/store/features/currentStoreSlice";
 import { StoreAccessorDto } from "@/types/dto/storeDto";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import { RoleBadgeVarient } from "@/constants/storeUserRole";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SearchInput } from "@/components/ui/search-input";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
 import { createIndex, search, SearchRule } from "@/utils/genericSearch";
-import { TabContent } from "@/components/ui/Tabs";
+import { TabContent } from "@/components/ui/tabs";
 
 const ROLES = [
   { key: "MANAGER", value: "Manager" },
@@ -50,7 +50,7 @@ const StoreUserActions = ({ row }: { row: StoreAccessorDto }) => {
         disabled={isOwner}
         onClick={() => setEditOpen(true)}
       >
-        <Edit2 className="w-4 h-4 text-gray-500" />
+        <Edit2 className="w-4 h-4 text-muted-foreground" />
       </Button>
       <Button
         variant="danger"
@@ -143,7 +143,7 @@ export const AccessControlSettingsComponent = () => {
         header: "User",
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
-            <span className="font-medium text-gray-900">
+            <span className="font-medium text-foreground">
               {row.original.userName}
             </span>
           </div>
@@ -152,7 +152,7 @@ export const AccessControlSettingsComponent = () => {
       {
         header: "Email",
         cell: ({ row }) => (
-          <div className="flex items-center gap-2 text-gray-600">
+          <div className="flex items-center gap-2 text-muted-foreground">
             <Mail className="w-4 h-4" />
             {row.original.email}
           </div>
@@ -186,7 +186,7 @@ export const AccessControlSettingsComponent = () => {
           <SearchInput
             placeholder="Search by email or name..."
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
             className="w-full"
           />
         </div>
@@ -279,9 +279,9 @@ const UserInviteModal = ({
           type="email"
           placeholder="user@example.com"
           value={formData.email}
-          onChange={(e) => setFormData({ ...formData, email: e })}
+          onValueChange={(e) => setFormData({ ...formData, email: e })}
         />
-        <p className="text-xs text-gray-500 italic">
+        <p className="text-xs text-muted-foreground italic">
           User must be already registered with EaseInv.
         </p>
       </div>
@@ -353,11 +353,11 @@ const UserRoleEditModal = ({
       onClose={onClose}
       className="space-y-4 p-4 w-[90vw] sm:w-lg"
     >
-      <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-        <Avatar userName={userData.userName} className="w-10 h-10" />
+      <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+        <UserAvatar userName={userData.userName} className="w-10 h-10" />
         <div>
           <p className="font-medium">{userData.userName}</p>
-          <p className="text-sm text-gray-500">{userData.email}</p>
+          <p className="text-sm text-muted-foreground">{userData.email}</p>
         </div>
       </div>
       <div className="space-y-2">
@@ -422,7 +422,7 @@ const UserDeleteModal = ({
       className="space-y-6 p-4 w-[90vw] sm:w-lg"
       header={<ModalHeader title="Remove User Access" />}
     >
-      <p className="text-gray-600">
+      <p className="text-muted-foreground">
         Are you sure you want to remove <strong>{userData.userName}</strong>&apos;s
         access to this store? They will no longer be able to view or manage any
         data in this store.
@@ -433,7 +433,7 @@ const UserDeleteModal = ({
         </Button>
         <Button
           variant="danger"
-          // className="text-red-400"
+          // className="text-destructive"
           loading={isSubmitting}
           disabled={isSubmitting}
           onClick={handleDeleteUser}

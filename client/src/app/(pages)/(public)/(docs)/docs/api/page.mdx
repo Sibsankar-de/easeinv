@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { InteractiveApiDocs } from "@/components/modules/docs/InteractiveApiDocs";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata = {
   title: "Docs: API Explorer",
@@ -7,8 +9,8 @@ export const metadata = {
 
 # API Explorer
 
-Interactively test endpoints, view request/response shapes, and simulate integrations directly inside the browser.
+Pick an endpoint, fill in its parameters and press **Send** to make a real request with your API key. Requests are relayed through a server-side proxy; responses appear below together with ready-to-copy code.
 
----
-
-<InteractiveApiDocs />
+<Suspense fallback={<Skeleton className="h-[32rem] w-full rounded-xl" />}>
+  <InteractiveApiDocs />
+</Suspense>

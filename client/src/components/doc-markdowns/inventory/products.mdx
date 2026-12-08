@@ -1,0 +1,68 @@
+# Products
+
+Products are created and edited with the product form: editable sections on the left and a live summary on the right.
+
+---
+
+## Creating a product
+
+Open **Inventory → Add product** in the sidebar (or **Add Product** on the Products tab), fill in the sections below, then click **Create product** at the bottom or **Save Product** in the top bar.
+
+| Section | Fields | Required |
+| :--- | :--- | :--- |
+| **Product details** | Name, Description | Name |
+| **Media** | Product images | — |
+| **Pricing** | Buying price, MRP, Base unit | Buying price, Base unit |
+| **Selling prices** | Price tiers | At least one recommended |
+| **Inventory** | SKU, Barcode (GTIN / UPC / EAN), Track quantity | SKU |
+| **Unit groups** | Pack sizes | — |
+| **Organization** (right) | Categories | — |
+
+Details for each area:
+
+* Pricing, price tiers and unit groups → [Pricing & units](/docs/inventory/pricing-and-units)
+* Quantities and alerts → [Stock tracking & alerts](/docs/inventory/stock-tracking)
+* Categories → [Categories](/docs/inventory/categories)
+
+---
+
+## Media
+
+* Click **Add images** to pick images from your store's image gallery (upload new ones there).
+* The **first image** is the product's cover, shown in the summary panel.
+* When **editing** a product you can drag images to change their order.
+
+---
+
+## The live summary panel
+
+While you type, the right-hand panel previews the product:
+
+* cover image, name, SKU and barcode,
+* stock badge — **In stock**, **Low stock**, **Out of stock** or **Not tracked**,
+* buying price, MRP, **selling-price range** and **average margin** across tiers,
+* available quantity (when tracked).
+
+Use it to sanity-check margins before saving — a red margin means a tier sells below cost.
+
+---
+
+## Editing a product
+
+On **Inventory → Products**, click **Edit product** on a row. The same form opens with the product's data. When editing, a **Stock activity** card on the right shows the most recent stock addition.
+
+---
+
+## Deleting a product
+
+1. Click **Delete product** on the row.
+2. Type the confirmation line shown in the dialog — `products/<product name>` — to confirm.
+
+> [!CAUTION]
+> Deletion is permanent and the product can no longer be billed.
+
+---
+
+## Exporting
+
+On the Products tab, **Download XL** exports the list as Excel; the menu next to it offers CSV. The current search and category filter apply.

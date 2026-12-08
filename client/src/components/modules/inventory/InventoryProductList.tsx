@@ -1,6 +1,6 @@
 "use client";
 
-import { Select } from "@/components/ui/Select";
+import { Select } from "@/components/ui/select";
 import {
   Plus,
   Edit2,
@@ -19,26 +19,26 @@ import {
 } from "@/store/features/inventorySlice";
 import { CategoryDto } from "@/types/dto/categoryDto";
 import { ProductDto } from "@/types/dto/productDto";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/button";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { pageLimits } from "@/constants/pageLimits";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { DataTable } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable } from "@/components/ui/data-table";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { formatDateStr } from "@/utils/formatDate";
 import { convertUnit } from "@/utils/conversion";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { ProductDeleteModal } from "./ProductDeleteModal";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SearchInput } from "@/components/ui/search-input";
 import { NavActionButton } from "../navbar/Navbar";
 import { useNavContext } from "@/contexts/NavContext";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 import {
   StockStatusBadgeVariantMap,
   StockStatusMap,
 } from "@/constants/productConstants";
-import { ExportButton } from "@/components/ui/ExportButton";
+import { ExportButton } from "@/components/ui/export-button";
 import { downloadExportFile } from "@/utils/export-utils";
 
 const columnHelper = createColumnHelper<ProductDto>();
@@ -51,7 +51,7 @@ const ProductActions = ({ product }: { product: ProductDto }) => {
     <div className="flex items-center justify-end gap-2">
       <Button
         variant="outline"
-        className="p-2 text-indigo-400"
+        className="p-2 text-primary"
         tooltip="Edit product"
         onClick={() => navigate(`/inventory/product/${product?.id}/edit`)}
       >
@@ -190,14 +190,14 @@ export const InventoryProductList = () => {
       columnHelper.accessor("name", {
         header: "Product Name",
         cell: (info) => (
-          <span className="text-gray-900 font-medium">{info.getValue()}</span>
+          <span className="text-foreground font-medium">{info.getValue()}</span>
         ),
         meta: { className: "text-left" },
       }),
       columnHelper.accessor("sku", {
         header: "SKU",
         cell: (info) => (
-          <span className="text-gray-600">{info.getValue()}</span>
+          <span className="text-muted-foreground">{info.getValue()}</span>
         ),
         meta: { className: "text-center" },
       }),
@@ -208,15 +208,15 @@ export const InventoryProductList = () => {
           const categories = info.getValue();
           return categories && categories.length > 0 ? (
             <div className="flex flex-wrap gap-2 items-center justify-center">
-              <Badge>{categories[0].name}</Badge>
+              <Badge variant="primary">{categories[0].name}</Badge>
               {categories.length > 1 && (
-                <p className="text-gray-400 text-xs font-semibold">
+                <p className="text-muted-foreground/80 text-xs font-semibold">
                   +{(info.getValue()?.length || 0) - 1}
                 </p>
               )}
             </div>
           ) : (
-            <span className="text-gray-400">Not provided</span>
+            <span className="text-muted-foreground/80">Not provided</span>
           );
         },
         meta: { className: "text-center" },
@@ -226,7 +226,7 @@ export const InventoryProductList = () => {
         header: "Price / Qty",
         enableSorting: false,
         cell: (info) => (
-          <span className="text-gray-900">
+          <span className="text-foreground">
             <span>
               {currencySymbol}
               {Number(info.row.original.buyingPricePerQuantity?.toFixed(2))}
@@ -259,7 +259,7 @@ export const InventoryProductList = () => {
       columnHelper.accessor("createdAt", {
         header: "Date added",
         cell: (info) => (
-          <span className="text-gray-600">
+          <span className="text-muted-foreground">
             {info.getValue() ? formatDateStr(info.getValue()!).dashedDate : "-"}
           </span>
         ),
@@ -301,7 +301,7 @@ export const InventoryProductList = () => {
           <SearchInput
             placeholder="Search products by name or SKU..."
             value={searchTerm}
-            onChange={(val) => setSearchTerm(val)}
+            onValueChange={(val) => setSearchTerm(val)}
             className="w-full"
           />
         </div>
@@ -364,7 +364,7 @@ export const InventoryProductList = () => {
         }}
         emptyState={
           <EmptyState
-            icon={<PackageSearch className="w-8 h-8 text-gray-400" />}
+            icon={<PackageSearch className="w-8 h-8 text-muted-foreground/80" />}
             title="No products found"
             description="Your inventory is empty. Start adding products to manage your stock and create invoices."
             action={

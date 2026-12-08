@@ -19,15 +19,15 @@ import {
   invalidateCouponPages,
 } from "@/store/features/couponSlice";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { DataTable } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DataTable } from "@/components/ui/data-table";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { CouponDto } from "@/types/dto/couponDto";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { getTableSearchDebounceTime } from "@/utils/get-debounce";
-import { SearchInput } from "@/components/ui/SearchInput";
-import { Select } from "@/components/ui/Select";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { SelectOptionType } from "@/types/SelectType";
 import { formatDateStr } from "@/utils/formatDate";
 import { CouponDeleteModal } from "./CouponDeleteModal";
@@ -45,7 +45,7 @@ const CouponActions = ({ coupon }: { coupon: CouponDto }) => {
     <div className="flex items-center justify-end gap-2">
       <Button
         variant="outline"
-        className="p-2 text-indigo-500 hover:text-indigo-600"
+        className="p-2 text-primary hover:text-primary"
         tooltip="Edit coupon"
         onClick={() => navigate(`/coupons/${coupon.id}/edit`)}
       >
@@ -191,13 +191,13 @@ export const CouponListTable = () => {
           return (
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <Badge>{coupon.code}</Badge>
+                <Badge variant="primary">{coupon.code}</Badge>
               </div>
-              <span className="font-medium text-gray-900 text-sm">
+              <span className="font-medium text-foreground text-sm">
                 {coupon.name}
               </span>
               {coupon.description && (
-                <span className="text-gray-500 text-xs line-clamp-1">
+                <span className="text-muted-foreground text-xs line-clamp-1">
                   {coupon.description}
                 </span>
               )}
@@ -213,7 +213,7 @@ export const CouponListTable = () => {
           const isPercent = coupon.discountType === "PERCENT";
           return (
             <div className="flex flex-col">
-              <span className="font-semibold text-gray-900 flex items-center gap-1">
+              <span className="font-semibold text-foreground flex items-center gap-1">
                 {isPercent ? (
                   <>{coupon.discountValue}%</>
                 ) : (
@@ -224,7 +224,7 @@ export const CouponListTable = () => {
                 )}
               </span>
               {isPercent && coupon.maxDiscount ? (
-                <span className="text-gray-500 text-xs">
+                <span className="text-muted-foreground text-xs">
                   Max: {currencySymbol}
                   {coupon.maxDiscount.toFixed(2)}
                 </span>
@@ -239,7 +239,7 @@ export const CouponListTable = () => {
         cell: (info) => {
           const min = info.getValue();
           return (
-            <span className="text-gray-700 text-sm">
+            <span className="text-foreground/80 text-sm">
               {min && min > 0 ? `${currencySymbol}${min.toFixed(2)}` : "None"}
             </span>
           );
@@ -253,11 +253,11 @@ export const CouponListTable = () => {
           const limit = coupon.usageLimit;
           return (
             <div className="flex flex-col text-sm">
-              <span className="text-gray-900 font-medium">
+              <span className="text-foreground font-medium">
                 {coupon.usageCount} {limit ? `/ ${limit}` : ""}
               </span>
               {coupon.perCustomerLimit && (
-                <span className="text-gray-500 text-xs">
+                <span className="text-muted-foreground text-xs">
                   {coupon.perCustomerLimit} per customer
                 </span>
               )}
@@ -280,7 +280,7 @@ export const CouponListTable = () => {
           return (
             <Badge
               variant="outline"
-              className="text-xs bg-gray-50 text-gray-700 font-medium"
+              className="text-xs bg-muted/50 text-foreground/80 font-medium"
             >
               {count} {count === 1 ? "Category" : "Categories"}
             </Badge>
@@ -293,10 +293,10 @@ export const CouponListTable = () => {
         cell: (info) => {
           const coupon = info.row.original;
           if (!coupon.startsAt && !coupon.endsAt) {
-            return <span className="text-gray-500 text-xs">Always Valid</span>;
+            return <span className="text-muted-foreground text-xs">Always Valid</span>;
           }
           return (
-            <div className="flex flex-col text-xs text-gray-600 gap-0.5">
+            <div className="flex flex-col text-xs text-muted-foreground gap-0.5">
               {coupon.startsAt && (
                 <span>From: {formatDateStr(coupon.startsAt).dateStr}</span>
               )}
@@ -320,7 +320,7 @@ export const CouponListTable = () => {
           ) : (
             <Badge
               variant="secondary"
-              className="gap-1 font-medium text-xs text-gray-500"
+              className="gap-1 font-medium text-xs text-muted-foreground"
             >
               <XCircle className="w-3 h-3" />
               Inactive
@@ -345,7 +345,7 @@ export const CouponListTable = () => {
           <SearchInput
             placeholder="Search coupon by code or name..."
             value={searchTerm}
-            onChange={setSearchTerm}
+            onValueChange={setSearchTerm}
             className="w-full"
           />
         </div>
@@ -415,7 +415,7 @@ export const CouponListTable = () => {
         }}
         emptyState={
           <EmptyState
-            icon={<Ticket className="w-8 h-8 text-gray-400" />}
+            icon={<Ticket className="w-8 h-8 text-muted-foreground/80" />}
             title="No coupons found"
             description={
               searchTerm ||

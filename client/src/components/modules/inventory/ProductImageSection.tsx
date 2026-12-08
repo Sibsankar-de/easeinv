@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { GalleryModal } from "../image-gallery/GalleryModal";
 import Image from "next/image";
 import { ImagePlus, Trash, Loader2, GripVertical } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { cn } from "@/components/utils";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 import { ProductImageType } from "@/types/dto/productDto";
 import { GalleryImageDto } from "@/types/dto/galleryImageDto";
 import { useDispatch, useSelector } from "react-redux";
@@ -11,7 +11,7 @@ import {
   rearrangeProductImagesThunk,
   selectInventoryState,
 } from "@/store/features/inventorySlice";
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/badge";
 
 type ProductImageSectionTypes = {
   selectedImages: ProductImageType[];
@@ -164,7 +164,7 @@ export const ProductImageSection = ({
       onClick={() => setIsGalleryOpen(true)}
       disabled={isRearrangeDisabled}
       className={cn(
-        "w-30 h-30 flex flex-col items-center justify-center text-gray-500!",
+        "w-30 h-30 flex flex-col items-center justify-center text-muted-foreground!",
         "rounded-lg border-2 border-dashed border-border bg-background text-foreground",
         isRearrangeDisabled &&
           "opacity-50 cursor-not-allowed pointer-events-none",
@@ -324,7 +324,7 @@ const ProductImage = ({
 
       {/* Thumbnail Pill */}
       {isThumbnail && (
-        <Badge className="absolute top-2 left-2 z-10">Thumbnail</Badge>
+        <Badge variant="primary" className="absolute top-2 left-2 z-10">Thumbnail</Badge>
       )}
     </div>
   );

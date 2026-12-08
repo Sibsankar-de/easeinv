@@ -1,9 +1,9 @@
-import { DateRangePicker } from "@/components/ui/DateRangePicker";
-import { Button } from "@/components/ui/Button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { Button } from "@/components/ui/button";
 import { AnalyticsFilterState } from "@/types/AnalyticsTypes";
 import { RefreshCw } from "lucide-react";
 import { ReactNode } from "react";
-import { cn } from "@/components/utils";
+import { cn } from "@/utils/cn";
 
 export const DashboardPageHeader = ({
   title,

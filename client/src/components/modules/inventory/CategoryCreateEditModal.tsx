@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "@/utils/toast";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Button } from "@/components/ui/Button";
-import { cn } from "@/components/utils";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { CategoryDto } from "@/types/dto/categoryDto";
 import {
@@ -95,7 +95,7 @@ export function CategoryCreateEditModal({
             id="category-name"
             placeholder="Enter category name"
             value={name}
-            onChange={(val) => setName(val)}
+            onValueChange={(val) => setName(val)}
             disabled={isLoading}
           />
         </div>

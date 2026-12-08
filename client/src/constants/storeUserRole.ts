@@ -1,4 +1,4 @@
-import { BadgeVariant } from "@/components/ui/Badge";
+import { BadgeVariant } from "@/components/ui/badge";
 
 export const RoleBadgeVarient: Record<string, BadgeVariant> = {
   OWNER: "success",

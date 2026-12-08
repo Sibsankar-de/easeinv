@@ -24,7 +24,7 @@ export default async function LoginPage({
       <LoginForm />
 
       {/* Sign Up Link */}
-      <p className="text-center mt-6 text-gray-600">
+      <p className="text-center mt-6 text-muted-foreground">
         Don't have an account?{" "}
         <Link href={signupLink} className="text-primary hover:text-primary/50">
           Sign up for free

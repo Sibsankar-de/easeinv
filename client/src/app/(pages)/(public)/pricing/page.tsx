@@ -4,7 +4,7 @@ import { TopNav } from "@/components/modules/onboarding/landing-page/TopNav";
 import { Footer } from "@/components/layout/Footer";
 import PricingGrid from "@/components/modules/onboarding/pricing/PricingGrid";
 import InteractiveAccordion from "@/components/modules/onboarding/landing-page/InteractiveAccordion";
-import PageHeader from "@/components/ui/PageHeader";
+import PageHeader from "@/components/ui/page-header";
 import { ArrowRight, Gem } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -143,7 +143,7 @@ export default function PricingPage() {
               Compare Full Plan Details
             </h2>
 
-            <div className="border border-border/50 rounded-2xl bg-card overflow-hidden text-left shadow-sm">
+            <div className="rounded-xl bg-card overflow-hidden text-left shadow-sm ring-1 ring-foreground/10">
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-muted/35 border-b border-border/40 font-bold text-muted-foreground text-center">

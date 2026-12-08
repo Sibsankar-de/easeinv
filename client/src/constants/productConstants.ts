@@ -1,4 +1,4 @@
-import { BadgeVariant } from "@/components/ui/Badge";
+import { BadgeVariant } from "@/components/ui/badge";
 import { ProductStockStatus } from "@/types/dto/productDto";
 
 export const StockStatusMap = {

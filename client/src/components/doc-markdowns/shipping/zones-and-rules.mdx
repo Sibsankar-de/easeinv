@@ -1,0 +1,58 @@
+# Zones & rate rules
+
+Zones describe **where** you deliver; rate rules describe **what it costs**. Both live inside a [shipping profile](/docs/shipping/profiles).
+
+---
+
+## Delivery zones
+
+Open a profile and click **Add Delivery Zone**. Give the zone a **name**, choose a **zone type** and enter the **code**:
+
+| Zone type | Code format | Example |
+| :--- | :--- | :--- |
+| **Pincode / Postal code** | One code, or several separated by commas | `700001, 700002` |
+| **City** | City name | `Kolkata` |
+| **State / Province** | State name or code | `West Bengal` or `WB` |
+| **Country** | Country name or ISO code | `India` or `IN` |
+
+Matching ignores letter case and surrounding spaces. City, state and country zones match on either the **code** or the zone **name**.
+
+---
+
+## Rate rules
+
+Rules can be added to a **zone** or to the profile's **General Shipping Rates** (any destination). Each rule has a **name**, a **condition type** and a **rate** (enter `0` for free shipping).
+
+| Condition type | Applies when | Fields |
+| :--- | :--- | :--- |
+| **Flat Rate** | Always. | Rate |
+| **Order Value (Price Based)** | The order subtotal is between the minimum and maximum (inclusive). | Min subtotal, Max subtotal (empty = no limit), Rate |
+| **Item Weight (Weight Based)** | — | Min weight, Max weight, Rate |
+
+> [!WARNING]
+> Weight-based rules can be created, but the rate calculation does not apply them yet. Use flat or order-value rules for charges that must take effect.
+
+### Example: free shipping over ₹999
+
+| Rule | Type | Min | Max | Rate |
+| :--- | :--- | :--- | :--- | :--- |
+| Standard | Order Value | 0 | 998.99 | ₹49 |
+| Free over ₹999 | Order Value | 999 | — | ₹0 |
+
+---
+
+## How a charge is calculated
+
+For each order, EaseInv looks at your **enabled** profiles — the **default profile first**, then the others from oldest to newest — and for each profile:
+
+1. **Find the zone** for the destination, from most to least specific:
+   **Pincode → City → State → Country**. The first match wins.
+2. **Find the rule**: the first matching rule of that zone (rules are checked in order of their minimum value); if none matches, the first matching **General Shipping Rate** of the profile.
+3. If a rule matched, its **rate** is the shipping charge.
+4. Otherwise, if the profile has a **fallback rate** above 0, that is the charge.
+5. Otherwise, move on to the next profile.
+
+If no profile produces a charge, shipping is free (₹0).
+
+> [!TIP]
+> Because the default profile is checked first, a fallback rate on the default profile effectively becomes the store-wide default charge.

@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { OrderDto, OrderSummaryDto } from "@/types/dto/orderDto";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch } from "@/store/store";
@@ -66,9 +66,9 @@ export const OrderDeleteModal: React.FC<OrderDeleteModalProps> = ({
       className="p-4 sm:p-6 space-y-4 w-[92vw] sm:w-md"
       header={<ModalHeader title="Delete Order" />}
     >
-      <p className="text-gray-600 text-sm">
+      <p className="text-muted-foreground text-sm">
         This action will permanently delete order{" "}
-        <span className="font-semibold text-gray-900">
+        <span className="font-semibold text-foreground">
           #{order.orderNumber}
         </span>{" "}
         and its associated draft invoice.
@@ -77,7 +77,7 @@ export const OrderDeleteModal: React.FC<OrderDeleteModalProps> = ({
       <div className="space-y-1.5">
         <Label>
           Type{" "}
-          <span className="text-red-500 font-semibold">
+          <span className="text-destructive font-semibold">
             {confirmationTarget}
           </span>{" "}
           to confirm:
@@ -85,7 +85,7 @@ export const OrderDeleteModal: React.FC<OrderDeleteModalProps> = ({
         <Input
           placeholder={confirmationTarget}
           value={confirmInput}
-          onChange={(val) => setConfirmInput(val)}
+          onValueChange={(val) => setConfirmInput(val)}
           isInvalid={
             confirmInput.length > 0 && confirmInput !== confirmationTarget
           }

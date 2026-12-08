@@ -1,4 +1,4 @@
-import { PrimaryBox } from "@/components/ui/PrimaryBox";
+import { PrimaryBox } from "@/components/ui/primary-box";
 
 export const EmptyAnalyticsState = () => (
   <PrimaryBox className="border-dashed bg-muted/40">

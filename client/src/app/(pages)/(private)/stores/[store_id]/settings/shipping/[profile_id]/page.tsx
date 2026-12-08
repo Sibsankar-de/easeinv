@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ShippingProfileDetailsView } from "@/components/modules/settings/shipping/ShippingProfileDetailsView";
-import { StorePageContainer } from "@/components/ui/PageContainer";
+import { StorePageContainer } from "@/components/layout/PageContainer";
 
 export const metadata: Metadata = {
   title: "Manage Shipping Profile",

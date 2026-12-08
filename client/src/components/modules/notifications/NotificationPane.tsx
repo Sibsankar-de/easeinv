@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import {
   selectNotificationState,
@@ -12,11 +12,19 @@ import {
 import { NotificationItem } from "./NotificationItem";
 import { NotificationDto } from "@/types/dto/notificationDto";
 import { X, CheckCheck, RotateCw, BellOff } from "lucide-react";
-import { cn } from "@/components/utils";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { Badge } from "@/components/ui/Badge";
+import { cn } from "@/utils/cn";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 
 interface NotificationPaneProps {
   isOpen: boolean;
@@ -34,36 +42,10 @@ export function NotificationPane({ isOpen, onClose }: NotificationPaneProps) {
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Sync animation mounting
-  const [mounted, setMounted] = useState(isOpen);
-  const [active, setActive] = useState(false);
-
+  // Fetch a fresh list whenever the pane opens.
   useEffect(() => {
-    if (isOpen) {
-      setMounted(true);
-      const timer = setTimeout(() => setActive(true), 10);
-      // Fetch fresh list when opening
-      dispatch(fetchNotificationsThunk({ page: 1 }));
-      return () => clearTimeout(timer);
-    } else {
-      setActive(false);
-      const timer = setTimeout(() => setMounted(false), 300);
-      return () => clearTimeout(timer);
-    }
+    if (isOpen) dispatch(fetchNotificationsThunk({ page: 1 }));
   }, [isOpen, dispatch]);
-
-  // Handle ESC key press to close drawer
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!mounted) return null;
 
   const handleMarkRead = (id: string) => {
     dispatch(markNotificationReadThunk(id));
@@ -97,137 +79,87 @@ export function NotificationPane({ isOpen, onClose }: NotificationPaneProps) {
     return true;
   });
 
-  return (
-    <div className="relative z-50">
-      {/* Backdrop Overlay */}
-      <div
-        className={cn(
-          "fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 ease-in-out",
-          active ? "opacity-100" : "opacity-0 pointer-events-none",
-        )}
-        onClick={onClose}
-      />
+  const tabs: { id: TabType; label: string; count?: number }[] = [
+    { id: "all", label: "All", count: docs.length },
+    { id: "unread", label: "Unread", count: unreadCount },
+    { id: "read", label: "Read" },
+  ];
 
-      {/* Slide-over Right Pane */}
-      <aside
-        className={cn(
-          "fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white shadow-2xl flex flex-col border-l border-gray-200",
-          "transition-transform duration-300 ease-in-out transform",
-          active ? "translate-x-0" : "translate-x-full",
-        )}
+  return (
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 p-0 sm:max-w-md"
       >
         {/* Header */}
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold text-gray-900">Notifications</h2>
-            {unreadCount > 0 && (
-              <Badge variant="primary" className="bg-primary text-white border-transparent text-xs py-0.5 px-2 font-bold rounded-full normal-case">
-                {unreadCount} new
-              </Badge>
-            )}
+        <SheetHeader className="flex-row items-center justify-between gap-2 border-b px-4 py-3">
+          <div className="flex items-center gap-2">
+            <SheetTitle className="text-base font-semibold">Notifications</SheetTitle>
+            {unreadCount > 0 && <Badge variant="primary">{unreadCount} new</Badge>}
           </div>
-
+          <SheetDescription className="sr-only">
+            Store, invoice and stock activity
+          </SheetDescription>
           <div className="flex items-center gap-1">
             <Button
-              variant="none"
+              variant="ghost"
+              size="icon-sm"
               onClick={handleRefresh}
-              className="p-1.5 text-gray-500 hover:text-gray-900 rounded-lg hover:bg-gray-200/60"
-              tooltip="Refresh notifications"
-              tooltipId="refresh-notifications-tooltip"
+              tooltip="Refresh"
+              aria-label="Refresh notifications"
             >
-              <RotateCw className={cn("w-4 h-4", status === "loading" && "animate-spin")} />
+              <RotateCw className={cn(status === "loading" && "animate-spin")} />
             </Button>
-
             {unreadCount > 0 && (
               <Button
-                variant="none"
+                variant="ghost"
+                size="sm"
                 onClick={handleMarkAllRead}
-                className="p-1.5 text-xs font-semibold text-primary hover:bg-blue-50 rounded-lg gap-1"
-                tooltip="Mark all notifications as read"
-                tooltipId="mark-all-read-tooltip"
+                className="text-primary hover:text-primary"
               >
-                <CheckCheck className="w-4 h-4" />
+                <CheckCheck />
                 <span className="hidden sm:inline">Mark all read</span>
               </Button>
             )}
-
             <Button
-              variant="none"
+              variant="ghost"
+              size="icon-sm"
               onClick={onClose}
-              className="p-1.5 text-gray-500 hover:text-gray-900 rounded-lg hover:bg-gray-200/60 ml-1"
-              tooltip="Close notification pane"
-              tooltipId="close-pane-tooltip"
+              aria-label="Close notifications"
             >
-              <X className="w-5 h-5" />
+              <X />
             </Button>
           </div>
-        </div>
+        </SheetHeader>
 
-        {/* Filter Tabs Header */}
-        <div className="px-4 pt-3 pb-2 border-b border-gray-100 flex items-center gap-2 bg-white">
-          <Button
-            variant="none"
-            onClick={() => setActiveTab("all")}
-            className={cn(
-              "px-3 py-1.5 text-xs font-semibold rounded-lg h-auto transition-all",
-              activeTab === "all"
-                ? "bg-gray-900 text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100",
-            )}
-          >
-            All ({docs.length})
-          </Button>
-
-          <Button
-            variant="none"
-            onClick={() => setActiveTab("unread")}
-            className={cn(
-              "px-3 py-1.5 text-xs font-semibold rounded-lg h-auto transition-all flex items-center gap-1.5",
-              activeTab === "unread"
-                ? "bg-primary text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100",
-            )}
-          >
-            Unread
-            {unreadCount > 0 && (
-              <span
-                className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[10px] font-bold",
-                  activeTab === "unread"
-                    ? "bg-white/20 text-white"
-                    : "bg-blue-100 text-blue-700",
+        {/* Filter tabs */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as TabType)}
+          className="border-b px-4 py-2.5"
+        >
+          <TabsList className="w-full">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5">
+                {tab.label}
+                {!!tab.count && (
+                  <span className="rounded-full bg-muted-foreground/15 px-1.5 text-[10px] font-semibold tabular-nums">
+                    {tab.count}
+                  </span>
                 )}
-              >
-                {unreadCount}
-              </span>
-            )}
-          </Button>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
-          <Button
-            variant="none"
-            onClick={() => setActiveTab("read")}
-            className={cn(
-              "px-3 py-1.5 text-xs font-semibold rounded-lg h-auto transition-all",
-              activeTab === "read"
-                ? "bg-gray-900 text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100",
-            )}
-          >
-            Read
-          </Button>
-        </div>
-
-        {/* Notification List Container */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {/* List */}
+        <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
           {status === "loading" && docs.length === 0 ? (
-            // Reusable Skeleton Component Usage
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="p-3.5 rounded-xl border border-gray-100 bg-gray-50/50 flex gap-3"
-                >
-                  <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                <div key={i} className="flex gap-3 rounded-xl border p-3.5">
+                  <Skeleton className="size-9 shrink-0 rounded-lg" />
                   <div className="flex-1 space-y-2">
                     <Skeleton className="h-3.5 w-1/3" />
                     <Skeleton className="h-4 w-3/4" />
@@ -237,9 +169,8 @@ export function NotificationPane({ isOpen, onClose }: NotificationPaneProps) {
               ))}
             </div>
           ) : filteredDocs.length === 0 ? (
-            // Reusable EmptyState Component Usage
             <EmptyState
-              icon={<BellOff className="w-8 h-8 text-gray-400" />}
+              icon={<BellOff />}
               title={
                 activeTab === "unread"
                   ? "No unread notifications"
@@ -250,10 +181,9 @@ export function NotificationPane({ isOpen, onClose }: NotificationPaneProps) {
                   ? "You're all caught up! Check back later for new activity."
                   : "When store, invoice, or stock updates happen, notifications will appear here."
               }
-              className="h-64 justify-center"
+              className="h-72"
             />
           ) : (
-            // Notification List
             <>
               {filteredDocs.map((notification: NotificationDto) => (
                 <NotificationItem
@@ -265,24 +195,21 @@ export function NotificationPane({ isOpen, onClose }: NotificationPaneProps) {
                 />
               ))}
 
-              {/* Load More Button */}
               {hasNextPage && activeTab === "all" && (
-                <div className="pt-2 text-center">
-                  <Button
-                    variant="outline"
-                    onClick={handleLoadMore}
-                    loading={loadingMore}
-                    loadingMessage="Loading..."
-                    className="w-full text-xs justify-center text-gray-600 border-dashed"
-                  >
-                    Load earlier notifications
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  onClick={handleLoadMore}
+                  loading={loadingMore}
+                  loadingMessage="Loading…"
+                  className="w-full border-dashed text-muted-foreground"
+                >
+                  Load earlier notifications
+                </Button>
               )}
             </>
           )}
         </div>
-      </aside>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }

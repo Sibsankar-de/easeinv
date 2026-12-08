@@ -1,8 +1,8 @@
 "use client";
 
 import { Home, ArrowLeft } from "lucide-react";
-import { Button } from "../ui/Button";
-import { PrimaryBox } from "../ui/PrimaryBox";
+import { Button } from "@/components/ui/button";
+import { PrimaryBox } from "@/components/ui/primary-box";
 import { useAppRouter as useRouter } from "@/hooks/useAppRouter";
 
 export function PageNotFoundComponent() {
@@ -11,7 +11,7 @@ export function PageNotFoundComponent() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="max-w-2xl w-full text-center">
         {/* Error Code */}
-        <h1 className="text-8xl font-bold text-red-300 mb-4">404</h1>
+        <h1 className="text-8xl font-bold text-destructive/70 mb-4">404</h1>
 
         {/* Title */}
         <h2 className="text-3xl font-semibold text-primary mb-4">
@@ -57,7 +57,7 @@ export function PageNotFoundComponent() {
           Still lost?{" "}
           <a
             href="/support"
-            className="font-semibold underline hover:text-indigo-800"
+            className="font-semibold underline hover:text-primary"
           >
             Contact Support
           </a>

@@ -1,7 +1,7 @@
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Modal, ModalHeader } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Modal, ModalHeader } from "@/components/ui/modal";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
   selectInvoiceState,
@@ -77,7 +77,7 @@ export const InvoiceDueEditModal = ({
           id="due-amount"
           value={input}
           disabled={isUpdating}
-          onChange={setInput}
+          onValueChange={setInput}
         />
       </div>
       <div className="flex justify-end">
