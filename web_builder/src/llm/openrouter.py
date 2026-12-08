@@ -1,9 +1,9 @@
 import asyncio
 from collections.abc import Sequence
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 from uuid import uuid4
 
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
 from langchain_core.tools import BaseTool as LCBaseTool, StructuredTool
 from langchain_openrouter import ChatOpenRouter
 
@@ -19,6 +19,9 @@ from src.agent_manager.tracking import (
     get_current_stage,
     get_current_task_id,
 )
+
+if TYPE_CHECKING:
+    from src.agent_manager.tracking import RunTracker
 from src.settings import Settings, settings
 from src.tools.base import BaseTool
 from src.tools.command_base import reset_current_store_id, set_current_store_id
@@ -137,7 +140,7 @@ class OpenRouterLLM:
     async def _run_loop(
         self,
         agent_run: AgentRunRecord,
-        tracker: Any,
+        tracker: "RunTracker | None",
         messages: list[BaseMessage],
         tools: Sequence[Any] | None,
         output_schema: type[T] | None,
@@ -204,9 +207,9 @@ class OpenRouterLLM:
     async def _execute_tracked_tool_call(
         self,
         agent_run: AgentRunRecord,
-        tracker: Any,
+        tracker: "RunTracker | None",
         tool_map: dict[str, LCBaseTool],
-        tool_call: Any,
+        tool_call: ToolCall,
     ) -> str:
         tool_name = tool_call.get("name", "")
         tool_args = tool_call.get("args") or {}
@@ -219,6 +222,7 @@ class OpenRouterLLM:
                 args=tool_args,
                 action_id=action_id,
             )
+            await tracker.emit_action_update(action.action_id)
         else:
             action = ActionRecord(
                 action_id=action_id,
@@ -236,13 +240,14 @@ class OpenRouterLLM:
 
         if tool_name not in tool_map:
             out_str = f"Error: Tool '{tool_name}' not found."
-            self._mark_action_failed(tracker, action, out_str)
+            await self._mark_action_failed(tracker, action, out_str)
             return out_str
 
         try:
             result = await _execute_tool(tool_map[tool_name], tool_args)
             if tracker is not None:
                 tracker.complete_action(action.action_id)
+                await tracker.emit_action_update(action.action_id)
             else:
                 action.action_state = ActionState.COMPLETED
             logger.info(
@@ -252,17 +257,18 @@ class OpenRouterLLM:
             return str(result)
         except Exception as error:
             out_str = f"Error executing tool '{tool_name}': {error}"
-            self._mark_action_failed(tracker, action, out_str)
+            await self._mark_action_failed(tracker, action, out_str)
             return out_str
 
     @staticmethod
-    def _mark_action_failed(
-        tracker: Any,
+    async def _mark_action_failed(
+        tracker: "RunTracker | None",
         action: ActionRecord,
         error_msg: str,
     ) -> None:
         if tracker is not None:
             tracker.fail_action(action.action_id, error=error_msg)
+            await tracker.emit_action_update(action.action_id)
         else:
             action.action_state = ActionState.FAILED
             action.error = error_msg

@@ -42,6 +42,7 @@ class Settings(BaseSettings):
         return f"amqp://{user}:{password}@{self.RABBITMQ_HOST}:{self.RABBITMQ_PORT}"
 
     WEB_BUILDER_JOB_QUEUE: str = "web_builder_job_queue"
+    EVENT_STREAM_QUEUE: str = "event-stream-queue"
     RABBITMQ_RETRY_DELAY_MS: int = 5000
 
     STARTER_REPO_URL: str = "https://github.com/Sibsankar-de/easeinv.git"

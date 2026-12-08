@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from src.agent_manager.schemas import ResultOutput, StoreContext
-from src.agent_manager.tracking import stage_execution_context
+from src.agent_manager.tracking import get_current_run_tracker, stage_execution_context
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.settings import Settings, settings
@@ -87,6 +87,16 @@ class ResultManager:
 
         self._write_documentation(repo_dir, result)
         await self._commit_changes(repo_dir, context.store_id, result.commit_message)
+        tracker = get_current_run_tracker()
+        if tracker is not None:
+            commit_msg = result.commit_message.strip() or "chore: apply store updates"
+            await tracker.emit_message(
+                message=f"Finalized store changes: {commit_msg}",
+                stage="result",
+                agent_id=self._llm.last_run.agent_run_id
+                if self._llm.last_run is not None
+                else None,
+            )
         return result
 
     def _write_documentation(self, repo_dir: Path, result: ResultOutput) -> None:

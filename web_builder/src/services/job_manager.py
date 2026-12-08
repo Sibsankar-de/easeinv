@@ -13,6 +13,7 @@ from aio_pika.abc import (
 from botocore.client import BaseClient
 from pydantic import ValidationError
 
+from src.agent_manager.event_streamer import EventStreamer, RabbitMQEventPublisher
 from src.config.rabbitmq import RabbitMQConfig, get_rabbitmq_config
 from src.config.s3 import get_s3_client
 from src.schemas.job import Job, JobType
@@ -57,6 +58,8 @@ class JobManager:
         self.connection: AbstractRobustConnection | None = None
         self.channel: AbstractRobustChannel | None = None
         self.main_queue: AbstractQueue | None = None
+        self.event_stream_queue: AbstractQueue | None = None
+        self.event_streamer: EventStreamer | None = None
         self.consumer_tag: str | None = None
         self._active_tasks: set[asyncio.Task[None]] = set()
         self._is_running: bool = False
@@ -68,6 +71,13 @@ class JobManager:
 
         main_queue, _, _ = await self.rabbitmq_config.declare_queues(self.channel)
         self.main_queue = main_queue
+        self.event_stream_queue = await self.rabbitmq_config.declare_event_stream_queue(
+            self.channel
+        )
+        self.event_streamer = EventStreamer(
+            publisher=RabbitMQEventPublisher(self.channel),
+            queue_name=self.rabbitmq_config.event_stream_queue_name,
+        )
         self.consumer_tag = await main_queue.consume(self._on_message)
         self._is_running = True
         logger.info(
@@ -180,7 +190,11 @@ class JobManager:
 
         if issubclass(worker_class, StoreDevelopWorker):
             client = self.s3_client if self.s3_client is not None else get_s3_client()
-            return worker_class(s3_client=client, app_settings=self.settings)
+            return worker_class(
+                s3_client=client,
+                app_settings=self.settings,
+                event_streamer=self.event_streamer,
+            )
 
         try:
             return worker_class()

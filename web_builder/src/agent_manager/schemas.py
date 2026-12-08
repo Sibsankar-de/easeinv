@@ -1,5 +1,6 @@
+from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from langgraph.graph import StateGraph
@@ -161,3 +162,79 @@ class ResultOutput(BaseModel):
         default="chore: apply store updates",
         description="Concise git commit message summarizing the changes.",
     )
+
+
+class EventType(StrEnum):
+    TASK_EVENT = "task_event"
+    ACTION_EVENT = "action_event"
+    MESSAGE_EVENT = "message_event"
+    END_EVENT = "end_event"
+    ERROR_EVENT = "error_event"
+
+
+class ActionLog(BaseModel):
+    action_id: str
+    action_state: ActionState
+    action_title: str
+    tool_name: str = ""
+    agent_id: str = ""
+    task_id: str | None = None
+    stage: str = ""
+    error: str | None = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class TaskEventItem(BaseModel):
+    id: str
+    name: str = ""
+    state: TaskStatus
+    action_log: list[ActionLog] = Field(default_factory=list)
+
+
+class TaskEvent(BaseModel):
+    event_type: Literal[EventType.TASK_EVENT] = EventType.TASK_EVENT
+    job_id: str
+    task_id: str | None = None
+    agent_id: str | None = None
+    task_list: list[TaskEventItem] = Field(default_factory=list)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ActionEvent(BaseModel):
+    event_type: Literal[EventType.ACTION_EVENT] = EventType.ACTION_EVENT
+    job_id: str
+    agent_id: str = ""
+    stage: str = ""
+    action_log: ActionLog
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class MessageEvent(BaseModel):
+    event_type: Literal[EventType.MESSAGE_EVENT] = EventType.MESSAGE_EVENT
+    job_id: str
+    stage: str = ""
+    agent_id: str | None = None
+    message: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class EndEvent(BaseModel):
+    event_type: Literal[EventType.END_EVENT] = EventType.END_EVENT
+    job_id: str
+    store_id: str = ""
+    run_id: str = ""
+    status: TaskStatus = TaskStatus.COMPLETED
+    message: str = ""
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ErrorEvent(BaseModel):
+    event_type: Literal[EventType.ERROR_EVENT] = EventType.ERROR_EVENT
+    job_id: str
+    run_id: str = ""
+    task_id: str | None = None
+    agent_id: str | None = None
+    action_id: str | None = None
+    stage: str = ""
+    error: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

@@ -36,8 +36,8 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 ### Message Broker (RabbitMQ)
 - **Service:** RabbitMQ AMQP broker running with management plugin (`rabbitmq:3-management`).
 - **SDK:** `aio-pika` (asynchronous AMQP 0-9-1 client).
-- **Configuration Layer:** `src/config/rabbitmq.py` provides `RabbitMQConfig` (implementing `RabbitMQConnectionProvider` protocol) and client factory functions (`get_rabbitmq_config`).
-- **Settings:** Configured via `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, and `RABBITMQ_PASSWORD` (which automatically compute `RABBITMQ_CONNECTION_URI`), `WEB_BUILDER_JOB_QUEUE`, and `RABBITMQ_RETRY_DELAY_MS` in `src/settings.py`.
+- **Configuration Layer:** `src/config/rabbitmq.py` provides `RabbitMQConfig` (implementing `RabbitMQConnectionProvider` protocol) and client factory functions (`get_rabbitmq_config`). `declare_event_stream_queue(channel)` declares the durable outbound `EVENT_STREAM_QUEUE` (`event-stream-queue`).
+- **Settings:** Configured via `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, and `RABBITMQ_PASSWORD` (which automatically compute `RABBITMQ_CONNECTION_URI`), `WEB_BUILDER_JOB_QUEUE`, `EVENT_STREAM_QUEUE`, and `RABBITMQ_RETRY_DELAY_MS` in `src/settings.py`.
 
 ---
 
@@ -149,9 +149,19 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - **Output:** Returns `GraphExecutionResult(run_id=..., final_state=..., task_list=..., worker_statements=...)`. Raises `GraphExecutionError` on missing graph or execution failure.
 
 ### Run, Task, and Action Tracking (`src/agent_manager/tracking.py`)
-- `RunTracker`: Maintains in-memory `JobRunState` for each job run (`run_id`), tracking `Task` progress, `AgentRunRecord` instances (`agent_run_id` per `invoke_loop` execution), and `ActionRecord` instances (`action_id`, `action_state`, `action_title` per tool call).
+- `RunTracker`: Maintains in-memory `JobRunState` for each job run (`run_id`), tracking `Task` progress, `AgentRunRecord` instances (`agent_run_id` per `invoke_loop` execution), `ActionRecord` instances (`action_id`, `action_state`, `action_title` per tool call), and per-task `ActionLog` histories. When configured with an `EventStreamer`, `RunTracker` streams real-time `task_event`, `action_event`, `message_event`, `end_event`, and `error_event` payloads.
 - `ContextVar` helpers (`run_tracker_context`, `task_execution_context`, `stage_execution_context`) propagate active tracking context across async stages without coupling worker signatures.
 - `build_action_title(tool_name, args)`: Generates human-readable action titles from `ToolName` and primary tool arguments.
+
+### Event Streaming (`src/agent_manager/event_streamer.py`)
+- `EventStreamPublisher`: Protocol defining `async def publish(queue_name, payload)` for decoupling event emission from the message broker.
+- `RabbitMQEventPublisher`: Implements `EventStreamPublisher` over an `aio-pika` channel (`default_exchange.publish`), publishing persistent JSON payloads to `event-stream-queue`.
+- `EventStreamer`: Serializes and emits five event types to `EVENT_STREAM_QUEUE` (logging warnings on broker errors without failing the active job):
+  - `task_event` (`TaskEvent`): Emitted on task state transitions and task-scoped worker tool calls, carrying `job_id`, `task_id`, `agent_id`, and `task_list` (`id`, `name`, `state`, `action_log`).
+  - `action_event` (`ActionEvent`): Emitted for tool calls by non-tasking agents outside the planned graph (e.g., `VerificationManager`, `Planner`, `ResultManager`), carrying `job_id`, `agent_id`, `stage`, and `action_log`.
+  - `message_event` (`MessageEvent`): Emitted for non-task status messages (used by `ResultManager` after finalizing documentation and git commits).
+  - `end_event` (`EndEvent`): Emitted by `AgentManager` upon job completion.
+  - `error_event` (`ErrorEvent`): Emitted upon job run, task, or action failure.
 
 ### Agent Manager Schemas (`src/agent_manager/schemas.py`)
 - `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.

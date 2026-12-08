@@ -8,10 +8,11 @@ from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 
 from src.agent_manager.context_builder import ContextBuilder
+from src.agent_manager.event_streamer import EventStreamer
 from src.agent_manager.graph_executor import GraphExecutor
 from src.agent_manager.planner import Planner
 from src.agent_manager.result_manager import ResultManager
-from src.agent_manager.schemas import GraphExecutionResult, JobRunState
+from src.agent_manager.schemas import GraphExecutionResult, JobRunState, TaskStatus
 from src.agent_manager.tracking import RunTracker, run_tracker_context
 from src.agent_manager.verification_manager import VerificationManager
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
@@ -43,9 +44,11 @@ class AgentManager:
         zip_tool: CreateZipTool | None = None,
         git_tool: GitTool | None = None,
         app_settings: Settings = settings,
+        event_streamer: EventStreamer | None = None,
     ) -> None:
         self._s3_client = s3_client
         self._settings = app_settings
+        self._event_streamer = event_streamer
         self._llm = llm if llm is not None else get_openrouter_llm(app_settings)
         self._git_tool = git_tool if git_tool is not None else GitTool()
         self._context_builder = ContextBuilder(app_settings=app_settings)
@@ -78,7 +81,11 @@ class AgentManager:
         return self._run_states_by_id.get(run_id)
 
     async def run(self, job: Job) -> GraphExecutionResult:
-        tracker = RunTracker(job_id=job.job_id, store_id=job.store_id)
+        tracker = RunTracker(
+            job_id=job.job_id,
+            store_id=job.store_id,
+            event_streamer=self._event_streamer,
+        )
         self._job_statements[job.job_id] = []
         self._run_states[job.job_id] = tracker.state
         self._run_states_by_id[tracker.run_id] = tracker.state
@@ -95,6 +102,7 @@ class AgentManager:
                 task_list = getattr(plan_result, "task_list", None)
                 if isinstance(task_list, list):
                     tracker.set_tasks(task_list)
+                    await tracker.emit_task_event()
                 result = await self._graph_executor.execute(
                     plan_result, store_id=job.store_id
                 )
@@ -111,12 +119,17 @@ class AgentManager:
                 )
                 await self._save_workspace(job.store_id)
                 tracker.complete()
+                await tracker.emit_end_event(
+                    status=TaskStatus.COMPLETED,
+                    message=f"Completed job run {tracker.run_id} for job {job.job_id}",
+                )
                 logger.info(
                     f"Completed job run {tracker.run_id} for job {job.job_id}"
                 )
                 return result
-        except Exception:
+        except Exception as error:
             tracker.fail()
+            await tracker.emit_error_event(error=str(error))
             logger.warning(f"Failed job run {tracker.run_id} for job {job.job_id}")
             raise
         finally:

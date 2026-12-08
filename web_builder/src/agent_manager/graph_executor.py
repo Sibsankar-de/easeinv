@@ -43,6 +43,8 @@ class GraphExecutor:
 
         if plan_result.task_list:
             plan_result.task_list[0].status = TaskStatus.RUNNING
+            if tracker is not None:
+                await tracker.emit_task_event(task_id=plan_result.task_list[0].task_id)
 
         try:
             async for chunk in compiled_graph.astream(
@@ -65,6 +67,10 @@ class GraphExecutor:
                         if pending_task.status == TaskStatus.PENDING:
                             pending_task.status = TaskStatus.RUNNING
                             break
+                    if tracker is not None:
+                        await tracker.emit_task_event(
+                            task_id=task.task_id if task is not None else None
+                        )
                     logger.info(
                         f"Completed graph node '{node_id}' "
                         f"(task_id={task.task_id if task is not None else 'unknown'}) "
@@ -74,6 +80,13 @@ class GraphExecutor:
             for task in plan_result.task_list:
                 if task.status == TaskStatus.RUNNING:
                     task.status = TaskStatus.FAILED
+                    if tracker is not None:
+                        await tracker.emit_task_event(task_id=task.task_id)
+                        await tracker.emit_error_event(
+                            error=str(error),
+                            task_id=task.task_id,
+                            stage=f"worker:{task.node_id}",
+                        )
             raise GraphExecutionError(
                 f"Graph execution failed for store '{store_id}': {error}"
             ) from error

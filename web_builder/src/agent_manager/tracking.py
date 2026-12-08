@@ -4,12 +4,15 @@ from contextvars import ContextVar
 from typing import Any
 from uuid import uuid4
 
+from src.agent_manager.event_streamer import EventStreamer
 from src.agent_manager.schemas import (
+    ActionLog,
     ActionRecord,
     ActionState,
     AgentRunRecord,
     JobRunState,
     Task,
+    TaskEventItem,
     TaskStatus,
 )
 from src.tools.enums import ToolName
@@ -84,14 +87,18 @@ class RunTracker:
         job_id: str,
         store_id: str,
         run_id: str | None = None,
+        event_streamer: EventStreamer | None = None,
     ) -> None:
         self._state = JobRunState(
             run_id=run_id or str(uuid4()),
             job_id=job_id,
             store_id=store_id,
         )
+        self._event_streamer: EventStreamer | None = event_streamer
         self._agent_runs: dict[str, AgentRunRecord] = {}
         self._actions: dict[str, ActionRecord] = {}
+        self._action_logs: dict[str, ActionLog] = {}
+        self._task_action_logs: dict[str, list[ActionLog]] = {}
 
     @property
     def run_id(self) -> str:
@@ -156,24 +163,155 @@ class RunTracker:
         agent_run = self._agent_runs.get(agent_run_id)
         if agent_run is not None:
             agent_run.actions.append(record)
+        action_log = ActionLog(
+            action_id=record.action_id,
+            action_state=record.action_state,
+            action_title=record.action_title,
+            tool_name=record.tool_name,
+            agent_id=agent_run_id,
+            task_id=agent_run.task_id if agent_run is not None else None,
+            stage=agent_run.stage if agent_run is not None else "",
+            error=record.error,
+        )
+        self._action_logs[record.action_id] = action_log
+        if agent_run is not None and agent_run.task_id is not None:
+            self._task_action_logs.setdefault(agent_run.task_id, []).append(action_log)
         return record
 
     def complete_action(self, action_id: str) -> None:
         record = self._actions.get(action_id)
         if record is not None:
             record.action_state = ActionState.COMPLETED
+        action_log = self._action_logs.get(action_id)
+        if action_log is not None:
+            action_log.action_state = ActionState.COMPLETED
 
     def fail_action(self, action_id: str, error: str | None = None) -> None:
         record = self._actions.get(action_id)
         if record is not None:
             record.action_state = ActionState.FAILED
             record.error = error
+        action_log = self._action_logs.get(action_id)
+        if action_log is not None:
+            action_log.action_state = ActionState.FAILED
+            action_log.error = error
 
     def complete(self) -> None:
         self._state.status = TaskStatus.COMPLETED
 
     def fail(self) -> None:
         self._state.status = TaskStatus.FAILED
+
+    def get_task_action_logs(self, task_id: str) -> list[ActionLog]:
+        return list(self._task_action_logs.get(task_id, []))
+
+    def _build_task_event_items(self) -> list[TaskEventItem]:
+        return [
+            TaskEventItem(
+                id=task.task_id,
+                name=task.name,
+                state=task.status,
+                action_log=[
+                    log.model_copy()
+                    for log in self._task_action_logs.get(task.task_id, [])
+                ],
+            )
+            for task in self._state.tasks
+        ]
+
+    async def emit_task_event(
+        self,
+        task_id: str | None = None,
+        agent_id: str | None = None,
+    ) -> None:
+        if self._event_streamer is None:
+            return
+        await self._event_streamer.emit_task_event(
+            job_id=self._state.job_id,
+            task_list=self._build_task_event_items(),
+            task_id=task_id,
+            agent_id=agent_id,
+        )
+
+    async def emit_action_update(self, action_id: str) -> None:
+        if self._event_streamer is None:
+            return
+        action_log = self._action_logs.get(action_id)
+        if action_log is None:
+            return
+        if action_log.task_id is not None:
+            await self._event_streamer.emit_task_event(
+                job_id=self._state.job_id,
+                task_list=self._build_task_event_items(),
+                task_id=action_log.task_id,
+                agent_id=action_log.agent_id or None,
+            )
+        else:
+            await self._event_streamer.emit_action_event(
+                job_id=self._state.job_id,
+                action_log=action_log.model_copy(),
+                agent_id=action_log.agent_id,
+                stage=action_log.stage,
+            )
+
+        if action_log.action_state == ActionState.FAILED:
+            await self.emit_error_event(
+                error=action_log.error or f"Action '{action_log.action_title}' failed",
+                task_id=action_log.task_id,
+                agent_id=action_log.agent_id or None,
+                action_id=action_log.action_id,
+                stage=action_log.stage,
+            )
+
+    async def emit_message(
+        self,
+        message: str,
+        stage: str = "",
+        agent_id: str | None = None,
+    ) -> None:
+        if self._event_streamer is None:
+            return
+        await self._event_streamer.emit_message_event(
+            job_id=self._state.job_id,
+            message=message,
+            stage=stage,
+            agent_id=agent_id,
+        )
+
+    async def emit_end_event(
+        self,
+        status: TaskStatus = TaskStatus.COMPLETED,
+        message: str = "",
+    ) -> None:
+        if self._event_streamer is None:
+            return
+        await self._event_streamer.emit_end_event(
+            job_id=self._state.job_id,
+            store_id=self._state.store_id,
+            run_id=self._state.run_id,
+            status=status,
+            message=message,
+        )
+
+    async def emit_error_event(
+        self,
+        error: str,
+        task_id: str | None = None,
+        agent_id: str | None = None,
+        action_id: str | None = None,
+        stage: str = "",
+    ) -> None:
+        if self._event_streamer is None:
+            return
+        await self._event_streamer.emit_error_event(
+            job_id=self._state.job_id,
+            error=error,
+            run_id=self._state.run_id,
+            task_id=task_id,
+            agent_id=agent_id,
+            action_id=action_id,
+            stage=stage,
+        )
 
 
 def get_current_run_tracker() -> RunTracker | None:

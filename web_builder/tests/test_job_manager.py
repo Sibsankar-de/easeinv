@@ -240,6 +240,9 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         self.rabbitmq_config.declare_queues = AsyncMock(
             return_value=(mock_main_q, MagicMock(), MagicMock())
         )
+        self.rabbitmq_config.declare_event_stream_queue = AsyncMock(
+            return_value=MagicMock()
+        )
 
         manager = JobManager(
             rabbitmq_config=self.rabbitmq_config,
