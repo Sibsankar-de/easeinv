@@ -9,6 +9,8 @@ from src.agent_manager.schemas import (
     EndEvent,
     ErrorEvent,
     MessageEvent,
+    QuestionItem,
+    QuestionnaireEvent,
     TaskEvent,
     TaskEventItem,
     TaskStatus,
@@ -18,7 +20,9 @@ from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-StreamEvent = TaskEvent | ActionEvent | MessageEvent | EndEvent | ErrorEvent
+StreamEvent = (
+    TaskEvent | ActionEvent | MessageEvent | QuestionnaireEvent | EndEvent | ErrorEvent
+)
 
 
 @runtime_checkable
@@ -111,6 +115,30 @@ class EventStreamer:
             stage=stage,
             agent_id=agent_id,
             message=message,
+        )
+        await self.emit(event)
+        return event
+
+    async def emit_questionnaire_event(
+        self,
+        job_id: str,
+        questions: list[QuestionItem],
+        timeout_seconds: float,
+        stage: str = "planner",
+        agent_id: str | None = None,
+        questionnaire_id: str | None = None,
+    ) -> QuestionnaireEvent:
+        event = QuestionnaireEvent(
+            job_id=job_id,
+            questions=questions,
+            timeout_seconds=timeout_seconds,
+            stage=stage,
+            agent_id=agent_id,
+            **(
+                {"questionnaire_id": questionnaire_id}
+                if questionnaire_id is not None
+                else {}
+            ),
         )
         await self.emit(event)
         return event

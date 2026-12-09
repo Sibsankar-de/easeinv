@@ -11,6 +11,7 @@ from src.agent_manager.schemas import (
     ActionState,
     AgentRunRecord,
     JobRunState,
+    QuestionItem,
     Task,
     TaskEventItem,
     TaskStatus,
@@ -24,15 +25,18 @@ _TOOL_TITLE_MAP: dict[str, str] = {
     ToolName.CREATE_FILE_OR_FOLDER.value: "Create file or folder",
     ToolName.REMOVE_FILE.value: "Remove file",
     ToolName.READ_FILE.value: "Read file",
+    ToolName.READ_FILES.value: "Read files",
     ToolName.UPDATE_FILE.value: "Update file",
     ToolName.GET_DIR_TREE.value: "Get directory tree",
     ToolName.SEARCH_FILES.value: "Search files",
     ToolName.SEARCH_CONTENT.value: "Search content",
     ToolName.EXECUTE_PYTHON.value: "Execute Python",
+    "ask_questions": "Ask user questions",
 }
 
 _PRIMARY_ARG_KEYS: tuple[str, ...] = (
     "path",
+    "paths",
     "file_path",
     "query",
     "url",
@@ -103,6 +107,10 @@ class RunTracker:
     @property
     def run_id(self) -> str:
         return self._state.run_id
+
+    @property
+    def job_id(self) -> str:
+        return self._state.job_id
 
     @property
     def state(self) -> JobRunState:
@@ -274,6 +282,23 @@ class RunTracker:
         await self._event_streamer.emit_message_event(
             job_id=self._state.job_id,
             message=message,
+            stage=stage,
+            agent_id=agent_id,
+        )
+
+    async def emit_questionnaire_event(
+        self,
+        questions: list[QuestionItem],
+        timeout_seconds: float,
+        stage: str = "planner",
+        agent_id: str | None = None,
+    ) -> None:
+        if self._event_streamer is None:
+            return
+        await self._event_streamer.emit_questionnaire_event(
+            job_id=self._state.job_id,
+            questions=questions,
+            timeout_seconds=timeout_seconds,
             stage=stage,
             agent_id=agent_id,
         )

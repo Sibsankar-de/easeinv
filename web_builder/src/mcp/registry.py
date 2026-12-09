@@ -8,6 +8,7 @@ from src.tools.enums import ToolName
 from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.read_file import ReadFileTool
+from src.tools.read_files import ReadFilesTool
 from src.tools.remove_file import RemoveFileTool
 from src.tools.search_content import SearchContentTool
 from src.tools.search_files import SearchFilesTool
@@ -22,6 +23,7 @@ TOOLS_MAP: dict[ToolName, BaseTool] = {
     ToolName.CREATE_FILE_OR_FOLDER: CreateFileOrFolderTool(),
     ToolName.REMOVE_FILE: RemoveFileTool(),
     ToolName.READ_FILE: ReadFileTool(),
+    ToolName.READ_FILES: ReadFilesTool(),
     ToolName.UPDATE_FILE: UpdateFileTool(),
     ToolName.GET_DIR_TREE: GetDirTreeTool(),
     ToolName.SEARCH_FILES: SearchFilesTool(),

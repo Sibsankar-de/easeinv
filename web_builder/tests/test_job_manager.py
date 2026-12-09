@@ -3,6 +3,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
+from src.agent_manager.schemas import QuestionAnswerEvent, QuestionAnswerItem
 from src.config.rabbitmq import RabbitMQConfig
 from src.schemas.job import Job, JobPayload, JobType
 from src.services.job_manager import JobManager, WORKER_MAP
@@ -235,6 +236,10 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         mock_main_q.consume = AsyncMock(return_value="tag-123")
         mock_main_q.cancel = AsyncMock()
 
+        mock_user_q = MagicMock()
+        mock_user_q.consume = AsyncMock(return_value="user-tag-456")
+        mock_user_q.cancel = AsyncMock()
+
         self.rabbitmq_config.connect = AsyncMock(return_value=mock_conn)
         self.rabbitmq_config.get_channel = AsyncMock(return_value=mock_channel)
         self.rabbitmq_config.declare_queues = AsyncMock(
@@ -242,6 +247,9 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         )
         self.rabbitmq_config.declare_event_stream_queue = AsyncMock(
             return_value=MagicMock()
+        )
+        self.rabbitmq_config.declare_user_event_queue = AsyncMock(
+            return_value=mock_user_q
         )
 
         manager = JobManager(
@@ -252,14 +260,45 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         await manager.start()
         self.assertTrue(manager._is_running)
         self.assertEqual(manager.consumer_tag, "tag-123")
+        self.assertEqual(manager.user_event_consumer_tag, "user-tag-456")
         mock_channel.set_qos.assert_called_once_with(prefetch_count=10)
         mock_main_q.consume.assert_called_once()
+        mock_user_q.consume.assert_called_once()
 
         await manager.stop()
         self.assertFalse(manager._is_running)
         mock_main_q.cancel.assert_called_once_with("tag-123")
+        mock_user_q.cancel.assert_called_once_with("user-tag-456")
         mock_channel.close.assert_called_once()
         mock_conn.close.assert_called_once()
+
+    async def test_on_user_event_message_routes_answer_by_job_id(self) -> None:
+        self.job_manager.user_interaction_manager.register_waiter("job-99")
+        event = QuestionAnswerEvent(
+            job_id="job-99",
+            answers=[QuestionAnswerItem(question_id="q1", answer="Option A")],
+        )
+        message = MagicMock()
+        message.body = event.model_dump_json().encode("utf-8")
+        message.ack = AsyncMock()
+
+        await self.job_manager._on_user_event_message(message)
+
+        message.ack.assert_called_once()
+        resolved = await self.job_manager.user_interaction_manager.wait_for_answer(
+            "job-99", timeout_seconds=0.1
+        )
+        self.assertIsNotNone(resolved)
+        assert resolved is not None
+        self.assertEqual(resolved.answers[0].answer, "Option A")
+
+    async def test_on_user_event_message_acks_invalid_payload(self) -> None:
+        message = MagicMock()
+        message.body = b"{invalid-json"
+        message.ack = AsyncMock()
+
+        await self.job_manager._on_user_event_message(message)
+        message.ack.assert_called_once()
 
 
 if __name__ == "__main__":

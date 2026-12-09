@@ -1,12 +1,22 @@
 import unittest
+from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
 
 from langgraph.graph import StateGraph
 
 from src.agent_manager.planner import Planner
-from src.agent_manager.schemas import PlanResult, StoreContext, TaskStatus
+from src.agent_manager.schemas import (
+    PlanResult,
+    SkillName,
+    StoreContext,
+    TaskStatus,
+    WorkflowNode,
+    WorkflowPlan,
+)
 from src.llm.openrouter import get_openrouter_llm
+from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings
+from src.tools.ask_questions import AskQuestionsTool
 
 
 class TestPlannerLive(unittest.IsolatedAsyncioTestCase):
@@ -53,3 +63,55 @@ class TestPlannerLive(unittest.IsolatedAsyncioTestCase):
         graph_node_keys = set(result.graph.nodes.keys())
         for task in result.task_list:
             self.assertIn(task.node_id, graph_node_keys)
+
+
+class TestPlannerQuestionAccess(unittest.IsolatedAsyncioTestCase):
+    async def test_planner_receives_ask_questions_tool_and_workers_do_not(self) -> None:
+        mock_llm = MagicMock()
+        mock_llm.invoke_loop = AsyncMock(
+            return_value=WorkflowPlan(
+                nodes=[
+                    WorkflowNode(
+                        node_id="build_page",
+                        name="Build page",
+                        skill=SkillName.WEB_DEVELOPER,
+                        work_context="Implement page",
+                        input_context_keys=[],
+                        output_context_keys=["done"],
+                        depends_on=[],
+                    )
+                ]
+            )
+        )
+        shared_tool = MagicMock(name="read_file_tool")
+        interaction_manager = UserInteractionManager()
+        planner = Planner(
+            llm=mock_llm,
+            tools=[shared_tool],
+            user_interaction_manager=interaction_manager,
+            question_timeout_seconds=45.0,
+        )
+        context = StoreContext(
+            store_id="store-1",
+            prompt="Add hero",
+            design="Minimal",
+            changelog="",
+            architecture="",
+            agent_guidelines="",
+        )
+
+        result = await planner.plan(context)
+
+        planner_tools = mock_llm.invoke_loop.call_args.kwargs["tools"]
+        self.assertIn(shared_tool, planner_tools)
+        ask_tools = [t for t in planner_tools if isinstance(t, AskQuestionsTool)]
+        self.assertEqual(len(ask_tools), 1)
+        self.assertEqual(ask_tools[0]._timeout_seconds, 45.0)
+
+        self.assertIsNotNone(result.graph)
+        assert result.graph is not None
+        worker_runnable = result.graph.nodes["build_page"].runnable.afunc
+        self.assertEqual(worker_runnable.tools, [shared_tool])
+        self.assertFalse(
+            any(isinstance(t, AskQuestionsTool) for t in worker_runnable.tools)
+        )

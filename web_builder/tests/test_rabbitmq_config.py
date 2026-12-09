@@ -73,6 +73,22 @@ class TestRabbitMQConfig(unittest.IsolatedAsyncioTestCase):
             main_call.kwargs["arguments"]["x-dead-letter-routing-key"], "orders_retry"
         )
 
+    async def test_declare_user_event_queue(self) -> None:
+        config = RabbitMQConfig(
+            connection_uri="amqp://localhost",
+            job_queue_name="orders",
+            retry_delay_ms=4000,
+            user_event_queue_name="user-event-queue",
+        )
+        channel = MagicMock()
+        channel.declare_queue = AsyncMock(return_value=MagicMock(name="user_events"))
+
+        queue = await config.declare_user_event_queue(channel)
+        self.assertIsNotNone(queue)
+        channel.declare_queue.assert_called_once_with(
+            "user-event-queue", durable=True
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
