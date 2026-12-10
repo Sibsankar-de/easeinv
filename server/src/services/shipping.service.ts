@@ -8,6 +8,7 @@ import {
   TransactionClient,
 } from "../utils/transactionHandler";
 import {
+  CheckDeliverabilityDto,
   ShippingAddressDto,
   ShippingProfileCreateUpdateDto,
   ShippingProfileQueryDto,
@@ -15,6 +16,7 @@ import {
   ShippingZoneCreateUpdateDto,
 } from "../schemas/shipping.schema";
 import {
+  ProductDeliverabilityResponseDto,
   ShippingCalculationResponseDto,
   ShippingProfileWithCounts,
   toShippingCalculationResponseDto,
@@ -31,6 +33,16 @@ const profileInclude = {
   },
   rules: {
     orderBy: { createdAt: "asc" as const },
+  },
+  products: {
+    include: {
+      product: {
+        include: {
+          thumbnailImage: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" as const },
   },
 };
 
@@ -109,7 +121,7 @@ export const getShippingProfiles = async (
     { page, limit },
     {
       _count: {
-        select: { zones: true, rules: true },
+        select: { zones: true, rules: true, products: true },
       },
     },
   );
@@ -342,34 +354,106 @@ export const deleteShippingRule = async (storeId: string, ruleId: string) => {
   return { success: true, message: "Shipping rule deleted successfully" };
 };
 
-export const calculateShippingCharge = async (
+export const addProductsToShippingProfile = async (
   storeId: string,
-  shippingAddress: ShippingAddressDto,
-  subtotal: number,
+  profileId: string,
+  productIds: string[],
+) => {
+  const profile = await prisma.shippingProfile.findFirst({
+    where: { id: profileId, storeId },
+    select: { id: true },
+  });
+
+  if (!profile) {
+    throw new ApiError(StatusCodes.NOT_FOUND, "Shipping profile not found");
+  }
+
+  const validProducts = await prisma.product.findMany({
+    where: { storeId, id: { in: productIds } },
+    select: { id: true },
+  });
+
+  if (validProducts.length === 0) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      "No valid products found for this store",
+    );
+  }
+
+  await prisma.shippingProduct.createMany({
+    data: validProducts.map((p) => ({
+      shippingProfileId: profileId,
+      productId: p.id,
+    })),
+    skipDuplicates: true,
+  });
+
+  const updated = await getPopulatedShippingProfileById(profileId, storeId);
+  return toShippingProfileDto(updated);
+};
+
+export const removeProductFromShippingProfile = async (
+  storeId: string,
+  profileId: string,
+  productId: string,
+) => {
+  const profile = await prisma.shippingProfile.findFirst({
+    where: { id: profileId, storeId },
+    select: { id: true },
+  });
+
+  if (!profile) {
+    throw new ApiError(StatusCodes.NOT_FOUND, "Shipping profile not found");
+  }
+
+  await prisma.shippingProduct.deleteMany({
+    where: { shippingProfileId: profileId, productId },
+  });
+
+  const updated = await getPopulatedShippingProfileById(profileId, storeId);
+  return toShippingProfileDto(updated);
+};
+
+export interface ShippingLocationComponents {
+  addressLine?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  country?: string;
+}
+
+const activeProfilesInclude = {
+  zones: {
+    include: { rules: { orderBy: { minValue: "asc" as const } } },
+    orderBy: { createdAt: "asc" as const },
+  },
+  rules: { orderBy: { minValue: "asc" as const } },
+};
+
+const fetchActiveStoreProfiles = async (
+  storeId: string,
   tx: TransactionClient = prisma,
-): Promise<ShippingCalculationResponseDto> => {
-  const profiles = await tx.shippingProfile.findMany({
+) =>
+  tx.shippingProfile.findMany({
     where: { storeId, isActive: true },
-    include: {
-      zones: {
-        include: { rules: { orderBy: { minValue: "asc" } } },
-        orderBy: { createdAt: "asc" },
-      },
-      rules: { orderBy: { minValue: "asc" } },
-    },
+    include: activeProfilesInclude,
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
   });
 
-  if (profiles.length === 0) {
-    return toShippingCalculationResponseDto({ subtotal });
-  }
+type ActiveShippingProfile = Awaited<
+  ReturnType<typeof fetchActiveStoreProfiles>
+>[number];
 
-  const normPincode = (shippingAddress.pincode || "").trim().toLowerCase();
-  const normCity = (shippingAddress.city || "").trim().toLowerCase();
-  const normState = (shippingAddress.state || "").trim().toLowerCase();
-  const normCountry = (shippingAddress.country || "").trim().toLowerCase();
+const findMatchedZoneForLocation = (
+  zones: ActiveShippingProfile["zones"],
+  location: ShippingLocationComponents,
+) => {
+  const normPincode = (location.pincode || "").trim().toLowerCase();
+  const normCity = (location.city || "").trim().toLowerCase();
+  const normState = (location.state || "").trim().toLowerCase();
+  const normCountry = (location.country || "").trim().toLowerCase();
 
-  const isZoneMatch = (zone: (typeof profiles)[number]["zones"][number]) => {
+  const isZoneMatch = (zone: ActiveShippingProfile["zones"][number]) => {
     const code = zone.code.trim().toLowerCase();
     const name = zone.name.trim().toLowerCase();
 
@@ -378,7 +462,10 @@ export const calculateShippingCharge = async (
         return (
           !!normPincode &&
           (code === normPincode ||
-            code.split(",").map((s) => s.trim()).includes(normPincode))
+            code
+              .split(",")
+              .map((s) => s.trim())
+              .includes(normPincode))
         );
       case ShippingZoneType.CITY:
         return !!normCity && (code === normCity || name === normCity);
@@ -391,49 +478,220 @@ export const calculateShippingCharge = async (
     }
   };
 
-  const isRuleMatch = (rule: (typeof profiles)[number]["rules"][number]) => {
+  return (
+    zones.find((z) => z.type === ShippingZoneType.PINCODE && isZoneMatch(z)) ??
+    zones.find((z) => z.type === ShippingZoneType.CITY && isZoneMatch(z)) ??
+    zones.find((z) => z.type === ShippingZoneType.STATE && isZoneMatch(z)) ??
+    zones.find((z) => z.type === ShippingZoneType.COUNTRY && isZoneMatch(z)) ??
+    null
+  );
+};
+
+const matchLocationInProfiles = (
+  profiles: ActiveShippingProfile[],
+  location: ShippingLocationComponents,
+  allowFallbackWithoutZoneMatch: boolean,
+): {
+  profile: ActiveShippingProfile;
+  matchedZone: ActiveShippingProfile["zones"][number] | null;
+} | null => {
+  if (profiles.length === 0) return null;
+
+  for (const profile of profiles) {
+    if (profile.zones.length === 0) {
+      return { profile, matchedZone: null };
+    }
+    const matchedZone = findMatchedZoneForLocation(profile.zones, location);
+    if (matchedZone) {
+      return { profile, matchedZone };
+    }
+  }
+
+  if (allowFallbackWithoutZoneMatch) {
+    return { profile: profiles[0], matchedZone: null };
+  }
+
+  return null;
+};
+
+/**
+ * Finds the most suitable active shipping profile (and matching zone) for a
+ * given product and address components. Follows the product's assigned
+ * shipping profiles when set, or checks all active store profiles when
+ * `deliverToAllLocations` is enabled.
+ */
+export const findSuitableShippingProfileForProduct = async (
+  storeId: string,
+  productId: string,
+  location: ShippingLocationComponents,
+  tx: TransactionClient = prisma,
+) => {
+  const product = await tx.product.findFirst({
+    where: { id: productId, storeId },
+    select: {
+      id: true,
+      deliverToAllLocations: true,
+      shippingProfiles: {
+        select: { shippingProfileId: true },
+      },
+    },
+  });
+
+  if (!product) {
+    throw new ApiError(StatusCodes.NOT_FOUND, "Product not found");
+  }
+
+  const allActiveProfiles = await fetchActiveStoreProfiles(storeId, tx);
+  const associatedIds = new Set(
+    product.shippingProfiles.map((sp) => sp.shippingProfileId),
+  );
+
+  let candidateProfiles: ActiveShippingProfile[];
+  if (product.deliverToAllLocations) {
+    // Prefer associated profiles first, then default/remaining active profiles
+    const associated = allActiveProfiles.filter((p) => associatedIds.has(p.id));
+    const others = allActiveProfiles.filter((p) => !associatedIds.has(p.id));
+    candidateProfiles = [...associated, ...others];
+  } else if (associatedIds.size > 0) {
+    candidateProfiles = allActiveProfiles.filter((p) =>
+      associatedIds.has(p.id),
+    );
+  } else {
+    // Products without explicit profiles fall back to store default profile(s)
+    const defaults = allActiveProfiles.filter((p) => p.isDefault);
+    candidateProfiles = defaults.length > 0 ? defaults : allActiveProfiles;
+  }
+
+  const match = matchLocationInProfiles(
+    candidateProfiles,
+    location,
+    product.deliverToAllLocations,
+  );
+
+  return {
+    product,
+    match,
+  };
+};
+
+export const checkProductDeliverability = async (
+  storeId: string,
+  input: CheckDeliverabilityDto,
+  tx: TransactionClient = prisma,
+): Promise<ProductDeliverabilityResponseDto> => {
+  const { product, match } = await findSuitableShippingProfileForProduct(
+    storeId,
+    input.productId,
+    input,
+    tx,
+  );
+
+  const available = Boolean(match) || product.deliverToAllLocations;
+
+  return {
+    productId: product.id,
+    available,
+    deliverToAllLocations: product.deliverToAllLocations,
+    matchedProfileId: match?.profile.id ?? null,
+    matchedProfileName: match?.profile.name ?? null,
+    matchedZoneId: match?.matchedZone?.id ?? null,
+    matchedZoneName: match?.matchedZone?.name ?? null,
+    matchedZoneType: match?.matchedZone?.type ?? null,
+  };
+};
+
+const computeChargeFromProfileMatch = (
+  match: {
+    profile: ActiveShippingProfile;
+    matchedZone: ActiveShippingProfile["zones"][number] | null;
+  },
+  subtotal: number,
+): ShippingCalculationResponseDto => {
+  const { profile, matchedZone } = match;
+
+  const isRuleMatch = (rule: ActiveShippingProfile["rules"][number]) => {
     if (rule.type === ShippingRuleType.FLAT) return true;
     if (rule.type === ShippingRuleType.PRICE_BASED) {
       const min = rule.minValue ?? 0;
-      return subtotal >= min && (rule.maxValue === null || subtotal <= rule.maxValue);
+      return (
+        subtotal >= min && (rule.maxValue === null || subtotal <= rule.maxValue)
+      );
     }
     return false;
   };
 
-  for (const profile of profiles) {
-    const matchedZone =
-      profile.zones.find((z) => z.type === ShippingZoneType.PINCODE && isZoneMatch(z)) ??
-      profile.zones.find((z) => z.type === ShippingZoneType.CITY && isZoneMatch(z)) ??
-      profile.zones.find((z) => z.type === ShippingZoneType.STATE && isZoneMatch(z)) ??
-      profile.zones.find((z) => z.type === ShippingZoneType.COUNTRY && isZoneMatch(z)) ??
-      null;
+  const matchingRule =
+    matchedZone?.rules.find(isRuleMatch) ??
+    profile.rules.find(isRuleMatch) ??
+    null;
 
-    const matchingRule =
-      matchedZone?.rules.find(isRuleMatch) ??
-      profile.rules.find(isRuleMatch) ??
-      null;
+  if (matchingRule) {
+    return toShippingCalculationResponseDto({
+      subtotal,
+      profile,
+      zone: matchedZone,
+      rule: matchingRule,
+    });
+  }
 
-    if (matchingRule) {
-      return toShippingCalculationResponseDto({
-        subtotal,
-        profile,
-        zone: matchedZone,
-        rule: matchingRule,
-      });
-    }
-
-    if (profile.fallbackRate > 0) {
-      return toShippingCalculationResponseDto({
-        subtotal,
-        shippingAmount: profile.fallbackRate,
-        profile,
-        zone: matchedZone,
-      });
-    }
+  if (profile.fallbackRate > 0) {
+    return toShippingCalculationResponseDto({
+      subtotal,
+      shippingAmount: profile.fallbackRate,
+      profile,
+      zone: matchedZone,
+    });
   }
 
   return toShippingCalculationResponseDto({
     subtotal,
-    profile: profiles[0] ?? null,
+    profile,
+    zone: matchedZone,
   });
+};
+
+export const calculateShippingCharge = async (
+  storeId: string,
+  shippingAddress: ShippingAddressDto,
+  subtotal: number,
+  tx: TransactionClient = prisma,
+  productIds?: string[],
+): Promise<ShippingCalculationResponseDto> => {
+  const uniqueProductIds = productIds
+    ? Array.from(new Set(productIds.filter(Boolean)))
+    : [];
+
+  if (uniqueProductIds.length > 0) {
+    const results = await Promise.all(
+      uniqueProductIds.map((pid) =>
+        findSuitableShippingProfileForProduct(
+          storeId,
+          pid,
+          shippingAddress,
+          tx,
+        ),
+      ),
+    );
+
+    const calculations = results
+      .filter((r) => r.match !== null)
+      .map((r) => computeChargeFromProfileMatch(r.match!, subtotal));
+
+    if (calculations.length === 0) {
+      return toShippingCalculationResponseDto({ subtotal });
+    }
+
+    return calculations.reduce((best, curr) =>
+      curr.shippingAmount > best.shippingAmount ? curr : best,
+    );
+  }
+
+  const profiles = await fetchActiveStoreProfiles(storeId, tx);
+  const match = matchLocationInProfiles(profiles, shippingAddress, true);
+
+  if (!match) {
+    return toShippingCalculationResponseDto({ subtotal });
+  }
+
+  return computeChargeFromProfileMatch(match, subtotal);
 };

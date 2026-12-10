@@ -6,6 +6,7 @@ import {
   updateOrderStatus,
   deleteOrder,
   calculateOrderShipping,
+  checkProductDeliverability,
 } from "../../controllers/apiKey/order.controller";
 import { verifyApiKeyScope } from "../../middlewares/verifyApiKey.middleware";
 import {
@@ -17,11 +18,17 @@ import {
 
 const router = Router();
 
-// Calculate shipping
+// Calculate shipping & check deliverability
 router.post(
   "/calculate-shipping",
   verifyApiKeyScope(ORDER_READ_SCOPES),
   calculateOrderShipping,
+);
+
+router.post(
+  "/check-deliverability",
+  verifyApiKeyScope(ORDER_READ_SCOPES),
+  checkProductDeliverability,
 );
 
 // Search / list orders
@@ -41,10 +48,6 @@ router.patch(
 );
 
 // Delete order
-router.delete(
-  "/:orderId",
-  verifyApiKeyScope(ORDER_DELETE_SCOPES),
-  deleteOrder,
-);
+router.delete("/:orderId", verifyApiKeyScope(ORDER_DELETE_SCOPES), deleteOrder);
 
 export default router;

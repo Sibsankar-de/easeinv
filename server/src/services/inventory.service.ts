@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import ExcelJS from "exceljs";
 import { Response } from "express";
 import { prisma } from "../lib/prisma";
@@ -10,6 +11,8 @@ import {
   ProductCreateUpdateDTO,
   ProductExportQueryDTO,
   ProductExtraData,
+  ProductSeoDto,
+  ProductVariantDto,
 } from "../schemas/product.schema";
 
 import {
@@ -32,7 +35,10 @@ import {
 import * as transactionalEmailService from "./transactionalEmail.service";
 import * as transactionalNotification from "./transactionalNotification.service";
 import { clientPages } from "../constants/client.constant";
-import { productExtraDataConverter } from "../converters/product.converter";
+import {
+  productExtraDataConverter,
+  productSeoConverter,
+} from "../converters/product.converter";
 import { publishElasticsearchJob } from "./elasticsearchPublisher.service";
 
 export const getProducts = async (params: {
@@ -76,87 +82,337 @@ export const getProducts = async (params: {
   };
 };
 
+const toBaseSlug = (title: string): string => {
+  const slug = title
+    .toLowerCase()
+    .replace(/[`*_~]/g, "")
+    .replace(/&/g, " ")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/[\s-]+/g, "-");
+  return slug || "product";
+};
+
+const randomSlugSuffix = (length = 4): string =>
+  crypto
+    .randomBytes(Math.ceil(length / 2))
+    .toString("hex")
+    .slice(0, length);
+
+export const generateUniqueProductSlug = async (
+  storeId: string,
+  title: string,
+  excludeProductId?: string,
+  tx: TransactionClient = prisma,
+): Promise<string> => {
+  const baseSlug = toBaseSlug(title);
+  let candidate = baseSlug;
+
+  while (true) {
+    const existing = await tx.product.findFirst({
+      where: {
+        storeId,
+        slug: candidate,
+        ...(excludeProductId ? { id: { not: excludeProductId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return candidate;
+    }
+
+    candidate = `${baseSlug}-${randomSlugSuffix(4)}`;
+  }
+};
+
+const stripMarkdownText = (value?: string | null) =>
+  (value ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[#*_~`>\-[\]()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const resolveProductSeo = (
+  productData: ProductCreateUpdateDTO,
+  existingProduct?: Product,
+): ProductSeoDto => {
+  if (productData.seo === undefined && existingProduct) {
+    return productSeoConverter(existingProduct.seo);
+  }
+
+  const incoming = productData.seo;
+  const fallbackDesc =
+    productData.shortDescription?.trim() ||
+    stripMarkdownText(productData.description).slice(0, 160);
+
+  return {
+    title: incoming?.title?.trim() || productData.name.trim(),
+    description: incoming?.description?.trim() || fallbackDesc,
+    keywords: (incoming?.keywords ?? []).map((k) => k.trim()).filter(Boolean),
+  };
+};
+
+const buildProductSavePayload = (
+  productData: ProductCreateUpdateDTO,
+  slug: string,
+  existingProduct?: Product,
+) => {
+  const {
+    name,
+    sku,
+    gtin,
+    barcodeType,
+    shortDescription,
+    description,
+    buyingPricePerQuantity,
+    mrp,
+    trackInventory,
+    totalStock,
+    alertThreshold,
+    emailAlert,
+    deliverToAllLocations,
+    stockUnit,
+    unitGroups,
+    pricePerQuantity,
+    variantOptions,
+    variants,
+  } = productData;
+
+  const isTracked = trackInventory ?? false;
+  const hasVariants = (variants?.length ?? 0) > 0;
+  const effectiveTotalStock =
+    isTracked && hasVariants
+      ? variants!.reduce((sum, v) => sum + (v.stock ?? 0), 0)
+      : (totalStock ?? 0);
+
+  let extraData: ProductExtraData = productExtraDataConverter(
+    existingProduct ? existingProduct.extraData : {},
+  );
+
+  if (isTracked) {
+    if (!existingProduct && effectiveTotalStock) {
+      extraData = {
+        ...extraData,
+        lastStockAmount: effectiveTotalStock,
+        lastStockAddedAt: new Date(),
+      };
+    } else if (
+      existingProduct &&
+      existingProduct.totalStock !== effectiveTotalStock
+    ) {
+      extraData = {
+        ...extraData,
+        lastStockAmount: existingProduct.totalStock,
+        lastStockAddedAt: new Date(),
+      };
+    }
+  }
+
+  return {
+    name,
+    slug,
+    sku,
+    gtin: gtin || (existingProduct ? existingProduct.gtin : generateGTIN()),
+    barcodeType: barcodeType ?? existingProduct?.barcodeType ?? "GTIN",
+    shortDescription: shortDescription || null,
+    description,
+    buyingPricePerQuantity,
+    mrp,
+    trackInventory: isTracked,
+    totalStock: effectiveTotalStock,
+    alertThreshold: alertThreshold ?? 0,
+    emailAlert: emailAlert ?? false,
+    deliverToAllLocations:
+      deliverToAllLocations ?? existingProduct?.deliverToAllLocations ?? false,
+    stockStatus: isTracked
+      ? getProductStockStatus(effectiveTotalStock, alertThreshold)
+      : ProductStockStatus.AVAILABLE,
+    stockUnit,
+    unitGroups: (unitGroups ?? []) as Prisma.InputJsonValue,
+    pricePerQuantity: pricePerQuantity as Prisma.InputJsonValue,
+    variantOptions: (variantOptions ?? []) as Prisma.InputJsonValue,
+    seo: resolveProductSeo(productData, existingProduct) as Prisma.InputJsonValue,
+    extraData: extraData as Prisma.InputJsonValue,
+  };
+};
+
+const toVariantWriteData = (v: ProductVariantDto & { sortOrder: number }) => ({
+  title: v.title,
+  options: v.options as Prisma.InputJsonValue,
+  sku: v.sku || null,
+  gtin: v.gtin || null,
+  price: v.price,
+  stock: v.stock ?? 0,
+  imageId: v.imageId || null,
+  sortOrder: v.sortOrder,
+});
+
+export const syncProductVariants = async (
+  productId: string,
+  variants: ProductVariantDto[] = [],
+  tx: TransactionClient = prisma,
+) => {
+  const existingVariants = await tx.productVariant.findMany({
+    where: { productId },
+    select: { id: true },
+  });
+
+  if (existingVariants.length === 0 && variants.length === 0) {
+    return;
+  }
+
+  const existingIds = new Set(existingVariants.map((v) => v.id));
+  const indexedVariants = variants.map((v, idx) => ({
+    ...v,
+    sortOrder: v.sortOrder ?? idx,
+  }));
+
+  const toUpdate = indexedVariants.filter((v) => v.id && existingIds.has(v.id));
+  const toCreate = indexedVariants.filter(
+    (v) => !v.id || !existingIds.has(v.id),
+  );
+  const keepIds = new Set(toUpdate.map((v) => v.id!));
+  const toDeleteIds = existingVariants
+    .filter((v) => !keepIds.has(v.id))
+    .map((v) => v.id);
+
+  if (toDeleteIds.length > 0) {
+    await tx.productVariant.deleteMany({
+      where: { productId, id: { in: toDeleteIds } },
+    });
+  }
+
+  if (toUpdate.length > 0) {
+    await Promise.all(
+      toUpdate.map((v) =>
+        tx.productVariant.update({
+          where: { id: v.id },
+          data: toVariantWriteData(v),
+        }),
+      ),
+    );
+  }
+
+  if (toCreate.length > 0) {
+    await tx.productVariant.createMany({
+      data: toCreate.map((v) => ({
+        productId,
+        ...toVariantWriteData(v),
+      })),
+    });
+  }
+};
+
+export const addOrRemoveProductShippingProfiles = async (
+  productId: string,
+  storeId: string,
+  shippingProfileIds: string[],
+  tx: TransactionClient = prisma,
+) => {
+  const validProfiles =
+    shippingProfileIds.length > 0
+      ? await tx.shippingProfile.findMany({
+          where: { storeId, id: { in: shippingProfileIds } },
+          select: { id: true },
+        })
+      : [];
+  const validIds = validProfiles.map((p) => p.id);
+
+  const existing = await tx.shippingProduct.findMany({
+    where: { productId },
+    select: { shippingProfileId: true },
+  });
+  const existingIds = existing.map((e) => e.shippingProfileId);
+
+  const toAdd = validIds.filter((id) => !existingIds.includes(id));
+  const toRemove = existingIds.filter((id) => !validIds.includes(id));
+
+  if (toAdd.length > 0) {
+    await tx.shippingProduct.createMany({
+      data: toAdd.map((shippingProfileId) => ({
+        shippingProfileId,
+        productId,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  if (toRemove.length > 0) {
+    await tx.shippingProduct.deleteMany({
+      where: {
+        productId,
+        shippingProfileId: { in: toRemove },
+      },
+    });
+  }
+};
+
+const syncProductRelationsAndIndex = async (
+  productId: string,
+  storeId: string,
+  productData: ProductCreateUpdateDTO,
+  tx: TransactionClient,
+) => {
+  const { categoryIds, imageIds, variants, shippingProfileIds } = productData;
+
+  if (categoryIds && categoryIds.length > 0) {
+    await addOrRemoveProductCategories(productId, categoryIds, tx);
+  }
+
+  if (imageIds && Array.isArray(imageIds) && imageIds.length > 0) {
+    await addOrRemoveProductImages(productId, imageIds, tx);
+  }
+
+  if (shippingProfileIds !== undefined) {
+    await addOrRemoveProductShippingProfiles(
+      productId,
+      storeId,
+      shippingProfileIds,
+      tx,
+    );
+  }
+
+  await syncProductVariants(productId, variants ?? [], tx);
+
+  const populated = await getPopulatedProductById(productId, tx);
+
+  void publishElasticsearchJob({
+    action: "index",
+    entity: "product",
+    id: productId,
+    storeId,
+    data: buildProductIndexDocument(populated),
+  });
+
+  return populated;
+};
+
 export const createProduct = async (
   userId: string,
   storeId: string,
   productData: ProductCreateUpdateDTO,
 ) =>
   prismaTransaction(async (tx) => {
-    const {
-      name,
-      sku,
-      gtin,
-      buyingPricePerQuantity,
-      mrp,
-      trackInventory,
-      totalStock,
-      alertThreshold,
-      emailAlert,
-      stockUnit,
-      unitGroups,
-      pricePerQuantity,
-      categoryIds,
-      imageIds,
-      description,
-    } = productData;
+    await ensureUniqueSKU(storeId, productData.sku, undefined, tx);
+    const slug = await generateUniqueProductSlug(
+      storeId,
+      productData.name,
+      undefined,
+      tx,
+    );
 
-    await ensureUniqueSKU(storeId, sku, undefined, tx);
-
-    // add last stock update status
-    let extraData: ProductExtraData = productExtraDataConverter({});
-    if (trackInventory && totalStock) {
-      extraData = {
-        ...extraData,
-        lastStockAmount: totalStock,
-        lastStockAddedAt: new Date(),
-      };
-    }
+    const payload = buildProductSavePayload(productData, slug);
 
     const product = await tx.product.create({
       data: {
         userId,
         storeId,
-        name,
-        sku,
-        gtin: gtin || generateGTIN(),
-        description,
-        buyingPricePerQuantity,
-        mrp,
-        trackInventory: trackInventory ?? false,
-        totalStock: totalStock ?? 0,
-        alertThreshold: alertThreshold ?? 0,
-        emailAlert: emailAlert ?? false,
-        stockStatus: trackInventory
-          ? getProductStockStatus(totalStock, alertThreshold)
-          : ProductStockStatus.AVAILABLE,
-        stockUnit,
-        unitGroups: unitGroups,
-        pricePerQuantity: pricePerQuantity,
-        extraData: extraData,
+        ...payload,
       },
     });
 
-    // add categories
-    if (categoryIds && categoryIds.length > 0) {
-      await addOrRemoveProductCategories(product.id, categoryIds, tx);
-    }
-
-    // add images
-    if (imageIds && imageIds.length > 0) {
-      await addOrRemoveProductImages(product.id, imageIds, tx);
-    }
-
-    const populated = await getPopulatedProductById(product.id, tx);
-
-    void publishElasticsearchJob({
-      action: "index",
-      entity: "product",
-      id: product.id,
-      storeId,
-      data: buildProductIndexDocument(populated),
-    });
-
-    return populated;
+    return syncProductRelationsAndIndex(product.id, storeId, productData, tx);
   });
 
 export const updateProduct = async (
@@ -164,25 +420,7 @@ export const updateProduct = async (
   productData: ProductCreateUpdateDTO,
 ) =>
   prismaTransaction(async (tx) => {
-    const {
-      name,
-      sku,
-      gtin,
-      buyingPricePerQuantity,
-      mrp,
-      trackInventory,
-      totalStock,
-      alertThreshold,
-      emailAlert,
-      stockUnit,
-      unitGroups,
-      pricePerQuantity,
-      categoryIds,
-      imageIds,
-      description,
-    } = productData;
-
-    if (!gtin) {
+    if (!productData.gtin) {
       throw new ApiError(StatusCodes.BAD_REQUEST, "Gtin isrequired.");
     }
 
@@ -191,64 +429,33 @@ export const updateProduct = async (
       throw new ApiError(StatusCodes.BAD_REQUEST, "Product not found.");
     }
 
-    await ensureUniqueSKU(product.storeId, sku, productId, tx);
+    await ensureUniqueSKU(product.storeId, productData.sku, productId, tx);
 
-    // update last stock update status
-    let extraData: ProductExtraData = productExtraDataConverter(
-      product.extraData,
-    );
-    if (trackInventory && product.totalStock !== totalStock) {
-      extraData = {
-        ...extraData,
-        lastStockAmount: product.totalStock,
-        lastStockAddedAt: new Date(),
-      };
-    }
+    const titleChanged =
+      product.name.trim() !== productData.name.trim();
+    const slug =
+      titleChanged || !product.slug
+        ? await generateUniqueProductSlug(
+            product.storeId,
+            productData.name,
+            productId,
+            tx,
+          )
+        : product.slug;
+
+    const payload = buildProductSavePayload(productData, slug, product);
 
     await tx.product.update({
       where: { id: productId },
-      data: {
-        name,
-        sku,
-        gtin,
-        description,
-        buyingPricePerQuantity,
-        mrp,
-        trackInventory: trackInventory ?? false,
-        totalStock: totalStock ?? 0,
-        alertThreshold: alertThreshold ?? 0,
-        emailAlert: emailAlert ?? false,
-        stockStatus: trackInventory
-          ? getProductStockStatus(totalStock, alertThreshold)
-          : ProductStockStatus.AVAILABLE,
-        stockUnit,
-        unitGroups: unitGroups as any,
-        pricePerQuantity: pricePerQuantity as any,
-        extraData,
-      },
+      data: payload,
     });
 
-    // add categories
-    if (categoryIds && categoryIds.length > 0) {
-      await addOrRemoveProductCategories(productId, categoryIds, tx);
-    }
-
-    // add images
-    if (imageIds && Array.isArray(imageIds) && imageIds.length > 0) {
-      await addOrRemoveProductImages(productId, imageIds, tx);
-    }
-
-    const populated = await getPopulatedProductById(productId, tx);
-
-    void publishElasticsearchJob({
-      action: "index",
-      entity: "product",
-      id: productId,
-      storeId: populated.storeId,
-      data: buildProductIndexDocument(populated),
-    });
-
-    return populated;
+    return syncProductRelationsAndIndex(
+      productId,
+      product.storeId,
+      productData,
+      tx,
+    );
   });
 
 export const getProductById = async (productId: string) => {
@@ -425,6 +632,17 @@ export const getPopulatedProductById = async (
           image: true,
         },
       },
+      variants: {
+        orderBy: { sortOrder: "asc" },
+        include: {
+          image: true,
+        },
+      },
+      shippingProfiles: {
+        include: {
+          shippingProfile: true,
+        },
+      },
     },
   });
 
@@ -433,7 +651,13 @@ export const getPopulatedProductById = async (
   }
   const categories = product.categories.map((pc) => pc.category);
 
-  return toProductDto(product, categories, product.images);
+  return toProductDto(
+    product,
+    categories,
+    product.images,
+    product.variants,
+    product.shippingProfiles,
+  );
 };
 
 export const rearrangeProductImages = async (
@@ -785,5 +1009,6 @@ export const buildProductIndexDocument = (
   name: product.name,
   sku: product.sku,
   gtin: product.gtin,
+  shortDescription: product.shortDescription,
   description: product.description,
 });

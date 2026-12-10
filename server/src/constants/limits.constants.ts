@@ -4,6 +4,7 @@ export const uploadSizeLimits = {
 
 export const productLimits = {
   MAX_IMAGES: 10,
+  MAX_VARIANT_OPTIONS: 3,
 };
 
 export const apiKeyLimits = {

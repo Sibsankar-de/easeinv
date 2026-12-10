@@ -10,7 +10,10 @@ import {
   updateOrderStatusSchema,
   orderQuerySchema,
 } from "../../schemas/order.schema";
-import { calculateShippingSchema } from "../../schemas/shipping.schema";
+import {
+  calculateShippingSchema,
+  checkDeliverabilitySchema,
+} from "../../schemas/shipping.schema";
 
 export const createOrder = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.id;
@@ -109,10 +112,16 @@ export const calculateOrderShipping = asyncHandler(
     const storeId = req.store!.id;
     const validatedBody = validateBody(calculateShippingSchema, req.body);
 
+    const productIds =
+      validatedBody.productIds ??
+      (validatedBody.productId ? [validatedBody.productId] : undefined);
+
     const calculation = await shippingService.calculateShippingCharge(
       storeId,
       validatedBody.shippingAddress,
       validatedBody.subtotal,
+      undefined,
+      productIds,
     );
 
     return res
@@ -122,6 +131,28 @@ export const calculateOrderShipping = asyncHandler(
           StatusCodes.OK,
           calculation,
           "Shipping charge calculated successfully.",
+        ),
+      );
+  },
+);
+
+export const checkProductDeliverability = asyncHandler(
+  async (req: Request, res: Response) => {
+    const storeId = req.store!.id;
+    const validatedBody = validateBody(checkDeliverabilitySchema, req.body);
+
+    const deliverability = await shippingService.checkProductDeliverability(
+      storeId,
+      validatedBody,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          deliverability,
+          "Product deliverability checked successfully.",
         ),
       );
   },

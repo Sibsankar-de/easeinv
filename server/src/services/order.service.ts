@@ -589,12 +589,13 @@ export const createOrder = async (
       applicableProductIds,
     });
 
-    // 6. Calculate shipping rates from subtotal
+    // 6. Calculate shipping rates from subtotal & products' shipping profiles
     const shippingCalculation = await shippingService.calculateShippingCharge(
       storeId,
       orderData.shippingAddress,
       calculations.subTotal,
       tx,
+      productIds,
     );
     const shippingAmount = shippingCalculation.shippingAmount;
 

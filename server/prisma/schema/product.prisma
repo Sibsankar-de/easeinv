@@ -21,13 +21,23 @@ enum ProductStockStatus {
   OUT_OF_STOCK
 }
 
+enum BarcodeType {
+  GTIN
+  UPC
+  EAN
+  BARCODE
+}
+
 model Product {
   id                     String             @id @default(uuid()) @db.Uuid
   userId                 String             @db.Uuid
   storeId                String             @db.Uuid
   name                   String
+  slug                   String?
   sku                    String
   gtin                   String?            @unique
+  barcodeType            BarcodeType        @default(GTIN)
+  shortDescription       String?
   description            String?
   thumbnailImageId       String?            @db.Uuid
   buyingPricePerQuantity Float
@@ -36,23 +46,29 @@ model Product {
   trackInventory         Boolean            @default(false)
   alertThreshold         Float              @default(0)
   emailAlert             Boolean            @default(false)
+  deliverToAllLocations  Boolean            @default(false)
   stockStatus            ProductStockStatus @default(AVAILABLE)
   stockUnit              String
   unitGroups             Json               @default("[]") // {id, name, unit, multiplier}
   pricePerQuantity       Json               @default("[]") // {id, price, quantity, profitMargin}
+  variantOptions         Json               @default("[]") // {name, values}
+  seo                    Json               @default("{}") // {title, description, keywords}
   extraData              Json               @default("{}") // {last stock update details}
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 
   // Relations
-  user           User              @relation(fields: [userId], references: [id])
-  store          Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  thumbnailImage GalleryImage?     @relation("ProductThumbnail", fields: [thumbnailImageId], references: [id])
-  categories     ProductCategory[]
-  images         ProductImage[]
+  user              User               @relation(fields: [userId], references: [id])
+  store             Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  thumbnailImage    GalleryImage?      @relation("ProductThumbnail", fields: [thumbnailImageId], references: [id])
+  categories        ProductCategory[]
+  images            ProductImage[]
+  variants          ProductVariant[]
+  shippingProfiles  ShippingProduct[]
   invoiceItems      InvoiceItem[]
   productDailyStats ProductDailyStat[]
 
+  @@unique([storeId, slug])
   @@index([storeId])
   @@index([storeId, name])
   @@index([storeId, sku])
@@ -85,4 +101,26 @@ model ProductImage {
   @@unique([productId, imageId])
   @@index([productId])
   @@map("product_images")
+}
+
+model ProductVariant {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  title     String
+  options   Json     @default("{}") // { optionName: optionValue }
+  sku       String?
+  gtin      String?
+  price     Float    @default(0)
+  stock     Float    @default(0)
+  imageId   String?  @db.Uuid
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  image   GalleryImage? @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@map("product_variants")
 }

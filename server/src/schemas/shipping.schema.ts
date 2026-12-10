@@ -73,6 +73,35 @@ export const shippingAddressSchema = z.object({
 export const calculateShippingSchema = z.object({
   shippingAddress: shippingAddressSchema,
   subtotal: z.number().nonnegative("Subtotal must be non-negative"),
+  productId: z.uuid("Invalid product ID").optional(),
+  productIds: z.array(z.uuid("Invalid product ID")).optional(),
+});
+
+export const checkDeliverabilitySchema = z
+  .object({
+    productId: z.uuid("Valid productId is required"),
+    pincode: z.string().trim().optional().default(""),
+    city: z.string().trim().optional().default(""),
+    state: z.string().trim().optional().default(""),
+    country: z.string().trim().optional().default(""),
+    addressLine: z.string().trim().optional().default(""),
+  })
+  .refine(
+    (data) =>
+      Boolean(
+        data.pincode || data.city || data.state || data.country,
+      ),
+    {
+      message:
+        "At least one location component (pincode, city, state, or country) is required",
+      path: ["pincode"],
+    },
+  );
+
+export const shippingProfileProductsSchema = z.object({
+  productIds: z
+    .array(z.uuid("Invalid product ID"))
+    .min(1, "At least one product is required"),
 });
 
 export type ShippingProfileCreateUpdateDto = z.infer<typeof shippingProfileCreateUpdateSchema>;
@@ -81,3 +110,5 @@ export type ShippingRuleCreateUpdateDto = z.infer<typeof shippingRuleCreateUpdat
 export type ShippingProfileQueryDto = z.infer<typeof shippingProfileQuerySchema>;
 export type ShippingAddressDto = z.infer<typeof shippingAddressSchema>;
 export type CalculateShippingDto = z.infer<typeof calculateShippingSchema>;
+export type CheckDeliverabilityDto = z.infer<typeof checkDeliverabilitySchema>;
+export type ShippingProfileProductsDto = z.infer<typeof shippingProfileProductsSchema>;

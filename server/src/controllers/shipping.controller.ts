@@ -7,6 +7,7 @@ import { validateBody } from "../utils/validate.utils";
 import {
   calculateShippingSchema,
   shippingProfileCreateUpdateSchema,
+  shippingProfileProductsSchema,
   shippingProfileQuerySchema,
   shippingRuleCreateUpdateSchema,
   shippingZoneCreateUpdateSchema,
@@ -295,10 +296,16 @@ export const calculateShippingCharge = asyncHandler(
     const { storeId } = req.params as { storeId: string };
     const validatedBody = validateBody(calculateShippingSchema, req.body);
 
+    const productIds =
+      validatedBody.productIds ??
+      (validatedBody.productId ? [validatedBody.productId] : undefined);
+
     const calculation = await shippingService.calculateShippingCharge(
       storeId,
       validatedBody.shippingAddress,
       validatedBody.subtotal,
+      undefined,
+      productIds,
     );
 
     return res
@@ -308,6 +315,58 @@ export const calculateShippingCharge = asyncHandler(
           StatusCodes.OK,
           calculation,
           "Shipping charge calculated successfully",
+        ),
+      );
+  },
+);
+
+export const addProductsToShippingProfile = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { storeId, profileId } = req.params as {
+      storeId: string;
+      profileId: string;
+    };
+    const validatedBody = validateBody(shippingProfileProductsSchema, req.body);
+
+    const profile = await shippingService.addProductsToShippingProfile(
+      storeId,
+      profileId,
+      validatedBody.productIds,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          profile,
+          "Products added to shipping profile successfully",
+        ),
+      );
+  },
+);
+
+export const removeProductFromShippingProfile = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { storeId, profileId, productId } = req.params as {
+      storeId: string;
+      profileId: string;
+      productId: string;
+    };
+
+    const profile = await shippingService.removeProductFromShippingProfile(
+      storeId,
+      profileId,
+      productId,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          profile,
+          "Product removed from shipping profile successfully",
         ),
       );
   },
