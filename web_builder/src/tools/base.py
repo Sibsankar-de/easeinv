@@ -11,7 +11,7 @@ class ToolCallResult(BaseModel):
 
 
 class BaseTool(ABC):
-    name: ToolName
+    name: ToolName | str
     description: str
 
     @abstractmethod

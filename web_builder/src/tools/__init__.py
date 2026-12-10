@@ -1,3 +1,4 @@
+from src.tools.ask_questions import AskQuestionsTool
 from src.tools.base import BaseTool, ToolCallResult
 from src.tools.command_base import CommandTool
 from src.tools.create_file_or_folder import CreateFileOrFolderTool
@@ -7,6 +8,7 @@ from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.git import GitChanges, GitTool, GitToolError
 from src.tools.read_file import ReadFileTool
+from src.tools.read_files import ReadFilesTool
 from src.tools.remove_file import RemoveFileTool
 from src.tools.search_content import SearchContentTool
 from src.tools.search_files import SearchFilesTool
@@ -15,6 +17,7 @@ from src.tools.web_fetch import WebFetchTool
 from src.tools.web_search import WebSearchTool
 
 __all__ = [
+    "AskQuestionsTool",
     "BaseTool",
     "CommandTool",
     "CreateFileOrFolderTool",
@@ -25,6 +28,7 @@ __all__ = [
     "GitTool",
     "GitToolError",
     "ReadFileTool",
+    "ReadFilesTool",
     "RemoveFileTool",
     "SearchContentTool",
     "SearchFilesTool",

@@ -168,8 +168,32 @@ class EventType(StrEnum):
     TASK_EVENT = "task_event"
     ACTION_EVENT = "action_event"
     MESSAGE_EVENT = "message_event"
+    QUESTIONNAIRE_EVENT = "questionnaire_event"
     END_EVENT = "end_event"
     ERROR_EVENT = "error_event"
+
+
+class UserEventType(StrEnum):
+    QUESTION_ANSWER = "question_answer"
+
+
+class QuestionItem(BaseModel):
+    question_id: str
+    question: str
+    options: list[str] = Field(min_length=1)
+    allow_custom: bool = True
+
+
+class QuestionAnswerItem(BaseModel):
+    question_id: str
+    answer: str
+
+
+class QuestionAnswerEvent(BaseModel):
+    event_type: Literal[UserEventType.QUESTION_ANSWER] = UserEventType.QUESTION_ANSWER
+    job_id: str
+    answers: list[QuestionAnswerItem] = Field(default_factory=list)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ActionLog(BaseModel):
@@ -215,6 +239,17 @@ class MessageEvent(BaseModel):
     stage: str = ""
     agent_id: str | None = None
     message: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class QuestionnaireEvent(BaseModel):
+    event_type: Literal[EventType.QUESTIONNAIRE_EVENT] = EventType.QUESTIONNAIRE_EVENT
+    job_id: str
+    questionnaire_id: str = Field(default_factory=lambda: str(uuid4()))
+    stage: str = "planner"
+    agent_id: str | None = None
+    questions: list[QuestionItem]
+    timeout_seconds: float
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 

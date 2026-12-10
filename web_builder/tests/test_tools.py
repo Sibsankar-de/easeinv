@@ -18,6 +18,7 @@ from src.tools.enums import ToolName
 from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.read_file import ReadFileTool
+from src.tools.read_files import ReadFilesTool
 from src.tools.remove_file import RemoveFileTool
 from src.tools.search_content import SearchContentTool
 from src.tools.search_files import SearchFilesTool
@@ -439,6 +440,54 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
             cwd=None,
             store_id="store-injected-123",
         )
+
+    async def test_read_files_tool_returns_list_of_path_and_content(self) -> None:
+        self.mock_manager.execute = AsyncMock(
+            side_effect=[
+                CommandExecutionResult(exit_code=0, stdout="app code", stderr=""),
+                CommandExecutionResult(exit_code=0, stdout='{"name":"store"}', stderr=""),
+            ]
+        )
+        tool = ReadFilesTool(command_manager=self.mock_manager, store_id="store-1")
+
+        out = await tool(paths=["src/app.tsx", "package.json"])
+
+        self.assertEqual(
+            out,
+            ToolCallResult(
+                result=[
+                    {"path": "src/app.tsx", "content": "app code"},
+                    {"path": "package.json", "content": '{"name":"store"}'},
+                ]
+            ),
+        )
+        self.assertEqual(self.mock_manager.execute.await_count, 2)
+
+    async def test_read_files_tool_handles_partial_read_failure(self) -> None:
+        self.mock_manager.execute = AsyncMock(
+            side_effect=[
+                CommandExecutionResult(exit_code=0, stdout="ok", stderr=""),
+                CommandExecutionResult(
+                    exit_code=1, stdout="", stderr="File does not exist: missing.ts"
+                ),
+            ]
+        )
+        tool = ReadFilesTool(command_manager=self.mock_manager, store_id="store-1")
+
+        out = await tool(paths=["src/ok.ts", "missing.ts"])
+
+        self.assertEqual(len(out.result), 2)
+        self.assertEqual(out.result[0], {"path": "src/ok.ts", "content": "ok"})
+        self.assertEqual(out.result[1]["path"], "missing.ts")
+        self.assertEqual(out.result[1]["content"], "")
+        self.assertIn("error", out.result[1])
+
+    async def test_read_files_tool_rejects_empty_paths_and_traversal(self) -> None:
+        tool = ReadFilesTool(command_manager=self.mock_manager, store_id="store-1")
+        with self.assertRaises(ValueError):
+            await tool(paths=[])
+        with self.assertRaises(ValueError):
+            await tool(paths=["../secret.txt"])
 
 
 if __name__ == "__main__":

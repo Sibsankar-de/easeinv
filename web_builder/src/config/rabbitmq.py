@@ -17,6 +17,9 @@ class RabbitMQConnectionProvider(Protocol):
     async def declare_event_stream_queue(
         self, channel: AbstractRobustChannel
     ) -> AbstractQueue: ...
+    async def declare_user_event_queue(
+        self, channel: AbstractRobustChannel
+    ) -> AbstractQueue: ...
 
 
 class RabbitMQConfig:
@@ -26,11 +29,13 @@ class RabbitMQConfig:
         job_queue_name: str,
         retry_delay_ms: int,
         event_stream_queue_name: str = "event-stream-queue",
+        user_event_queue_name: str = "user-event-queue",
     ) -> None:
         self.connection_uri: str = connection_uri
         self.job_queue_name: str = job_queue_name
         self.retry_delay_ms: int = retry_delay_ms
         self.event_stream_queue_name: str = event_stream_queue_name
+        self.user_event_queue_name: str = user_event_queue_name
 
     @classmethod
     def from_settings(cls, app_settings: Settings = settings) -> "RabbitMQConfig":
@@ -39,6 +44,7 @@ class RabbitMQConfig:
             job_queue_name=app_settings.WEB_BUILDER_JOB_QUEUE,
             retry_delay_ms=app_settings.RABBITMQ_RETRY_DELAY_MS,
             event_stream_queue_name=app_settings.EVENT_STREAM_QUEUE,
+            user_event_queue_name=app_settings.USER_EVENT_QUEUE,
         )
 
     @property
@@ -91,6 +97,14 @@ class RabbitMQConfig:
     ) -> AbstractQueue:
         return await channel.declare_queue(
             self.event_stream_queue_name,
+            durable=True,
+        )
+
+    async def declare_user_event_queue(
+        self, channel: AbstractRobustChannel
+    ) -> AbstractQueue:
+        return await channel.declare_queue(
+            self.user_event_queue_name,
             durable=True,
         )
 

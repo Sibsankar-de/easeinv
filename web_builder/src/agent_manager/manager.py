@@ -17,6 +17,7 @@ from src.agent_manager.tracking import RunTracker, run_tracker_context
 from src.agent_manager.verification_manager import VerificationManager
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
 from src.schemas.job import Job
+from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings, settings
 from src.tools.create_zip import CreateZipTool
 from src.tools.git import GitTool
@@ -45,14 +46,21 @@ class AgentManager:
         git_tool: GitTool | None = None,
         app_settings: Settings = settings,
         event_streamer: EventStreamer | None = None,
+        user_interaction_manager: UserInteractionManager | None = None,
     ) -> None:
         self._s3_client = s3_client
         self._settings = app_settings
         self._event_streamer = event_streamer
+        self._user_interaction_manager = user_interaction_manager
         self._llm = llm if llm is not None else get_openrouter_llm(app_settings)
         self._git_tool = git_tool if git_tool is not None else GitTool()
         self._context_builder = ContextBuilder(app_settings=app_settings)
-        self._planner = Planner(llm=self._llm, tools=tools)
+        self._planner = Planner(
+            llm=self._llm,
+            tools=tools,
+            user_interaction_manager=user_interaction_manager,
+            question_timeout_seconds=app_settings.PLANNER_QUESTION_TIMEOUT_SECONDS,
+        )
         self._graph_executor = GraphExecutor()
         self._verification_manager = VerificationManager(
             llm=self._llm,
@@ -133,6 +141,8 @@ class AgentManager:
             logger.warning(f"Failed job run {tracker.run_id} for job {job.job_id}")
             raise
         finally:
+            if self._user_interaction_manager is not None:
+                self._user_interaction_manager.cancel_waiter(job.job_id)
             self._job_statements.pop(job.job_id, None)
 
     async def _setup_workspace(self, store_id: str) -> None:

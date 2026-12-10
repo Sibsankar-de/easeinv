@@ -14,9 +14,11 @@ from src.agent_manager.schemas import (
     TaskStatus,
     WorkflowPlan,
 )
-from src.agent_manager.tracking import stage_execution_context
+from src.agent_manager.tracking import get_current_run_tracker, stage_execution_context
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
+from src.services.user_interaction import UserInteractionManager
+from src.tools.ask_questions import AskQuestionsTool
 from src.utils.logger import get_logger
 from src.utils.message_builder import build_message
 
@@ -32,9 +34,13 @@ class Planner:
         self,
         llm: OpenRouterLLM,
         tools: Sequence[Any] | None = None,
+        user_interaction_manager: UserInteractionManager | None = None,
+        question_timeout_seconds: float = 43200.0,
     ) -> None:
         self._llm = llm
         self._tools = tools
+        self._user_interaction_manager = user_interaction_manager
+        self._question_timeout_seconds = question_timeout_seconds
         self._system_template = PromptLoader.load("planner-system.md")
         self._human_template = PromptLoader.load("planner-human.md")
 
@@ -61,10 +67,20 @@ class Planner:
             SystemMessage(content=system_message),
             HumanMessage(content=human_message),
         ]
+        tracker = get_current_run_tracker()
+        ask_tool = AskQuestionsTool(
+            interaction_manager=self._user_interaction_manager,
+            timeout_seconds=self._question_timeout_seconds,
+            job_id=tracker.job_id if tracker is not None else None,
+            emit_questionnaire=(
+                tracker.emit_questionnaire_event if tracker is not None else None
+            ),
+        )
+        planner_tools: list[Any] = [*(self._tools or []), ask_tool]
         with stage_execution_context("planner"):
             result = await self._llm.invoke_loop(
                 messages=messages,
-                tools=self._tools,
+                tools=planner_tools,
                 output_schema=WorkflowPlan,
                 store_id=context.store_id,
             )

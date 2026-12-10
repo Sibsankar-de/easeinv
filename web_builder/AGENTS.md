@@ -103,7 +103,10 @@ All code must follow clean modular programming using Object-Oriented Programming
   - Classes and Exceptions: `PascalCase`.
   - Functions and methods: `snake_case`.
   - Constants and Settings: `UPPER_SNAKE_CASE`.
-- **Imports:** Group imports logically (Standard library, third-party libraries, local project modules).
+- **Imports:**
+  - Always place all imports at the top of the module; never use imports inside functions, methods, or classes.
+  - Resolve circular dependencies through proper layering and dependency inversion, not deferred in-function imports.
+  - Group imports logically (Standard library, third-party libraries, local project modules).
 
 ---
 

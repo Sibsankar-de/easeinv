@@ -23,6 +23,7 @@ from src.agent_manager.schemas import (
     GraphExecutionResult,
     MessageEvent,
     PlanResult,
+    QuestionItem,
     ResultOutput,
     SkillName,
     StoreContext,
@@ -96,6 +97,18 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
         await streamer.emit_message_event(
             job_id="job-1", message="Committed changes", stage="result", agent_id="a-3"
         )
+        await streamer.emit_questionnaire_event(
+            job_id="job-1",
+            questions=[
+                QuestionItem(
+                    question_id="q1",
+                    question="Which style?",
+                    options=["Minimal", "Bold"],
+                )
+            ],
+            timeout_seconds=120.0,
+            stage="planner",
+        )
         await streamer.emit_end_event(
             job_id="job-1", store_id="store-1", run_id="run-1", status=TaskStatus.COMPLETED
         )
@@ -103,7 +116,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             job_id="job-1", error="Boom", run_id="run-1", task_id="t-1"
         )
 
-        self.assertEqual(len(publisher.published), 5)
+        self.assertEqual(len(publisher.published), 6)
         self.assertTrue(all(q == "event-stream-queue" for q, _ in publisher.published))
         event_types = [payload["event_type"] for _, payload in publisher.published]
         self.assertEqual(
@@ -112,6 +125,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                 EventType.TASK_EVENT,
                 EventType.ACTION_EVENT,
                 EventType.MESSAGE_EVENT,
+                EventType.QUESTIONNAIRE_EVENT,
                 EventType.END_EVENT,
                 EventType.ERROR_EVENT,
             ],

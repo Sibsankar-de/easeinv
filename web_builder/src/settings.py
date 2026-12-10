@@ -43,7 +43,9 @@ class Settings(BaseSettings):
 
     WEB_BUILDER_JOB_QUEUE: str = "web_builder_job_queue"
     EVENT_STREAM_QUEUE: str = "event-stream-queue"
+    USER_EVENT_QUEUE: str = "user-event-queue"
     RABBITMQ_RETRY_DELAY_MS: int = 5000
+    PLANNER_QUESTION_TIMEOUT_SECONDS: float = 43200.0
 
     STARTER_REPO_URL: str = "https://github.com/Sibsankar-de/easeinv.git"
     STARTER_TEMPLATE_DIR: str = "store_web_builder_template_01"

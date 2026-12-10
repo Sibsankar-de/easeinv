@@ -21,6 +21,34 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
 }
 
 
+def build_read_file_command(
+    safe_path: str,
+    start_line: int | None = None,
+    end_line: int | None = None,
+) -> list[str]:
+    if start_line is not None and start_line < 1:
+        raise ValueError("start_line must be >= 1.")
+    if end_line is not None and end_line < 1:
+        raise ValueError("end_line must be >= 1.")
+    if start_line is not None and end_line is not None and end_line < start_line:
+        raise ValueError("end_line must be >= start_line.")
+
+    if start_line is not None and end_line is not None:
+        read_cmd = f'sed -n "{start_line},{end_line}p" -- "$1"'
+    elif start_line is not None:
+        read_cmd = f'sed -n "{start_line},\\$p" -- "$1"'
+    elif end_line is not None:
+        read_cmd = f'sed -n "1,{end_line}p" -- "$1"'
+    else:
+        read_cmd = 'cat -- "$1"'
+
+    script = (
+        'if [ ! -f "$1" ]; then echo "File does not exist: $1" >&2; exit 1; fi; '
+        f"{read_cmd}"
+    )
+    return ["bash", "-c", script, "_", safe_path]
+
+
 class ReadFileTool(CommandTool):
     name: ToolName = ToolName.READ_FILE
     description: str = TOOL_DESCRIPTIONS["description"]
@@ -45,27 +73,8 @@ class ReadFileTool(CommandTool):
         ] = None,
     ) -> ToolCallResult:
         safe_path = self.validate_relative_path(path, allow_dot=False)
-
-        if start_line is not None and start_line < 1:
-            raise ValueError("start_line must be >= 1.")
-        if end_line is not None and end_line < 1:
-            raise ValueError("end_line must be >= 1.")
-        if start_line is not None and end_line is not None and end_line < start_line:
-            raise ValueError("end_line must be >= start_line.")
-
-        if start_line is not None and end_line is not None:
-            read_cmd = f'sed -n "{start_line},{end_line}p" -- "$1"'
-        elif start_line is not None:
-            read_cmd = f'sed -n "{start_line},\\$p" -- "$1"'
-        elif end_line is not None:
-            read_cmd = f'sed -n "1,{end_line}p" -- "$1"'
-        else:
-            read_cmd = 'cat -- "$1"'
-
-        script = (
-            'if [ ! -f "$1" ]; then echo "File does not exist: $1" >&2; exit 1; fi; '
-            f"{read_cmd}"
+        command = build_read_file_command(
+            safe_path, start_line=start_line, end_line=end_line
         )
-        command = ["bash", "-c", script, "_", safe_path]
         result = await self.execute_checked(command, cwd=cwd)
         return ToolCallResult(result=result.stdout)

@@ -14,10 +14,12 @@ from botocore.client import BaseClient
 from pydantic import ValidationError
 
 from src.agent_manager.event_streamer import EventStreamer, RabbitMQEventPublisher
+from src.agent_manager.schemas import QuestionAnswerEvent
 from src.config.rabbitmq import RabbitMQConfig, get_rabbitmq_config
 from src.config.s3 import get_s3_client
 from src.schemas.job import Job, JobType
 from src.services.command_execution import CommandExecutionManager
+from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings, settings
 from src.utils.logger import get_logger
 from src.workers.base import BaseJobWorker
@@ -43,6 +45,7 @@ class JobManager:
         worker_factory: Callable[[JobType], BaseJobWorker] | None = None,
         worker_map: dict[JobType, type[BaseJobWorker]] | None = None,
         app_settings: Settings = settings,
+        user_interaction_manager: UserInteractionManager | None = None,
     ) -> None:
         self.rabbitmq_config: RabbitMQConfig = (
             rabbitmq_config if rabbitmq_config is not None else get_rabbitmq_config()
@@ -54,13 +57,20 @@ class JobManager:
             worker_map if worker_map is not None else self.WORKER_MAP.copy()
         )
         self.settings: Settings = app_settings
+        self.user_interaction_manager: UserInteractionManager = (
+            user_interaction_manager
+            if user_interaction_manager is not None
+            else UserInteractionManager()
+        )
 
         self.connection: AbstractRobustConnection | None = None
         self.channel: AbstractRobustChannel | None = None
         self.main_queue: AbstractQueue | None = None
         self.event_stream_queue: AbstractQueue | None = None
+        self.user_event_queue: AbstractQueue | None = None
         self.event_streamer: EventStreamer | None = None
         self.consumer_tag: str | None = None
+        self.user_event_consumer_tag: str | None = None
         self._active_tasks: set[asyncio.Task[None]] = set()
         self._is_running: bool = False
 
@@ -74,14 +84,21 @@ class JobManager:
         self.event_stream_queue = await self.rabbitmq_config.declare_event_stream_queue(
             self.channel
         )
+        self.user_event_queue = await self.rabbitmq_config.declare_user_event_queue(
+            self.channel
+        )
         self.event_streamer = EventStreamer(
             publisher=RabbitMQEventPublisher(self.channel),
             queue_name=self.rabbitmq_config.event_stream_queue_name,
         )
         self.consumer_tag = await main_queue.consume(self._on_message)
+        self.user_event_consumer_tag = await self.user_event_queue.consume(
+            self._on_user_event_message
+        )
         self._is_running = True
         logger.info(
-            f"JobManager started listening on queue {self.rabbitmq_config.job_queue_name}"
+            f"JobManager started listening on queue {self.rabbitmq_config.job_queue_name} "
+            f"and user event queue {self.rabbitmq_config.user_event_queue_name}"
         )
 
     async def stop(self) -> None:
@@ -93,6 +110,14 @@ class JobManager:
             except Exception as error:
                 logger.warning(
                     f"Error cancelling consumer tag {self.consumer_tag}: {error}"
+                )
+
+        if self.user_event_consumer_tag and self.user_event_queue:
+            try:
+                await self.user_event_queue.cancel(self.user_event_consumer_tag)
+            except Exception as error:
+                logger.warning(
+                    f"Error cancelling user event consumer tag {self.user_event_consumer_tag}: {error}"
                 )
 
         if self._active_tasks:
@@ -112,6 +137,17 @@ class JobManager:
         task: asyncio.Task[None] = asyncio.create_task(self._process_message(message))
         self._active_tasks.add(task)
         task.add_done_callback(self._active_tasks.discard)
+
+    async def _on_user_event_message(self, message: AbstractIncomingMessage) -> None:
+        try:
+            raw_body = message.body.decode("utf-8")
+            data = json.loads(raw_body)
+            event = QuestionAnswerEvent.model_validate(data)
+            self.user_interaction_manager.resolve_answer(event)
+        except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as err:
+            logger.warning(f"Invalid user event payload: {err}")
+        finally:
+            await message.ack()
 
     async def _process_message(self, message: AbstractIncomingMessage) -> None:
         try:
@@ -194,6 +230,7 @@ class JobManager:
                 s3_client=client,
                 app_settings=self.settings,
                 event_streamer=self.event_streamer,
+                user_interaction_manager=self.user_interaction_manager,
             )
 
         try:

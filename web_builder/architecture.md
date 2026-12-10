@@ -36,8 +36,8 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 ### Message Broker (RabbitMQ)
 - **Service:** RabbitMQ AMQP broker running with management plugin (`rabbitmq:3-management`).
 - **SDK:** `aio-pika` (asynchronous AMQP 0-9-1 client).
-- **Configuration Layer:** `src/config/rabbitmq.py` provides `RabbitMQConfig` (implementing `RabbitMQConnectionProvider` protocol) and client factory functions (`get_rabbitmq_config`). `declare_event_stream_queue(channel)` declares the durable outbound `EVENT_STREAM_QUEUE` (`event-stream-queue`).
-- **Settings:** Configured via `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, and `RABBITMQ_PASSWORD` (which automatically compute `RABBITMQ_CONNECTION_URI`), `WEB_BUILDER_JOB_QUEUE`, `EVENT_STREAM_QUEUE`, and `RABBITMQ_RETRY_DELAY_MS` in `src/settings.py`.
+- **Configuration Layer:** `src/config/rabbitmq.py` provides `RabbitMQConfig` (implementing `RabbitMQConnectionProvider` protocol) and client factory functions (`get_rabbitmq_config`). `declare_event_stream_queue(channel)` declares the durable outbound `EVENT_STREAM_QUEUE` (`event-stream-queue`), and `declare_user_event_queue(channel)` declares the durable inbound `USER_EVENT_QUEUE` (`user-event-queue`).
+- **Settings:** Configured via `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, and `RABBITMQ_PASSWORD` (which automatically compute `RABBITMQ_CONNECTION_URI`), `WEB_BUILDER_JOB_QUEUE`, `EVENT_STREAM_QUEUE`, `USER_EVENT_QUEUE`, `RABBITMQ_RETRY_DELAY_MS`, and `PLANNER_QUESTION_TIMEOUT_SECONDS` in `src/settings.py`.
 
 ---
 
@@ -77,9 +77,10 @@ Each logical queue asserts a 3-queue topology with dead-letter exchange (DLX) ro
 - `JobPayload`: DTO carrying user prompt and context.
 - `Job`: Envelope DTO containing `job_id`, `store_id`, `type`, `retry_count`, `max_retries`, `expiry`, and `payload`.
 
-### Job Manager (`src/services/job_manager.py`)
-- Service entrypoint and consumer listening to `WEB_BUILDER_JOB_QUEUE`.
+### Job Manager (`src/services/job_manager.py`) & User Interaction (`src/services/user_interaction.py`)
+- Service entrypoint and consumer listening to `WEB_BUILDER_JOB_QUEUE` and `USER_EVENT_QUEUE`.
 - Spawns worker execution asynchronously in the Python event loop (`asyncio.create_task`) without blocking consumer throughput.
+- Routes inbound `QuestionAnswerEvent` messages from `USER_EVENT_QUEUE` by `job_id` to `UserInteractionManager`, resolving pending planner question waiters.
 - Enforces payload validation, expiration checks, and programmatic retry management before routing to the retry queue or DLQ.
 - **Worker Map Resolution (`WORKER_MAP`):** Uses an extensible registry mapping `JobType` to `BaseJobWorker` classes (`dict[JobType, type[BaseJobWorker]]`). Workers are looked up by type and instantiated via dependency injection (`_instantiate_worker`), adhering to the Open/Closed Principle (OCP) without procedural branching.
 - Integrated into FastAPI application lifecycle (`src/app.py`).
@@ -129,6 +130,7 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 ### Planner (`src/agent_manager/planner.py`)
 `Planner` coordinates workflow generation using `OpenRouterLLM.invoke_loop` with structured output (`WorkflowPlan`):
 - **Input:** Contexts (`design.md`, `changelog.md`, `architecture.md`, `agent-guidelines.md`) embedded in the system prompt alongside linear graph rules, and the starter user request (`prompt`) in the human prompt.
+- **Question Interruption (`AskQuestionsTool`):** Only `Planner` receives `AskQuestionsTool` (`src/tools/ask_questions.py`), allowing it to ask all clarifying questions in a single batch once per planning run. It registers a `job_id` waiter in `UserInteractionManager`, streams a `QuestionnaireEvent`, waits up to `PLANNER_QUESTION_TIMEOUT_SECONDS` for a `QuestionAnswerEvent`, and falls back to each question's recommended option (`options[0]`) on timeout.
 - **Loop Execution:** Delegates to `OpenRouterLLM.invoke_loop(...)` supporting tool calling and automatic conclusion parsing.
 - **Output:** Returns a `PlanResult` containing both:
   1. `graph`: A LangGraph `StateGraph` with a dynamically typed state schema (all context keys → `str`), connected sequentially `START → node_0 → … → node_N → END`.
@@ -156,10 +158,11 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 ### Event Streaming (`src/agent_manager/event_streamer.py`)
 - `EventStreamPublisher`: Protocol defining `async def publish(queue_name, payload)` for decoupling event emission from the message broker.
 - `RabbitMQEventPublisher`: Implements `EventStreamPublisher` over an `aio-pika` channel (`default_exchange.publish`), publishing persistent JSON payloads to `event-stream-queue`.
-- `EventStreamer`: Serializes and emits five event types to `EVENT_STREAM_QUEUE` (logging warnings on broker errors without failing the active job):
+- `EventStreamer`: Serializes and emits six event types to `EVENT_STREAM_QUEUE` (logging warnings on broker errors without failing the active job):
   - `task_event` (`TaskEvent`): Emitted on task state transitions and task-scoped worker tool calls, carrying `job_id`, `task_id`, `agent_id`, and `task_list` (`id`, `name`, `state`, `action_log`).
   - `action_event` (`ActionEvent`): Emitted for tool calls by non-tasking agents outside the planned graph (e.g., `VerificationManager`, `Planner`, `ResultManager`), carrying `job_id`, `agent_id`, `stage`, and `action_log`.
   - `message_event` (`MessageEvent`): Emitted for non-task status messages (used by `ResultManager` after finalizing documentation and git commits).
+  - `questionnaire_event` (`QuestionnaireEvent`): Emitted by `AskQuestionsTool` during planning interruption, carrying `job_id`, `questionnaire_id`, `stage`, `agent_id`, `questions` (`QuestionItem` list with `options[0]` recommended), and `timeout_seconds`.
   - `end_event` (`EndEvent`): Emitted by `AgentManager` upon job completion.
   - `error_event` (`ErrorEvent`): Emitted upon job run, task, or action failure.
 
@@ -252,7 +255,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
 
 ### Tool Registry & Tool Abstraction Layer
 - **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager`, resolving `store_id` from bound instance state or the async `ContextVar` execution context (`set_current_store_id`/`store_execution_context`) so `store_id` is never exposed as an LLM tool parameter, and enforcing working-directory-relative path validation.
-- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`).
+- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`).
 - **Registry:** `src/mcp/registry.py` defines `TOOLS_MAP` mapping each `ToolName` to its tool implementation, tool lookup utilities, and `register_tools(...)` to expose tools via FastMCP.
 - **Implementations:**
   - `src/tools/web_search.py`: `WebSearchTool` uses Exa API client to search the web.
@@ -261,6 +264,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/create_file_or_folder.py`: `CreateFileOrFolderTool` creates files or directories inside the store working directory via `CommandExecutionManager`.
   - `src/tools/remove_file.py`: `RemoveFileTool` removes files or directories inside the store working directory via `CommandExecutionManager`.
   - `src/tools/read_file.py`: `ReadFileTool` reads file contents (full or line-sliced) inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/read_files.py`: `ReadFilesTool` reads multiple files in a single call and returns a list of `{path, content}` entries (with per-file `error` on read failure).
   - `src/tools/update_file.py`: `UpdateFileTool` updates existing files via exact text replacement or full overwrite inside the store working directory via `CommandExecutionManager`.
   - `src/tools/get_dir_tree.py`: `GetDirTreeTool` executes `tree` inside the store working directory with depth, hidden-file, directory-only, and exclusion controls.
   - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
