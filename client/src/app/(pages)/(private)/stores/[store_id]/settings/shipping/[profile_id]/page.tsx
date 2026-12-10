@@ -11,9 +11,7 @@ export const metadata: Metadata = {
 export default function ManageShippingProfilePage() {
   return (
     <StorePageContainer>
-      <div className="max-w-5xl mx-auto">
-        <ShippingProfileDetailsView />
-      </div>
+      <ShippingProfileDetailsView />
     </StorePageContainer>
   );
 }

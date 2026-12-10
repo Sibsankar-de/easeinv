@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { PanelLeft } from "lucide-react";
 import { AppLogo, AppLogoFull } from "@/components/ui/app-logo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SidebarHeader, useSidebar } from "@/components/ui/sidebar";
 
-/**
- * Sidebar header: brand logo + collapse toggle (design.md §4.1).
- * Expanded → full logo with a collapse button on the right.
- * Collapsed (icon rail) → app mark that turns into an expand button on hover.
- */
-export function SidebarBrand({ href = "/profile" }: { href?: string }) {
+export function SidebarBrand({
+  href = "/profile",
+  badge,
+}: {
+  href?: string;
+  badge?: string;
+}) {
   const { state, isMobile, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
 
@@ -37,10 +39,18 @@ export function SidebarBrand({ href = "/profile" }: { href?: string }) {
         <>
           <Link
             href={href}
-            aria-label="EaseInv home"
-            className="inline-flex items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            aria-label={badge ? `EaseInv ${badge}` : "EaseInv home"}
+            className="inline-flex items-center gap-1.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <AppLogoFull size={112} />
+            {badge && (
+              <Badge
+                variant="primary"
+                className="h-4 px-1.5 text-[10px] font-semibold"
+              >
+                {badge}
+              </Badge>
+            )}
           </Link>
           <Button
             variant="ghost"

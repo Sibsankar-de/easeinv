@@ -1,3 +1,5 @@
+import { ProductStockStatus } from "./productDto";
+
 export enum ShippingZoneType {
   COUNTRY = "COUNTRY",
   STATE = "STATE",
@@ -35,6 +37,18 @@ export interface ShippingZoneDto {
   updatedAt: string;
 }
 
+export interface ShippingProfileProductDto {
+  id: string;
+  name: string;
+  sku: string;
+  buyingPricePerQuantity: number;
+  totalStock: number;
+  stockUnit: string;
+  stockStatus: ProductStockStatus;
+  thumbnailUrl: string | null;
+  assignedAt: string;
+}
+
 export interface ShippingProfileDto {
   id: string;
   storeId: string;
@@ -45,6 +59,7 @@ export interface ShippingProfileDto {
   fallbackRate: number;
   zones: ShippingZoneDto[];
   rules: ShippingRuleDto[];
+  products?: ShippingProfileProductDto[];
   createdAt: string;
   updatedAt: string;
 }
@@ -59,6 +74,7 @@ export interface ShippingProfileSummaryDto {
   fallbackRate: number;
   zoneCount: number;
   ruleCount: number;
+  productCount?: number;
   createdAt: string;
   updatedAt: string;
 }

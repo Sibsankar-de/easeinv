@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, Copy, KeyRound, Send } from "lucide-react";
+import { ArrowRight, Check, Copy, KeyRound } from "lucide-react";
 import { ApiKeyInput } from "./ApiKeyInput";
 import { CollectionAccordion } from "./CollectionAccordion";
 import { MethodBadge } from "./MethodBadge";
@@ -274,8 +274,8 @@ export function InteractiveApiDocs() {
                   : "Send request (Ctrl + Enter)"
               }
             >
-              <Send />
               Send
+              <ArrowRight />
             </Button>
           </div>
 

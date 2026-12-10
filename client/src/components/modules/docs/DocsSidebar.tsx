@@ -39,7 +39,7 @@ export function DocsSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarBrand href="/" />
+      <SidebarBrand href="/" badge="Docs" />
 
       <SidebarContent>
         <SidebarGroup>

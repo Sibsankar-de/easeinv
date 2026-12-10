@@ -1,41 +1,73 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch } from "@/store/store";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import {
-  fetchShippingProfileByIdThunk,
-  selectShippingProfileState,
+  addProductsToShippingProfileThunk,
   clearCurrentShippingProfile,
+  fetchShippingProfileByIdThunk,
+  invalidateShippingProfilePages,
+  removeProductFromShippingProfileThunk,
+  selectShippingProfileState,
 } from "@/store/features/shippingProfileSlice";
-import { Card, CardHeader } from "@/components/ui/card";
+import {
+  searchProductsThunk,
+  selectInventoryState,
+} from "@/store/features/inventorySlice";
+import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PageHeading } from "@/components/ui/page-heading";
+import { MetricCard, MetricGrid } from "@/components/ui/metric-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SearchableInput } from "@/components/ui/searchable-input";
+import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import {
   ShippingRuleDto,
   ShippingRuleType,
   ShippingZoneDto,
   ShippingZoneType,
 } from "@/types/dto/shippingProfileDto";
+import { ProductDto } from "@/types/dto/productDto";
 import {
-  Truck,
-  Plus,
-  Edit2,
-  Trash2,
-  Globe,
+  StockStatusBadgeVariantMap,
+  StockStatusMap,
+} from "@/constants/productConstants";
+import { convertUnit } from "@/utils/conversion";
+import { toast } from "@/utils/toast";
+import {
+  ArrowLeft,
   DollarSign,
+  Edit2,
+  Globe,
   Layers,
-  MapPin,
   Map,
+  MapPin,
+  Package,
+  Pencil,
+  Plus,
+  Trash2,
+  Truck,
 } from "lucide-react";
 import { ShippingProfileDeleteModal } from "./modals/ShippingProfileDeleteModal";
 import { ShippingZoneModal } from "./modals/ShippingZoneModal";
 import { ShippingZoneDeleteModal } from "./modals/ShippingZoneDeleteModal";
 import { ShippingRuleModal } from "./modals/ShippingRuleModal";
 import { ShippingRuleDeleteModal } from "./modals/ShippingRuleDeleteModal";
-import { FormSkeleton } from "@/components/ui/skeleton";
 
 interface ShippingProfileDetailsViewProps {
   profileId?: string;
@@ -45,29 +77,29 @@ const getZoneTypeBadge = (type: ShippingZoneType) => {
   switch (type) {
     case ShippingZoneType.PINCODE:
       return (
-        <Badge variant="info" className="flex items-center gap-1">
-          <MapPin className="w-3 h-3" />
+        <Badge variant="info" className="gap-1">
+          <MapPin className="size-3" />
           <span>Pincode</span>
         </Badge>
       );
     case ShippingZoneType.CITY:
       return (
-        <Badge variant="info" className="flex items-center gap-1">
-          <MapPin className="w-3 h-3" />
+        <Badge variant="info" className="gap-1">
+          <MapPin className="size-3" />
           <span>City</span>
         </Badge>
       );
     case ShippingZoneType.STATE:
       return (
-        <Badge variant="secondary" className="flex items-center gap-1">
-          <Map className="w-3 h-3" />
+        <Badge variant="secondary" className="gap-1">
+          <Map className="size-3" />
           <span>State</span>
         </Badge>
       );
     case ShippingZoneType.COUNTRY:
       return (
-        <Badge variant="outline" className="flex items-center gap-1">
-          <Globe className="w-3 h-3" />
+        <Badge variant="outline" className="gap-1">
+          <Globe className="size-3" />
           <span>Country</span>
         </Badge>
       );
@@ -85,20 +117,23 @@ const getRuleTypeBadge = (type: ShippingRuleType) => {
   }
 };
 
-const getRuleRangeText = (rule: ShippingRuleDto): string => {
+const getRuleRangeText = (
+  rule: ShippingRuleDto,
+  currencySymbol: string,
+): string => {
   if (rule.type === ShippingRuleType.FLAT) {
     return "All orders";
   }
   const min = rule.minValue ?? 0;
   if (rule.type === ShippingRuleType.PRICE_BASED) {
     return rule.maxValue !== null
-      ? `₹${min} – ₹${rule.maxValue}`
-      : `₹${min} and above (∞)`;
+      ? `${currencySymbol}${min} – ${currencySymbol}${rule.maxValue}`
+      : `${currencySymbol}${min} and above`;
   }
   if (rule.type === ShippingRuleType.WEIGHT_BASED) {
     return rule.maxValue !== null
       ? `${min} – ${rule.maxValue}`
-      : `${min} and above (∞)`;
+      : `${min} and above`;
   }
   return "All orders";
 };
@@ -113,7 +148,18 @@ export const ShippingProfileDetailsView: React.FC<
   const {
     data: { currentProfile },
     getStatus,
+    productActionStatus,
   } = useSelector(selectShippingProfileState);
+  const { searchStatus } = useSelector(selectInventoryState);
+  const {
+    data: { currencySymbol, storeSettings },
+  } = useSelector(selectCurrentStoreState);
+
+  // Product search state
+  const [productQuery, setProductQuery] = useState("");
+  const [productSearchResults, setProductSearchResults] = useState<
+    ProductDto[]
+  >([]);
 
   // Modal states
   const [isDeleteProfileOpen, setIsDeleteProfileOpen] = useState(false);
@@ -152,11 +198,70 @@ export const ShippingProfileDetailsView: React.FC<
     return () => {
       dispatch(clearCurrentShippingProfile());
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeId, profileId]);
+
+  const assignedProducts = useMemo(
+    () => currentProfile?.products ?? [],
+    [currentProfile?.products],
+  );
+
+  const assignedProductIds = useMemo(
+    () => new Set(assignedProducts.map((p) => p.id)),
+    [assignedProducts],
+  );
+
+  const availableSearchResults = useMemo(
+    () => productSearchResults.filter((p) => !assignedProductIds.has(p.id)),
+    [productSearchResults, assignedProductIds],
+  );
+
+  const handleSearchProducts = (query: string) => {
+    if (!storeId || query.trim().length < 2) return;
+    dispatch(searchProductsThunk({ storeId, query }))
+      .unwrap()
+      .then((res: ProductDto[]) => {
+        setProductSearchResults(res || []);
+      });
+  };
+
+  const handleAddProduct = (product: ProductDto) => {
+    if (!storeId || !currentProfile) return;
+    setProductQuery("");
+    setProductSearchResults([]);
+    dispatch(
+      addProductsToShippingProfileThunk({
+        storeId,
+        profileId: currentProfile.id,
+        productIds: [product.id],
+      }),
+    )
+      .unwrap()
+      .then(() => {
+        toast.success(`${product.name} added to shipping profile`);
+        dispatch(invalidateShippingProfilePages());
+      });
+  };
+
+  const handleRemoveProduct = (productId: string, productName: string) => {
+    if (!storeId || !currentProfile) return;
+    dispatch(
+      removeProductFromShippingProfileThunk({
+        storeId,
+        profileId: currentProfile.id,
+        productId,
+      }),
+    )
+      .unwrap()
+      .then(() => {
+        toast.success(`${productName} removed from shipping profile`);
+        dispatch(invalidateShippingProfilePages());
+      });
+  };
 
   if (getStatus === "loading" && !currentProfile) {
     return (
-      <div className="space-y-6 max-w-5xl">
+      <div className="space-y-6">
         <FormSkeleton rows={4} />
       </div>
     );
@@ -164,15 +269,20 @@ export const ShippingProfileDetailsView: React.FC<
 
   if (!currentProfile) {
     return (
-      <div className="text-center py-12 space-y-4">
-        <p className="text-muted-foreground">Shipping profile not found.</p>
-        <Button
-          variant="outline"
-          onClick={() => navigate("/settings/shipping")}
-        >
-          Back to Shipping Profiles
-        </Button>
-      </div>
+      <EmptyState
+        icon={<Truck className="size-8 text-muted-foreground" />}
+        title="Shipping profile not found"
+        description="The shipping profile you are looking for does not exist or has been removed."
+        action={
+          <Button
+            variant="outline"
+            onClick={() => navigate("/settings/shipping")}
+          >
+            <ArrowLeft className="size-4" />
+            Back to Shipping Profiles
+          </Button>
+        }
+      />
     );
   }
 
@@ -181,6 +291,8 @@ export const ShippingProfileDetailsView: React.FC<
     (sum, z) => sum + (z.rules?.length || 0),
     0,
   );
+  const totalRules = profile.rules.length + totalZoneRules;
+  const isProductMutating = productActionStatus === "loading";
 
   const renderRulesTable = (
     rules: ShippingRuleDto[],
@@ -188,52 +300,48 @@ export const ShippingProfileDetailsView: React.FC<
   ) => {
     if (!rules || rules.length === 0) {
       return (
-        <div className="text-center py-6 border border-dashed border-border rounded-lg text-sm text-muted-foreground">
+        <div className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">
           No rate rules defined yet.
         </div>
       );
     }
 
     return (
-      <div className="overflow-x-auto border border-border rounded-lg">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-muted/50 text-muted-foreground text-xs font-semibold uppercase tracking-wider border-b border-border">
-            <tr>
-              <th className="py-2.5 px-3">Rule Name</th>
-              <th className="py-2.5 px-3">Condition Type</th>
-              <th className="py-2.5 px-3">Range / Bracket</th>
-              <th className="py-2.5 px-3">Shipping Fee</th>
-              <th className="py-2.5 px-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border bg-card">
+      <div className="overflow-hidden rounded-lg border border-border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead>Rule Name</TableHead>
+              <TableHead>Condition Type</TableHead>
+              <TableHead>Range / Bracket</TableHead>
+              <TableHead>Shipping Fee</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rules.map((rule) => (
-              <tr
-                key={rule.id}
-                className="hover:bg-muted/50 transition-colors"
-              >
-                <td className="py-2.5 px-3 font-medium text-foreground">
+              <TableRow key={rule.id}>
+                <TableCell className="font-medium text-foreground">
                   {rule.name}
-                </td>
-                <td className="py-2.5 px-3 font-medium text-foreground">
-                  {getRuleTypeBadge(rule.type)}
-                </td>
-                <td className="py-2.5 px-3 text-foreground/80">
-                  {getRuleRangeText(rule)}
-                </td>
-                <td className="py-2.5 px-3 font-semibold text-foreground">
+                </TableCell>
+                <TableCell>{getRuleTypeBadge(rule.type)}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {getRuleRangeText(rule, currencySymbol)}
+                </TableCell>
+                <TableCell className="font-semibold tabular-nums">
                   {rule.rate === 0 ? (
-                    <span className="text-success">FREE</span>
+                    <Badge variant="success">FREE</Badge>
                   ) : (
-                    `₹${rule.rate.toFixed(2)}`
+                    `${currencySymbol}${rule.rate.toFixed(2)}`
                   )}
-                </td>
-                <td className="py-2.5 px-3 text-right">
+                </TableCell>
+                <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1.5">
                     <Button
                       variant="outline"
-                      className="p-1.5 text-muted-foreground hover:text-foreground"
+                      size="icon-sm"
                       tooltip="Edit Rule"
+                      aria-label={`Edit ${rule.name}`}
                       onClick={() =>
                         setRuleModalState({
                           open: true,
@@ -246,227 +354,321 @@ export const ShippingProfileDetailsView: React.FC<
                         })
                       }
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
+                      <Edit2 className="size-3.5" />
                     </Button>
                     <Button
                       variant="danger"
-                      className="p-1.5"
+                      size="icon-sm"
                       tooltip="Delete Rule"
+                      aria-label={`Delete ${rule.name}`}
                       onClick={() => setDeleteRuleState({ open: true, rule })}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="size-3.5" />
                     </Button>
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     );
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
-      {/* Profile Header Card */}
-      <Card className="block space-y-5 p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-              <Truck className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl font-bold text-foreground">
-                  {profile.name}
-                </h1>
-                {profile.isDefault && <Badge variant="primary">Default</Badge>}
-                <Badge variant={profile.isActive ? "success" : "outline"}>
-                  {profile.isActive ? "Active" : "Inactive"}
-                </Badge>
-              </div>
-              {profile.description && (
-                <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-                  {profile.description}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
+    <div className="space-y-6">
+      <PageHeading
+        title={profile.name}
+        description={
+          profile.description ||
+          "Manage delivery zones, rate rules, and assigned products for this profile."
+        }
+        meta={
+          <>
+            {profile.isDefault && <Badge variant="primary">Default</Badge>}
+            <Badge variant={profile.isActive ? "success" : "secondary"}>
+              {profile.isActive ? "Active" : "Inactive"}
+            </Badge>
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="outline"
               onClick={() => navigate(`/settings/shipping/${profile.id}/edit`)}
-              className="flex items-center gap-1.5"
             >
-              <Edit2 className="w-4 h-4" />
-              <span>Edit Profile</span>
+              <Pencil className="size-4" />
+              Edit Profile
             </Button>
             <Button
               variant="danger"
               onClick={() => setIsDeleteProfileOpen(true)}
-              className="flex items-center gap-1.5"
             >
-              <Trash2 className="w-4 h-4" />
-              <span>Delete</span>
+              <Trash2 className="size-4" />
+              Delete
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* Quick Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border">
-          <div className="p-3.5 bg-muted/50 rounded-xl flex items-center gap-3">
-            <div className="p-2 bg-info/10 text-info rounded-lg">
-              <Globe className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Delivery Zones
-              </p>
-              <p className="text-lg font-bold text-foreground">
-                {profile.zones.length}
-              </p>
-            </div>
+      <MetricGrid columns={4}>
+        <MetricCard
+          label="Delivery Zones"
+          value={String(profile.zones.length)}
+          helper="Configured regions & postal codes"
+          icon={Globe}
+          tone="info"
+        />
+        <MetricCard
+          label="Rate Rules"
+          value={String(totalRules)}
+          helper={`${profile.rules.length} general · ${totalZoneRules} zone rules`}
+          icon={Layers}
+          tone="primary"
+        />
+        <MetricCard
+          label="Assigned Products"
+          value={String(assignedProducts.length)}
+          helper="Products using this profile"
+          icon={Package}
+          tone="success"
+        />
+        <MetricCard
+          label="Fallback Rate"
+          value={`${currencySymbol}${profile.fallbackRate.toFixed(2)}`}
+          helper="Applied when no rule matches"
+          icon={Truck}
+          tone="warning"
+        />
+      </MetricGrid>
+
+      {/* Products Section */}
+      <Card>
+        <CardHeader
+          className="px-5"
+          icon={<Package />}
+          title="Products"
+          description="Add or remove products covered by this shipping profile."
+          action={
+            <Badge variant="secondary" className="tabular-nums">
+              {assignedProducts.length} product
+              {assignedProducts.length === 1 ? "" : "s"}
+            </Badge>
+          }
+        />
+        <CardContent className="space-y-4 px-5">
+          <div className="max-w-md">
+            <SearchableInput
+              items={availableSearchResults}
+              value={productQuery}
+              placeholder="Search products by name, SKU, or barcode to add..."
+              minCharsToSearch={2}
+              trimQuery
+              isLoading={searchStatus === "loading" || isProductMutating}
+              onSearch={handleSearchProducts}
+              onChange={setProductQuery}
+              getLabel={(p) => p.name}
+              onSelect={handleAddProduct}
+              closeOnEmpty={false}
+            >
+              {(items) =>
+                items.map((p, idx) => (
+                  <SelectableItem
+                    key={p.id}
+                    item={p}
+                    index={idx}
+                    className="flex items-center justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {p.name}
+                      </p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        SKU {p.sku}
+                      </p>
+                    </div>
+                    <Badge variant={StockStatusBadgeVariantMap[p.stockStatus]}>
+                      {StockStatusMap[p.stockStatus]}
+                    </Badge>
+                  </SelectableItem>
+                ))
+              }
+            </SearchableInput>
           </div>
 
-          <div className="p-3.5 bg-muted/50 rounded-xl flex items-center gap-3">
-            <div className="p-2 bg-primary/10 text-primary rounded-lg">
-              <DollarSign className="w-5 h-5" />
+          {assignedProducts.length === 0 ? (
+            <EmptyState
+              icon={<Package className="size-7 text-muted-foreground" />}
+              title="No products assigned"
+              description="Search above to assign products to this shipping profile."
+            />
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead>Product</TableHead>
+                    <TableHead>SKU</TableHead>
+                    <TableHead>Buying Price</TableHead>
+                    <TableHead>Stock</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {assignedProducts.map((product) => (
+                    <TableRow key={product.id}>
+                      <TableCell>
+                        <Link
+                          href={`/stores/${storeId}/inventory/product/${product.id}/edit`}
+                          className="flex items-center gap-3 font-medium text-foreground hover:text-primary"
+                        >
+                          <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                            {product.thumbnailUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={product.thumbnailUrl}
+                                alt={product.name}
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              <Package className="size-4 text-muted-foreground" />
+                            )}
+                          </div>
+                          <span className="truncate">{product.name}</span>
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {product.sku}
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {currencySymbol}
+                        {product.buyingPricePerQuantity.toFixed(2)} /{" "}
+                        {convertUnit(
+                          product.stockUnit,
+                          storeSettings.customUnits,
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={
+                              StockStatusBadgeVariantMap[product.stockStatus]
+                            }
+                          >
+                            {StockStatusMap[product.stockStatus]}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {product.totalStock}{" "}
+                            {convertUnit(
+                              product.stockUnit,
+                              storeSettings.customUnits,
+                            )}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="danger"
+                          size="icon-sm"
+                          disabled={isProductMutating}
+                          tooltip="Remove from profile"
+                          aria-label={`Remove ${product.name}`}
+                          onClick={() =>
+                            handleRemoveProduct(product.id, product.name)
+                          }
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Zone Specific Rules
-              </p>
-              <p className="text-lg font-bold text-foreground">
-                {totalZoneRules}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-muted/50 rounded-xl flex items-center gap-3">
-            <div className="p-2 bg-success/10 text-success rounded-lg">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Default Rate Rules
-              </p>
-              <p className="text-lg font-bold text-foreground">
-                {profile.rules.length}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-muted/50 rounded-xl flex items-center gap-3">
-            <div className="p-2 bg-warning/10 text-warning rounded-lg">
-              <Truck className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Fallback Rate</p>
-              <p className="text-lg font-bold text-foreground">
-                ₹{profile.fallbackRate.toFixed(2)}
-              </p>
-            </div>
-          </div>
-        </div>
+          )}
+        </CardContent>
       </Card>
 
-      {/* Section 1: General Rates */}
-      <Card className="block space-y-5 p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-          <div className="flex items-center gap-2 text-foreground font-semibold">
-            <DollarSign className="w-5 h-5 text-primary" />
-            <div>
-              <h2 className="text-base font-semibold">
-                General Shipping Rates
-              </h2>
-              <p className="text-xs text-muted-foreground font-normal mt-0.5">
-                Standard rates applied when an order destination does not match
-                a specific zone or zone rate bracket
-              </p>
-            </div>
-          </div>
-
-          <Button
-            onClick={() =>
-              setRuleModalState({
-                open: true,
-                profileId: profile.id,
-                zoneId: null,
-                targetName: profile.name,
-                rule: null,
-              })
-            }
-            className="flex items-center gap-1.5 shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Rate Rule</span>
-          </Button>
-        </div>
-
-        <div className="pt-2">{renderRulesTable(profile.rules)}</div>
+      {/* General Shipping Rates */}
+      <Card>
+        <CardHeader
+          className="flex-wrap px-5 sm:flex-nowrap"
+          icon={<DollarSign />}
+          title="General Shipping Rates"
+          description="Standard rates applied when an order destination does not match a specific zone or zone rate bracket."
+          action={
+            <Button
+              onClick={() =>
+                setRuleModalState({
+                  open: true,
+                  profileId: profile.id,
+                  zoneId: null,
+                  targetName: profile.name,
+                  rule: null,
+                })
+              }
+            >
+              <Plus />
+              Add Rate Rule
+            </Button>
+          }
+        />
+        <CardContent className="px-5">
+          {renderRulesTable(profile.rules)}
+        </CardContent>
       </Card>
 
-      {/* Section 2: Delivery Zones */}
-      <Card className="block space-y-5 p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-          <div className="flex items-center gap-2 text-foreground font-semibold">
-            <Globe className="w-5 h-5 text-primary" />
-            <div>
-              <h2 className="text-base font-semibold">
-                Delivery Zones & Zone Rates
-              </h2>
-              <p className="text-xs text-muted-foreground font-normal mt-0.5">
-                Configure geographic zones by postal codes, state, or country
-                with customized rate brackets
-              </p>
-            </div>
-          </div>
-
-          <Button
-            onClick={() => setZoneModalState({ open: true, zone: null })}
-            className="flex items-center gap-1.5 shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Delivery Zone</span>
-          </Button>
-        </div>
-
-        <div className="pt-2">
+      {/* Delivery Zones & Zone Rates */}
+      <Card>
+        <CardHeader
+          className="flex-wrap px-5 sm:flex-nowrap"
+          icon={<Globe />}
+          title="Delivery Zones & Zone Rates"
+          description="Configure geographic zones by postal codes, city, state, or country with customized rate brackets."
+          action={
+            <Button
+              onClick={() => setZoneModalState({ open: true, zone: null })}
+            >
+              <Plus />
+              Add Delivery Zone
+            </Button>
+          }
+        />
+        <CardContent className="px-5">
           {profile.zones.length === 0 ? (
-            <div className="text-center py-10 border border-dashed border-border rounded-xl space-y-2">
-              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground/80">
-                <Globe className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground/80">
-                  No Delivery Zones Added
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Add zones to target specific delivery postal codes, states, or
-                  countries.
-                </p>
-              </div>
-            </div>
+            <EmptyState
+              icon={<Globe className="size-7 text-muted-foreground" />}
+              title="No delivery zones added"
+              description="Add zones to target specific delivery postal codes, cities, states, or countries."
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => setZoneModalState({ open: true, zone: null })}
+                >
+                  <Plus />
+                  Add Delivery Zone
+                </Button>
+              }
+            />
           ) : (
             <div className="space-y-4">
               {profile.zones.map((zone) => (
                 <div
                   key={zone.id}
-                  className="p-4 bg-muted/50 rounded-xl border border-border space-y-3"
+                  className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-foreground text-sm">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
                         {zone.name}
                       </span>
                       {getZoneTypeBadge(zone.type)}
-                      <span className="text-xs bg-card px-2 py-0.5 rounded border border-border text-muted-foreground font-mono">
+                      <Badge variant="outline" className="font-mono text-xs">
                         Code: {zone.code}
-                      </span>
+                      </Badge>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <Button
                         variant="outline"
                         onClick={() =>
@@ -478,39 +680,37 @@ export const ShippingProfileDetailsView: React.FC<
                             rule: null,
                           })
                         }
-                        className="flex items-center gap-1.5"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Rule</span>
+                        <Plus />
+                        Add Rule
                       </Button>
                       <Button
                         variant="outline"
+                        size="icon-sm"
                         onClick={() => setZoneModalState({ open: true, zone })}
-                        className="p-2"
                         tooltip="Edit Zone"
+                        aria-label={`Edit ${zone.name}`}
                       >
-                        <Edit2 className="w-3.5 h-3.5" />
+                        <Edit2 className="size-3.5" />
                       </Button>
                       <Button
                         variant="danger"
+                        size="icon-sm"
                         onClick={() => setDeleteZoneState({ open: true, zone })}
-                        className="p-2"
                         tooltip="Delete Zone"
+                        aria-label={`Delete ${zone.name}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="size-3.5" />
                       </Button>
                     </div>
                   </div>
 
-                  {/* Zone Rules List */}
-                  <div className="pt-2">
-                    {renderRulesTable(zone.rules || [], zone)}
-                  </div>
+                  {renderRulesTable(zone.rules || [], zone)}
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </CardContent>
       </Card>
 
       {/* Modals */}

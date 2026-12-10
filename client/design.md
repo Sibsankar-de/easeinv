@@ -297,8 +297,11 @@ skeleton · spinner · switch · table · tabs · textarea · toast · toggle ·
 | `<Modal>` / `<Dialog>` | `createPortal` + `fixed inset-0` |
 | `ring-1 ring-foreground/10 rounded-xl bg-card` for surfaces | `border border-gray-200 rounded-2xl bg-white` |
 
-**Allowed exception:** identity colours that are *data* (e.g. the deterministic hue of a store
-avatar in `StoreSelector`) may use computed inline colours.
+**Allowed exceptions:**
+* Identity colours that are *data* (e.g. the deterministic hue of a store avatar in
+  `StoreSelector`) may use computed inline colours.
+* The **auth brand hero** (left panel of `/auth/*`) keeps its own indigo → purple gradient and
+  gradient headline. Don't convert it to tokens.
 | `toast.success()` from `@/utils/toast` | `alert()`, ad-hoc banners |
 | `<Skeleton className="h-4 w-24" />` | spinners for whole sections |
 

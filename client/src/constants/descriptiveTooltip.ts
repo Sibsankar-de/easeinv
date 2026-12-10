@@ -15,6 +15,12 @@ const descriptiveTooltip = {
     "When enabled, an email notification will be sent to the store managers when stock falls below the threshold.",
   UNIT_GROUPS:
     "Unit groups let you sell this product in alternate units (e.g. packets or cartons) that each represent a fixed quantity of the base unit. During billing, staff can pick the group unit and the quantity will be converted to base units automatically.",
+  VARIANTS:
+    "Add up to 3 variant options such as Color, Size, or Material. Each combination generates a variant with its own price, stock, and optional image.",
+  SEO:
+    "Customize how this product appears in search engines and your storefront URL. Defaults are automatically populated from your product details.",
+  SHIPPING:
+    "Assign shipping profiles to control delivery zones and shipping rates, or allow delivery to all locations.",
 };
 
 export default descriptiveTooltip;
