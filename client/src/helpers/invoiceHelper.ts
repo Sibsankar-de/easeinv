@@ -1,6 +1,7 @@
 import {
   BillItemType,
   CreateInvoiceDto,
+  InvoicePaymentMethod,
   InvoiceStatus,
 } from "@/types/dto/invoiceDto";
 
@@ -22,6 +23,9 @@ export type InvoiceFormState = {
   paidAmount: number;
   roundupTotal?: boolean;
   note?: string;
+  paymentMethod?: InvoicePaymentMethod | null;
+  paymentReference?: string | null;
+  paymentNote?: string | null;
   billItems?: BillItemType[];
   customer?: {
     id?: string;
@@ -42,13 +46,15 @@ export const transformInvoicePayload = (
   const { id, invoiceId, storeId, status, billItems, customer, ...rest } =
     payload;
 
-  const transformedItems = (billItems || []).map((item) => ({
-    productId: item.product?.id || "",
-    netQuantity: item.netQuantity,
-    totalPrice: item.totalPrice,
-    stockUnit: item.stockUnit,
-    pricePerQuantity: item.pricePerQuantity || undefined,
-  }));
+  const transformedItems = (billItems || [])
+    .filter((item) => Boolean(item.product?.id))
+    .map((item) => ({
+      productId: item.product!.id,
+      netQuantity: item.netQuantity,
+      totalPrice: item.totalPrice,
+      stockUnit: item.stockUnit,
+      pricePerQuantity: item.pricePerQuantity || undefined,
+    }));
 
   const mappedCustomer = {
     id: customer?.id || undefined,
@@ -69,6 +75,9 @@ export const transformInvoicePayload = (
     taxRate: rest.taxRate || 0,
     roundupTotal: rest.roundupTotal || false,
     note: rest.note || "",
+    paymentMethod: rest.paymentMethod ?? null,
+    paymentReference: rest.paymentReference?.trim() || null,
+    paymentNote: rest.paymentNote?.trim() || null,
     billItems: transformedItems,
     customer: mappedCustomer,
   };

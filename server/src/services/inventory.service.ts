@@ -18,7 +18,6 @@ import {
 import {
   toProductDto,
   toProductSummaryDto,
-  ProductResponseDto,
 } from "../dto/product.dto";
 import {
   prismaTransaction,
@@ -40,6 +39,7 @@ import {
   productSeoConverter,
 } from "../converters/product.converter";
 import { publishElasticsearchJob } from "./elasticsearchPublisher.service";
+import { indexProduct } from "./elasticsearch.service";
 
 export const getProducts = async (params: {
   storeId: string;
@@ -377,13 +377,7 @@ const syncProductRelationsAndIndex = async (
 
   const populated = await getPopulatedProductById(productId, tx);
 
-  void publishElasticsearchJob({
-    action: "index",
-    entity: "product",
-    id: productId,
-    storeId,
-    data: buildProductIndexDocument(populated),
-  });
+  indexProduct(populated);
 
   return populated;
 };
@@ -1001,14 +995,3 @@ export const exportProductsStream = async (
     await workbook.csv.write(res);
   }
 };
-
-export const buildProductIndexDocument = (
-  product: ProductResponseDto,
-): Record<string, unknown> => ({
-  id: product.id,
-  name: product.name,
-  sku: product.sku,
-  gtin: product.gtin,
-  shortDescription: product.shortDescription,
-  description: product.description,
-});

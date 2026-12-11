@@ -4,6 +4,7 @@ import {
   invoiceStatusList,
   invoicePaymentStatusList,
   invoicePurposeList,
+  invoicePaymentMethodList,
 } from "../enums/invoice.enum";
 import { InvoiceStatus, InvoicePurpose } from "@prisma/client";
 
@@ -36,6 +37,19 @@ export const invoiceCreateUpdateSchema = z.object({
   taxRate: z.number().optional().default(0),
   roundupTotal: z.boolean().optional().default(false),
   note: z.string().optional(),
+  paymentMethod: z.enum(invoicePaymentMethodList).optional().nullable(),
+  paymentReference: z
+    .string()
+    .trim()
+    .max(150, "Payment reference must be at most 150 characters")
+    .optional()
+    .nullable(),
+  paymentNote: z
+    .string()
+    .trim()
+    .max(500, "Payment note must be at most 500 characters")
+    .optional()
+    .nullable(),
   status: z.enum(invoiceStatusList).optional().default(InvoiceStatus.DRAFTED),
   billItems: z
     .array(billItemSchema)

@@ -26,8 +26,6 @@ export type BillCalculationsType = {
   discountAmount: number;
   discountPercent?: number;
   total: number;
-  paidAmount: number;
-  dueAmount: number;
   totalProfit: number;
   roundupTotal: boolean;
 };
@@ -35,15 +33,23 @@ export type BillCalculationsType = {
 interface BillingFormProps {
   data?: {
     items?: BillItemType[];
-    calculations?: Partial<BillCalculationsType>;
+    calculations?: Partial<BillCalculationsType> & {
+      paidAmount?: number;
+      dueAmount?: number;
+    };
   };
+  onPaidAmountChange?: (paidAmount: number) => void;
   onBillChange: (data: {
     items: BillItemType[];
     calculations: BillCalculationsType;
   }) => void;
 }
 
-export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
+export const BillingForm = ({
+  data,
+  onPaidAmountChange,
+  onBillChange,
+}: BillingFormProps) => {
   const {
     data: { storeSettings, currencySymbol },
   } = useSelector(selectCurrentStoreState);
@@ -69,11 +75,18 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
     data?.calculations?.roundupTotal ??
       (storeSettings?.roundupInvoiceTotal || false),
   );
-  const [paidAmountInput, setPaidAmountInput] = useState<number | null>(
-    data?.calculations?.paidAmount !== undefined
-      ? data.calculations.paidAmount
-      : null,
+
+  const propPaidAmount = data?.calculations?.paidAmount ?? 0;
+  const propDueAmount = data?.calculations?.dueAmount ?? 0;
+  const [paidInputStr, setPaidInputStr] = useState<string>(
+    String(propPaidAmount),
   );
+  const [prevPaidAmount, setPrevPaidAmount] = useState<number>(propPaidAmount);
+
+  if (propPaidAmount !== prevPaidAmount) {
+    setPrevPaidAmount(propPaidAmount);
+    setPaidInputStr(String(propPaidAmount));
+  }
 
   const calculations: BillCalculationsType = useMemo(() => {
     const subTotal = roundToDecimal(
@@ -91,8 +104,6 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
 
     if (roundupTotal) total = Math.round(total);
 
-    const paidAmount = paidAmountInput !== null ? paidAmountInput : total;
-    const dueAmount = roundToDecimal(Math.max(0, total - paidAmount));
     const totalProfit = subTotalProfit - discountAmount;
 
     return {
@@ -101,12 +112,10 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
       discountAmount,
       discountPercent: Number(discountPercent) || 0,
       total,
-      paidAmount,
-      dueAmount,
       totalProfit,
       roundupTotal,
     };
-  }, [items, discountPercent, roundupTotal, paidAmountInput]);
+  }, [items, discountPercent, roundupTotal]);
 
   const addItem = () => {
     setItems([
@@ -139,13 +148,11 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
 
   const handleSelectProduct = (rowId: string, product: ProductDto) => {
     setItems((prev) => {
-      // Find if another row already exists with the same productId
       const existingIndex = prev.findIndex(
         (item) => item.product?.id === product.id && item.id !== rowId,
       );
 
       if (existingIndex !== -1) {
-        // Merge into existing item: quantity + 1, keep existing unit, recalculate price
         const existingItem = prev[existingIndex];
         const newQuantity = (existingItem.netQuantity || 0) + 1;
         const currentUnit = existingItem.stockUnit || product.stockUnit;
@@ -168,7 +175,6 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
         const updatedList = [...prev];
         updatedList[existingIndex] = updatedExistingItem;
 
-        // Clear the duplicate row instead of removing it
         const currentIndex = updatedList.findIndex((item) => item.id === rowId);
         if (currentIndex !== -1) {
           updatedList[currentIndex] = {
@@ -184,7 +190,6 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
         return updatedList;
       }
 
-      // No duplicate found: update current row with 1 quantity
       const currentIndex = prev.findIndex((item) => item.id === rowId);
       if (currentIndex === -1) return prev;
 
@@ -224,7 +229,7 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
   });
 
   useEffect(() => {
-    const filteredItems = items.filter((e) => e.product?.id !== "");
+    const filteredItems = items.filter((e) => Boolean(e.product?.id));
     onBillChange({
       items: filteredItems,
       calculations,
@@ -279,7 +284,7 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
       </div>
 
       {/* Totals */}
-      <div className="flex justify-between">
+      <div className="flex flex-col sm:flex-row justify-between gap-6">
         <div className="space-y-4">
           <div>
             <Label>Discounts</Label>
@@ -303,11 +308,11 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
           </div>
         </div>
 
-        <div className="w-80">
+        <div className="w-full sm:w-80">
           <div className="space-y-3 mb-4 pb-4 border-b border-border">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Subtotal</span>
-              <span className="text-foreground">
+              <span className="text-foreground tabular-nums">
                 {currencySymbol}
                 {calculations.subTotal}
               </span>
@@ -320,7 +325,9 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
               <span className="text-muted-foreground">
                 Tax ({storeSettings?.defaultTaxRate}%)
               </span>
-              <span className="text-foreground">{currencySymbol}0</span>
+              <span className="text-foreground tabular-nums">
+                {currencySymbol}0
+              </span>
             </ConditionalDiv>
 
             <ConditionalDiv
@@ -331,7 +338,7 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
                 Discount (
                 <span className="text-success">{discountPercent}%</span>)
               </span>
-              <span className="text-success">
+              <span className="text-success tabular-nums">
                 - {currencySymbol}
                 {calculations.discountAmount}
               </span>
@@ -341,7 +348,7 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-foreground">Total</span>
-              <span className="text-foreground">
+              <span className="text-foreground tabular-nums">
                 {currencySymbol}
                 {calculations.total}
               </span>
@@ -351,19 +358,31 @@ export const BillingForm = ({ data, onBillChange }: BillingFormProps) => {
               <span>Paid Amount</span>
               <Input
                 type="number"
+                min="0"
+                step="any"
                 placeholder="0.00"
-                className="w-32"
-                inputClass="text-right"
-                value={calculations.paidAmount}
-                onValueChange={(e) => setPaidAmountInput(Number(e))}
+                className="w-32 text-right tabular-nums"
+                value={paidInputStr}
+                onValueChange={(val) => {
+                  if (val === "") {
+                    setPaidInputStr("");
+                    setPrevPaidAmount(0);
+                    onPaidAmountChange?.(0);
+                    return;
+                  }
+                  const parsed = Math.max(0, Number(val) || 0);
+                  setPaidInputStr(Number(val) < 0 ? "0" : val);
+                  setPrevPaidAmount(parsed);
+                  onPaidAmountChange?.(roundToDecimal(parsed));
+                }}
               />
             </div>
 
             <div className="flex items-center justify-between">
               <span className="text-foreground">Due Amount</span>
-              <span className="text-foreground">
+              <span className="text-foreground tabular-nums">
                 {currencySymbol}
-                {calculations.dueAmount}
+                {propDueAmount}
               </span>
             </div>
           </div>

@@ -26,6 +26,15 @@ export enum InvoicePurpose {
   ORDER = "ORDER",
 }
 
+export enum InvoicePaymentMethod {
+  CASH = "CASH",
+  UPI = "UPI",
+  CARD = "CARD",
+  BANK = "BANK",
+  CREDIT = "CREDIT",
+  OTHER = "OTHER",
+}
+
 export interface CreateInvoiceDto {
   invoiceNumber: string;
   issueDate: string | Date;
@@ -34,6 +43,9 @@ export interface CreateInvoiceDto {
   taxRate?: number;
   roundupTotal?: boolean;
   note?: string;
+  paymentMethod?: InvoicePaymentMethod | null;
+  paymentReference?: string | null;
+  paymentNote?: string | null;
   status?: InvoiceStatus;
   billItems: {
     productId: string;
@@ -82,6 +94,9 @@ export interface InvoiceDto {
   paidAmount: number;
   roundupTotal?: boolean;
   note?: string;
+  paymentMethod?: InvoicePaymentMethod | null;
+  paymentReference?: string | null;
+  paymentNote?: string | null;
   status: InvoiceStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -101,4 +116,5 @@ export interface InvoiceSummaryDto {
   dueAmount: number;
   paidAmount: number;
   status: InvoiceStatus;
+  paymentMethod?: InvoicePaymentMethod | null;
 }

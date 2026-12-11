@@ -18,6 +18,7 @@ import { Customer, Prisma } from "@prisma/client";
 import { InvoiceCustomerDto } from "../schemas/invoice.schema";
 import { toCustomerDto, toCustomerSummaryDto } from "../dto/customer.dto";
 import { publishElasticsearchJob } from "./elasticsearchPublisher.service";
+import { indexCustomer } from "./elasticsearch.service";
 
 export const getCustomers = async (params: {
   storeId: string;
@@ -139,6 +140,31 @@ export const deleteCustomer = async (storeId: string, customerId: string) => {
   });
 };
 
+const createCustomerRecord = async (
+  storeId: string,
+  customerData: {
+    name: string;
+    phoneNumber?: string | null;
+    email?: string | null;
+    address?: string | null;
+  },
+  tx: TransactionClient = prisma,
+): Promise<Customer> => {
+  const newCustomer = await tx.customer.create({
+    data: {
+      storeId,
+      name: customerData.name,
+      phoneNumber: customerData.phoneNumber,
+      email: customerData.email,
+      address: customerData.address,
+    },
+  });
+
+  indexCustomer(newCustomer);
+
+  return newCustomer;
+};
+
 export const updateCustomer = async (
   storeId: string,
   customerId: string,
@@ -163,17 +189,11 @@ export const updateCustomer = async (
     include: { invoices: true },
   });
 
-  void publishElasticsearchJob({
-    action: "index",
-    entity: "customer",
-    id: customerId,
-    storeId,
-    data: buildCustomerIndexDocument(updatedCustomer),
-  });
+  indexCustomer(updatedCustomer);
 
   const invoices = updatedCustomer.invoices;
   const dueCount = invoices.filter((inv) => inv.dueAmount > 0).length;
-  return toCustomerDto(customer, invoices.length, dueCount);
+  return toCustomerDto(updatedCustomer, invoices.length, dueCount);
 };
 
 export const createCustomer = async (
@@ -181,22 +201,11 @@ export const createCustomer = async (
   customerData: CreateCustomerDTO,
 ) =>
   prismaTransaction(async (tx) => {
-    const { name, phoneNumber, email, address } = customerData;
-    const newCust = await tx.customer.create({
-      data: { name, phoneNumber, email, address, storeId },
-    });
+    const newCust = await createCustomerRecord(storeId, customerData, tx);
 
     await tx.invoiceSummary.update({
       where: { storeId },
       data: { totalCustomers: { increment: 1 } },
-    });
-
-    void publishElasticsearchJob({
-      action: "index",
-      entity: "customer",
-      id: newCust.id,
-      storeId,
-      data: buildCustomerIndexDocument(newCust),
     });
 
     return toCustomerDto(newCust);
@@ -213,20 +222,12 @@ export const getOrCreateInvoiceCustomer = async (
 
   if (customerId) {
     resolvedCustomer = await tx.customer.findFirst({
-      where: { id: customerId },
+      where: { id: customerId, storeId },
     });
   }
 
   if (!resolvedCustomer) {
-    resolvedCustomer = await tx.customer.create({
-      data: {
-        storeId,
-        name: customer.name,
-        phoneNumber: customer.phoneNumber,
-        address: customer.address,
-        email: customer.email,
-      },
-    });
+    resolvedCustomer = await createCustomerRecord(storeId, customer, tx);
     isNew = true;
   }
 
@@ -339,13 +340,3 @@ export const exportCustomersStream = async (
     await workbook.csv.write(res);
   }
 };
-
-export const buildCustomerIndexDocument = (
-  customer: Customer,
-): Record<string, unknown> => ({
-  id: customer.id,
-  name: customer.name,
-  phoneNumber: customer.phoneNumber,
-  email: customer.email,
-  address: customer.address,
-});

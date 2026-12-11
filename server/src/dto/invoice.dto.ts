@@ -65,6 +65,9 @@ export interface InvoiceResponseDto {
   note?: string;
   status: string;
   paymentStatus: string;
+  paymentMethod?: string | null;
+  paymentReference?: string | null;
+  paymentNote?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -141,6 +144,9 @@ export const toInvoiceDto = (
     note: invoice.note || undefined,
     status: invoice.status,
     paymentStatus: invoice.paymentStatus,
+    paymentMethod: invoice.paymentMethod ?? null,
+    paymentReference: invoice.paymentReference ?? null,
+    paymentNote: invoice.paymentNote ?? null,
     createdAt: invoice.createdAt,
     updatedAt: invoice.updatedAt,
   };
@@ -158,6 +164,7 @@ export interface InvoiceSummaryResponseDto {
   paidAmount: number;
   status: string;
   paymentStatus: string;
+  paymentMethod?: string | null;
 }
 
 export const toInvoiceSummaryDto = (
@@ -175,6 +182,7 @@ export const toInvoiceSummaryDto = (
     paidAmount: invoice.paidAmount,
     status: invoice.status,
     paymentStatus: invoice.paymentStatus,
+    paymentMethod: invoice.paymentMethod ?? null,
   };
 };
 

@@ -1,3 +1,5 @@
+import { InvoicePaymentMethod } from "./invoiceDto";
+
 export enum StoreType {
   RETAIL = "RETAIL",
   WHOLESALE = "WHOLESALE",
@@ -18,6 +20,8 @@ export type StoreSettingsDto = {
   invoiceStoreLogoUrl: string;
   enableInventoryTracking: boolean;
   roundupInvoiceTotal: boolean;
+  enableFastBilling?: boolean;
+  defaultPaymentMethod?: InvoicePaymentMethod;
   defaultDiscountRate?: number;
   defaultTaxRate?: number;
   invoiceNumberPrefix: string;

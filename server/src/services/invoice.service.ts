@@ -67,6 +67,9 @@ const buildInvoiceCreateData = (
     calculations.dueAmount > 0
       ? InvoicePaymentStatus.DUE
       : InvoicePaymentStatus.PAID,
+  paymentMethod: billData.paymentMethod ?? null,
+  paymentReference: billData.paymentReference?.trim() || null,
+  paymentNote: billData.paymentNote?.trim() || null,
   extraData: invoiceExtraDataConverter({
     customer: {
       name: billData.customer.name,
@@ -758,6 +761,9 @@ export const exportInvoicesStream = async (
     { header: "Due Amount", key: "dueAmount", width: 15 },
     { header: "Status", key: "status", width: 12 },
     { header: "Payment Status", key: "paymentStatus", width: 15 },
+    { header: "Payment Method", key: "paymentMethod", width: 15 },
+    { header: "Payment Reference", key: "paymentReference", width: 22 },
+    { header: "Payment Note", key: "paymentNote", width: 25 },
     { header: "Total Profit", key: "totalProfit", width: 15 },
     { header: "Note", key: "note", width: 30 },
     { header: "Created At", key: "createdAt", width: 22 },
@@ -785,6 +791,9 @@ export const exportInvoicesStream = async (
       dueAmount: inv.dueAmount,
       status: inv.status,
       paymentStatus: inv.paymentStatus,
+      paymentMethod: inv.paymentMethod || "",
+      paymentReference: inv.paymentReference || "",
+      paymentNote: inv.paymentNote || "",
       totalProfit: inv.totalProfit,
       note: inv.note || "",
       createdAt: inv.createdAt.toISOString(),

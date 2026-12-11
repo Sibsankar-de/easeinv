@@ -7,7 +7,13 @@ import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { pageSizes } from "@/constants/pageSizeMaps";
 import { InvoiceFormState } from "@/helpers/invoiceHelper";
-import { CloudCheck, PrinterCheck, CheckCheck, Printer } from "lucide-react";
+import {
+  CloudCheck,
+  PrinterCheck,
+  CheckCheck,
+  Printer,
+  ArrowLeft,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { InvoiceStatus } from "@/types/dto/invoiceDto";
@@ -19,6 +25,7 @@ type PrintModalType = {
   isSaving: boolean;
   isInvoiceIssued: boolean;
   invoiceId?: string | null;
+  onEditPayment?: () => void;
   onSave: (status: InvoiceStatus) => void;
   onClose: () => void;
 };
@@ -29,6 +36,7 @@ export const PrintModal = ({
   isInvoiceIssued,
   invoiceId,
   isSaving,
+  onEditPayment,
   onSave,
   onClose,
 }: PrintModalType) => {
@@ -124,18 +132,36 @@ export const PrintModal = ({
         </ModalFooter>
       }
     >
-      <div className="flex shrink-0 items-center justify-end gap-2">
-        <Label htmlFor="invoice-page-size" className="mb-0 text-muted-foreground">
-          Page size
-        </Label>
-        <Select
-          id="invoice-page-size"
-          options={pageSizes}
-          placeholder="Select page size"
-          value={pageSize}
-          onChange={(e) => setPageSize(e)}
-          className="w-40"
-        />
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        {!isInvoiceIssued && onEditPayment ? (
+          <Button
+            variant="link"
+            size="xs"
+            onClick={onEditPayment}
+            disabled={isSaving}
+          >
+            <ArrowLeft />
+            Change payment method
+          </Button>
+        ) : (
+          <div />
+        )}
+        <div className="flex items-center gap-2">
+          <Label
+            htmlFor="invoice-page-size"
+            className="mb-0 text-muted-foreground"
+          >
+            Page size
+          </Label>
+          <Select
+            id="invoice-page-size"
+            options={pageSizes}
+            placeholder="Select page size"
+            value={pageSize}
+            onChange={(e) => setPageSize(e)}
+            className="w-40"
+          />
+        </div>
       </div>
       <div className="flex min-h-0 flex-1 justify-center overflow-auto rounded-lg bg-muted/50 p-4 ring-1 ring-foreground/5">
         <InvoiceDocument

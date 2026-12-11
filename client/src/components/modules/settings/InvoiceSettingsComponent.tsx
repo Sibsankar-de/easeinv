@@ -26,6 +26,9 @@ import { FormSkeleton } from "@/components/ui/skeleton";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "@/components/modules/navbar/Navbar";
 import { LineToggle } from "@/components/ui/line-toggle";
+import { Select } from "@/components/ui/select";
+import { PAYMENT_METHOD_OPTIONS } from "@/constants/paymentMethods";
+import { InvoicePaymentMethod } from "@/types/dto/invoiceDto";
 
 export const InvoiceSettingsComponent = () => {
   const { storeId } = useStoreNavigation();
@@ -43,6 +46,8 @@ export const InvoiceSettingsComponent = () => {
   const [formData, setFormData] = useState({
     invoiceNumberPrefix: "",
     roundupInvoiceTotal: false,
+    enableFastBilling: false,
+    defaultPaymentMethod: InvoicePaymentMethod.CASH,
     invoiceStoreName: "",
     invoiceStoreAddress: "",
     invoiceFooterNote: "",
@@ -80,11 +85,12 @@ export const InvoiceSettingsComponent = () => {
 
   useEffect(() => {
     if (!storeSettings) return;
-    let data: any = {};
-    Object.keys(formData).map((key) => {
+    const data: Record<string, unknown> = {};
+    Object.keys(formData).forEach((key) => {
       const storeKey = key as keyof typeof storeSettings;
-      if (storeSettings[storeKey]) {
-        data[key] = storeSettings[storeKey];
+      const val = storeSettings[storeKey];
+      if (val !== undefined && val !== null) {
+        data[key] = val;
       }
     });
 
@@ -176,6 +182,42 @@ export const InvoiceSettingsComponent = () => {
               onChange: (e) => handleFormDataChange("roundupInvoiceTotal", e),
             }}
           />
+        </div>
+
+        <div className="space-y-4">
+          <LineToggle
+            id="fast-billing"
+            title="Fast Billing"
+            subTitle="Skip payment method selection and open the invoice modal directly with a default payment method"
+            toggleProps={{
+              isActive: formData.enableFastBilling,
+              disabled: isUpdating,
+              onChange: (e) => handleFormDataChange("enableFastBilling", e),
+            }}
+          />
+
+          {formData.enableFastBilling && (
+            <div className="space-y-2 pt-1">
+              <Label htmlFor="defaultPaymentMethod">
+                Default Payment Method
+              </Label>
+              <Select
+                id="defaultPaymentMethod"
+                options={PAYMENT_METHOD_OPTIONS.map((m) => ({
+                  key: m.value,
+                  value: m.label,
+                }))}
+                value={formData.defaultPaymentMethod}
+                disabled={isUpdating}
+                onChange={(val) =>
+                  handleFormDataChange(
+                    "defaultPaymentMethod",
+                    val as InvoicePaymentMethod,
+                  )
+                }
+              />
+            </div>
+          )}
         </div>
       </PrimaryBox>
 
