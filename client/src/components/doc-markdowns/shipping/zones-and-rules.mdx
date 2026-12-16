@@ -43,7 +43,7 @@ Rules can be added to a **zone** or to the profile's **General Shipping Rates** 
 
 ## How a charge is calculated
 
-For each order, EaseInv looks at your **enabled** profiles — the **default profile first**, then the others from oldest to newest — and for each profile:
+For each order, EaseInv resolves the candidate **enabled** profiles per product in the order — the product's assigned shipping profiles first (or all active profiles when **Deliver to all locations** is enabled on the product; products with neither fall back to the store's default profile). For each candidate profile (ordered with default first, then oldest to newest):
 
 1. **Find the zone** for the destination, from most to least specific:
    **Pincode → City → State → Country**. The first match wins.
@@ -52,7 +52,7 @@ For each order, EaseInv looks at your **enabled** profiles — the **default pro
 4. Otherwise, if the profile has a **fallback rate** above 0, that is the charge.
 5. Otherwise, move on to the next profile.
 
-If no profile produces a charge, shipping is free (₹0).
+For multi-product orders, the highest calculated shipping charge across items applies. If no profile produces a charge, shipping is free (₹0).
 
 > [!TIP]
-> Because the default profile is checked first, a fallback rate on the default profile effectively becomes the store-wide default charge.
+> You can check whether a specific product can be delivered to a pincode, city, state or country using the `POST /api/v1/orders/check-deliverability` endpoint in the [API Reference](/docs/api-reference/orders).

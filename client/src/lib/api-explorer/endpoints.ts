@@ -219,16 +219,64 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         desc: "Initial stock count (required if trackInventory=true).",
       },
       {
+        name: "shortDescription",
+        type: "string",
+        required: false,
+        desc: "Optional short description/tagline (max 255 chars).",
+      },
+      {
         name: "description",
         type: "string",
         required: false,
         desc: "Product description.",
       },
       {
+        name: "gtin",
+        type: "string",
+        required: false,
+        desc: "Barcode value.",
+      },
+      {
+        name: "barcodeType",
+        type: "string",
+        required: false,
+        desc: "Barcode format: GTIN, UPC, EAN, or BARCODE.",
+      },
+      {
         name: "mrp",
         type: "number",
         required: false,
         desc: "Maximum retail price.",
+      },
+      {
+        name: "variantOptions",
+        type: "array",
+        required: false,
+        desc: "Up to 3 variant option groups ({ name, values }).",
+      },
+      {
+        name: "variants",
+        type: "array",
+        required: false,
+        desc: "Product variants ({ title, options, sku, gtin, price, stock, imageId, sortOrder }).",
+      },
+      {
+        name: "seo",
+        type: "object",
+        required: false,
+        desc: "SEO metadata ({ title, description, keywords }).",
+      },
+      {
+        name: "deliverToAllLocations",
+        type: "boolean",
+        required: false,
+        desc: "Allow delivery using any active store shipping profile.",
+      },
+      {
+        name: "shippingProfileIds",
+        type: "array",
+        required: false,
+        desc: "Array of assigned shipping profile UUIDs.",
       },
       {
         name: "categoryIds",
@@ -690,6 +738,55 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   },
 
   // Orders
+  {
+    id: "check-product-deliverability",
+    method: "POST",
+    path: "/api/v1/orders/check-deliverability",
+    name: "Check Product Deliverability",
+    description:
+      "Check whether a product can be delivered to a given location (pincode, city, state, country) against its assigned shipping profiles or deliver-to-all-locations setting.",
+    collection: "orders",
+    scopes: ORDER_READ_SCOPES,
+    bodyFields: [
+      {
+        name: "productId",
+        type: "string",
+        required: true,
+        desc: "UUID of the product to check deliverability for.",
+      },
+      {
+        name: "pincode",
+        type: "string",
+        required: false,
+        desc: "Destination postal code / pincode.",
+      },
+      {
+        name: "city",
+        type: "string",
+        required: false,
+        desc: "Destination city name.",
+      },
+      {
+        name: "state",
+        type: "string",
+        required: false,
+        desc: "Destination state or province name/code.",
+      },
+      {
+        name: "country",
+        type: "string",
+        required: false,
+        desc: "Destination country name or ISO code.",
+      },
+    ],
+    defaultBody: {
+      productId: "YOUR_PRODUCT_UUID",
+      pincode: "700001",
+      city: "Kolkata",
+      state: "West Bengal",
+      country: "India",
+    },
+  },
   {
     id: "calculate-order-shipping",
     method: "POST",

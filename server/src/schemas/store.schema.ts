@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { storeTypeList } from "../enums/store.enum";
+import { invoicePaymentMethodList } from "../enums/invoice.enum";
 
 export const storeCreateUpdateSchema = z.object({
   name: z.string().trim().min(1, "Store name is required"),
@@ -28,6 +29,9 @@ export const updateStoreSettingsSchema = z
     invoicePaymentQrCode: z.string().trim().optional(),
     invoiceStoreLogoUrl: z.string().trim().optional(),
     enableInventoryTracking: z.boolean().optional(),
+    roundupInvoiceTotal: z.boolean().optional(),
+    enableFastBilling: z.boolean().optional(),
+    defaultPaymentMethod: z.enum(invoicePaymentMethodList).optional(),
     termsAndConditions: z.string().trim().optional(),
   })
   .loose();

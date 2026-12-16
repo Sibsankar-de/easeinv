@@ -6,6 +6,13 @@ export enum ProductStockStatus {
   OUT_OF_STOCK = "OUT_OF_STOCK",
 }
 
+export enum BarcodeType {
+  GTIN = "GTIN",
+  UPC = "UPC",
+  EAN = "EAN",
+  BARCODE = "BARCODE",
+}
+
 export type PricePerQuantityType = {
   id: number;
   price: number;
@@ -29,12 +36,47 @@ export type UnitGroupType = {
   multiplier: number;
 };
 
+export type VariantOptionType = {
+  name: string;
+  values: string[];
+};
+
+export type ProductVariantType = {
+  id?: string;
+  productId?: string;
+  title: string;
+  options: Record<string, string>;
+  sku?: string | null;
+  gtin?: string | null;
+  price: number;
+  stock: number;
+  imageId?: string | null;
+  imageUrl?: string | null;
+  sortOrder?: number;
+};
+
+export type ProductSeoType = {
+  title: string;
+  description: string;
+  keywords: string[];
+};
+
+export type ProductShippingProfileType = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  isActive: boolean;
+};
+
 export type ProductDto = {
   id: string;
   storeId: string;
   name: string;
+  slug?: string | null;
   sku: string;
   gtin?: string;
+  barcodeType?: BarcodeType;
+  shortDescription?: string | null;
   description?: string;
   categories?: CategoryDto[];
   buyingPricePerQuantity: number;
@@ -43,12 +85,18 @@ export type ProductDto = {
   trackInventory?: boolean;
   alertThreshold?: number;
   emailAlert?: boolean;
+  deliverToAllLocations?: boolean;
   stockStatus: ProductStockStatus;
   stockUnit: string;
   pricePerQuantity: PricePerQuantityType[];
   unitGroups?: UnitGroupType[];
+  variantOptions?: VariantOptionType[];
+  variants?: ProductVariantType[];
+  seo?: ProductSeoType;
   images?: ProductImageType[];
   imageIds?: string[];
+  shippingProfiles?: ProductShippingProfileType[];
+  shippingProfileIds?: string[];
   lastStockAmount: number;
   lastStockAddedAt: Date | null;
   createdAt?: Date;

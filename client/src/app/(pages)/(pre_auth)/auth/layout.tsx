@@ -19,35 +19,36 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex w-full font-sans bg-muted/50 sm:bg-card">
       {/* Left side - Visual branding */}
-      <div className="hidden lg:flex w-1/2 bg-linear-to-br from-primary via-primary/90 to-foreground p-12 flex-col justify-between relative overflow-hidden">
+      {/* Brand hero: intentionally uses its own indigo/purple palette (design.md §7 exception). */}
+      <div className="hidden lg:flex w-1/2 bg-linear-to-br from-indigo-900 via-[#1e1b4b] to-purple-900 p-12 flex-col justify-between relative overflow-hidden">
         {/* Subtle background overlay overlays */}
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-primary/30 rounded-full blur-[100px]" />
-        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-primary/20 rounded-full blur-[120px]" />
+        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-purple-600/20 rounded-full blur-[120px]" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="rounded-xl bg-card p-2.5 shadow-xl">
-            <div>
+          <div className="bg-white/80 p-2.5 rounded-xl backdrop-blur-md border border-white/20 shadow-xl">
+            <div className="text-white drop-shadow-md">
               <AppLogoFull size={200} />
             </div>
           </div>
         </div>
 
         <div className="relative z-10 max-w-lg mb-12">
-          <h1 className="text-5xl font-bold text-primary-foreground mb-6 leading-[1.15] tracking-tight">
+          <h1 className="text-5xl font-bold text-white mb-6 leading-[1.15] tracking-tight">
             Streamline your billing,
             <br />
-            <span className="text-primary-foreground/60">
+            <span className="text-transparent bg-clip-text bg-linear-to-r from-indigo-300 to-purple-300">
               scale your business.
             </span>
           </h1>
-          <p className="text-lg text-primary-foreground/80 font-medium leading-relaxed max-w-md">
+          <p className="text-lg text-indigo-100/80 font-medium leading-relaxed max-w-md">
             Join thousands of professionals who effortlessly manage their
             inventory, invoices, clients, and revenue entirely in one place.
           </p>
         </div>
 
         {/* Minimal Footer for branding side */}
-        <div className="relative z-10 text-primary-foreground/80 text-sm font-medium">
+        <div className="relative z-10 text-indigo-200/60 text-sm font-medium">
           &copy; {new Date().getFullYear()} EaseInv. All rights reserved.
         </div>
       </div>

@@ -23,9 +23,10 @@ model ShippingProfile {
     updatedAt    DateTime @updatedAt
 
     // Relations
-    store Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
-    zones ShippingZone[]
-    rules ShippingRule[]
+    store    Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+    zones    ShippingZone[]
+    rules    ShippingRule[]
+    products ShippingProduct[]
 
     @@index([storeId])
     @@index([storeId, isDefault])
@@ -68,4 +69,18 @@ model ShippingRule {
     @@index([profileId])
     @@index([zoneId])
     @@map("shipping_rules")
+}
+
+model ShippingProduct {
+    shippingProfileId String   @db.Uuid
+    productId         String   @db.Uuid
+    createdAt         DateTime @default(now())
+
+    // Relations
+    shippingProfile ShippingProfile @relation(fields: [shippingProfileId], references: [id], onDelete: Cascade)
+    product         Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+    @@id([shippingProfileId, productId])
+    @@index([productId])
+    @@map("shipping_products")
 }

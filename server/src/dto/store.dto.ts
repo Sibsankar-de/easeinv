@@ -20,6 +20,8 @@ export interface StoreSettingsResponseDto {
   invoiceStoreLogoUrl: string;
   enableInventoryTracking: boolean;
   roundupInvoiceTotal: boolean;
+  enableFastBilling: boolean;
+  defaultPaymentMethod: string;
   defaultDiscountRate: number;
   defaultTaxRate: number;
   invoiceNumberPrefix: string;
@@ -49,7 +51,6 @@ export interface StoreResponseDto {
   logoUrl?: string;
   lastInvoiceNumber?: string;
   settings: StoreSettingsResponseDto | null;
-  /** Role of the requesting user in this store */
   role: string;
   createdAt: Date;
   updatedAt: Date;
@@ -79,6 +80,8 @@ export const toStoreSettingsDto = (
   invoiceStoreLogoUrl: settings.invoiceStoreLogoUrl,
   enableInventoryTracking: settings.enableInventoryTracking,
   roundupInvoiceTotal: settings.roundupInvoiceTotal,
+  enableFastBilling: settings.enableFastBilling,
+  defaultPaymentMethod: settings.defaultPaymentMethod,
   defaultDiscountRate: settings.defaultDiscountRate,
   defaultTaxRate: settings.defaultTaxRate,
   invoiceNumberPrefix: settings.invoiceNumberPrefix,

@@ -1,19 +1,31 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { CategorySelector } from "./CategorySelector";
 import { StockUnitInput } from "@/components/ui/stock-unit-input";
 import { PriceBreakdownInput } from "./PriceBreakdownInput";
 import { Button } from "@/components/ui/button";
-import { CloudCheck, History, Image as ImageIcon } from "lucide-react";
+import { Check, CloudCheck, History, Image as ImageIcon, Pencil, ScanBarcode } from "lucide-react";
+import { InputGroupButton } from "@/components/ui/input-group";
 import { useEffect, useState } from "react";
 import {
+  BarcodeType,
   PricePerQuantityType,
   ProductDto,
   ProductImageType,
+  ProductSeoType,
+  ProductShippingProfileType,
+  ProductVariantType,
   UnitGroupType,
+  VariantOptionType,
 } from "@/types/dto/productDto";
+import {
+  BarcodeTypeOptions,
+  BarcodeTypePlaceholderMap,
+} from "@/constants/productConstants";
 import { useDispatch, useSelector } from "react-redux";
 import {
   addNewProductThunk,
@@ -35,7 +47,12 @@ import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "../navbar/Navbar";
 import descriptiveTooltip from "@/constants/descriptiveTooltip";
 import { ProductImageSection } from "./ProductImageSection";
+import { ProductVariantsSection } from "./ProductVariantsSection";
 import { UnitGroupsSection } from "./UnitGroupsSection";
+import { BarcodePreviewModal } from "./BarcodePreviewModal";
+import { ProductSeoSection, stripMarkdownForSeo } from "./ProductSeoSection";
+import { ShippingProfileSelector } from "./ShippingProfileSelector";
+import { slugify } from "@/utils/slugify";
 import { SelectOptionType } from "@/types/SelectType";
 import { convertUnit } from "@/utils/conversion";
 import { unitMap } from "@/constants/UnitMaps";
@@ -57,6 +74,8 @@ interface ProductFormData {
   name: string;
   sku: string;
   gtin: string;
+  barcodeType: BarcodeType;
+  shortDescription: string;
   description: string;
   categoryIds: string[];
   buyingPricePerQuantity: number;
@@ -66,9 +85,14 @@ interface ProductFormData {
   trackInventory: boolean;
   alertThreshold: number;
   emailAlert: boolean;
+  deliverToAllLocations: boolean;
   pricePerQuantity: PricePerQuantityType[];
   imageIds: string[];
   unitGroups: UnitGroupType[];
+  variantOptions: VariantOptionType[];
+  variants: ProductVariantType[];
+  shippingProfileIds: string[];
+  seo: ProductSeoType;
   lastStockAddedAt?: Date | string | null;
   lastStockAmount?: number | null;
 }
@@ -92,6 +116,8 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     name: "",
     sku: "",
     gtin: "",
+    barcodeType: BarcodeType.GTIN,
+    shortDescription: "",
     description: "",
     categoryIds: [],
     buyingPricePerQuantity: 0,
@@ -101,15 +127,36 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     trackInventory: false,
     alertThreshold: 0,
     emailAlert: false,
+    deliverToAllLocations: false,
     pricePerQuantity: [],
     imageIds: [],
     unitGroups: [],
+    variantOptions: [],
+    variants: [],
+    shippingProfileIds: [],
+    seo: { title: "", description: "", keywords: [] },
+  });
+
+  const [selectedShippingProfiles, setSelectedShippingProfiles] = useState<
+    ProductShippingProfileType[]
+  >([]);
+
+  const [seoTouched, setSeoTouched] = useState({
+    title: false,
+    description: false,
+  });
+  const [isSeoEditing, setIsSeoEditing] = useState(false);
+  const [loadedProductMeta, setLoadedProductMeta] = useState({
+    name: "",
+    slug: "",
   });
 
   const [selectedImages, setSelectedImages] = useState<ProductImageType[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<CategoryDto[]>(
     [],
   );
+  const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
+  const [defaultVariantStock, setDefaultVariantStock] = useState(0);
 
   // UI State (String values for Inputs)
   const [localInputs, setLocalInputs] = useState({
@@ -125,10 +172,28 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
         .unwrap()
         .then((product: ProductDto) => {
           const cats = product.categories || [];
+          const defaultTitle = product.name.trim();
+          const defaultDesc = (
+            (product.shortDescription || "").trim() ||
+            stripMarkdownForSeo(product.description)
+          ).slice(0, 160);
+          const savedSeo = product.seo;
+          const resolvedSeo: ProductSeoType = {
+            title: savedSeo?.title?.trim() || defaultTitle,
+            description: savedSeo?.description?.trim() || defaultDesc,
+            keywords: savedSeo?.keywords || [],
+          };
+
+          setLoadedProductMeta({
+            name: product.name.trim(),
+            slug: product.slug || slugify(product.name),
+          });
           setFormData({
             name: product.name,
             sku: product.sku,
             gtin: product.gtin || "",
+            barcodeType: product.barcodeType || BarcodeType.GTIN,
+            shortDescription: product.shortDescription || "",
             description: product.description || "",
             categoryIds: cats.map((c) => c.id),
             buyingPricePerQuantity: product.buyingPricePerQuantity,
@@ -138,17 +203,39 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
             trackInventory: Boolean(product.trackInventory),
             alertThreshold: product.alertThreshold ?? 0,
             emailAlert: Boolean(product.emailAlert),
+            deliverToAllLocations: Boolean(product.deliverToAllLocations),
             pricePerQuantity: product.pricePerQuantity || [],
             imageIds:
               product.images?.map(
                 (img: ProductImageType) => img.id || img.imageId,
               ) || [],
             unitGroups: product.unitGroups || [],
+            variantOptions: product.variantOptions || [],
+            variants: product.variants || [],
+            shippingProfileIds: (product.shippingProfiles || []).map(
+              (sp) => sp.id,
+            ),
+            seo: resolvedSeo,
             lastStockAddedAt: product.lastStockAddedAt ?? null,
             lastStockAmount: product.lastStockAmount,
           });
+          setSelectedShippingProfiles(product.shippingProfiles || []);
+          setSeoTouched({
+            title: Boolean(
+              savedSeo?.title?.trim() && savedSeo.title.trim() !== defaultTitle,
+            ),
+            description: Boolean(
+              savedSeo?.description?.trim() &&
+                savedSeo.description.trim() !== defaultDesc,
+            ),
+          });
           setSelectedImages(product.images || []);
           setSelectedCategories(cats);
+          setDefaultVariantStock(
+            !product.variants || product.variants.length === 0
+              ? (product.totalStock ?? 0)
+              : 0,
+          );
 
           setLocalInputs({
             buyingPricePerQuantity:
@@ -176,11 +263,61 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     key: K,
     value: ProductFormData[K],
   ) {
+    setFormData((prev) => {
+      const next = { ...prev, [key]: value };
+      if (
+        key === "name" ||
+        key === "shortDescription" ||
+        key === "description"
+      ) {
+        const nextTitle = next.name.trim();
+        const nextDesc = (
+          next.shortDescription.trim() || stripMarkdownForSeo(next.description)
+        ).slice(0, 160);
+
+        next.seo = {
+          ...prev.seo,
+          title: seoTouched.title ? prev.seo.title : nextTitle,
+          description: seoTouched.description ? prev.seo.description : nextDesc,
+        };
+      }
+      return next;
+    });
+  }
+
+  const defaultSeoTitle = formData.name.trim();
+  const defaultSeoDescription = (
+    formData.shortDescription.trim() ||
+    stripMarkdownForSeo(formData.description)
+  ).slice(0, 160);
+  const displaySeoSlug =
+    formFor === "edit" &&
+    loadedProductMeta.slug &&
+    formData.name.trim() === loadedProductMeta.name
+      ? loadedProductMeta.slug
+      : slugify(formData.name);
+
+  const handleSeoChange = (
+    nextSeo: ProductSeoType,
+    fieldEdited?: "title" | "description",
+  ) => {
+    if (fieldEdited) {
+      setSeoTouched((prev) => ({ ...prev, [fieldEdited]: true }));
+    }
+    setFormData((prev) => ({ ...prev, seo: nextSeo }));
+  };
+
+  const handleResetSeo = () => {
+    setSeoTouched({ title: false, description: false });
     setFormData((prev) => ({
       ...prev,
-      [key]: value,
+      seo: {
+        ...prev.seo,
+        title: defaultSeoTitle,
+        description: defaultSeoDescription,
+      },
     }));
-  }
+  };
 
   const handleSelectedImageChange = (images: ProductImageType[]) => {
     setSelectedImages(images);
@@ -195,6 +332,16 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     handleFormData(
       "categoryIds",
       categories.map((c) => c.id),
+    );
+  };
+
+  const handleSelectedShippingProfilesChange = (
+    profiles: ProductShippingProfileType[],
+  ) => {
+    setSelectedShippingProfiles(profiles);
+    handleFormData(
+      "shippingProfileIds",
+      profiles.map((p) => p.id),
     );
   };
 
@@ -218,11 +365,70 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
       ...prev,
       [key]: safeValue,
     }));
+
+    if (key === "totalStock" && formData.variants.length === 0) {
+      setDefaultVariantStock(typeof safeValue === "number" ? safeValue : 0);
+    }
+  };
+
+  const handleVariantsChange = (
+    variantOptions: VariantOptionType[],
+    variants: ProductVariantType[],
+  ) => {
+    const variantStockSum = variants.reduce(
+      (sum, v) => sum + (v.stock || 0),
+      0,
+    );
+    setFormData((prev) => ({
+      ...prev,
+      variantOptions,
+      variants,
+      ...(prev.trackInventory && variants.length > 0
+        ? { totalStock: variantStockSum }
+        : {}),
+    }));
+    if (formData.trackInventory && variants.length > 0) {
+      setLocalInputs((prev) => ({
+        ...prev,
+        totalStock: String(variantStockSum),
+      }));
+    }
+  };
+
+  const buildSubmitPayload = () => {
+    const hasVariants = formData.variants.length > 0;
+    const effectiveTotalStock =
+      formData.trackInventory && hasVariants
+        ? formData.variants.reduce((sum, v) => sum + (v.stock || 0), 0)
+        : formData.totalStock;
+
+    return {
+      ...formData,
+      storeId,
+      shortDescription: formData.shortDescription.trim() || undefined,
+      totalStock: effectiveTotalStock,
+      seo: {
+        title: formData.seo.title.trim() || defaultSeoTitle,
+        description: formData.seo.description.trim() || defaultSeoDescription,
+        keywords: formData.seo.keywords,
+      },
+      variants: formData.variants.map((v, idx) => ({
+        ...(v.id ? { id: v.id } : {}),
+        title: v.title,
+        options: v.options,
+        sku: v.sku?.trim() || null,
+        gtin: v.gtin?.trim() || null,
+        price: v.price,
+        stock: v.stock,
+        imageId: v.imageId || null,
+        sortOrder: idx,
+      })),
+    };
   };
 
   const handleCreateProduct = async () => {
     if (!formData || !storeId) return;
-    await dispatch(addNewProductThunk({ ...formData, storeId }))
+    await dispatch(addNewProductThunk(buildSubmitPayload()))
       .unwrap()
       .then(() => {
         toast.success("Product created");
@@ -233,9 +439,15 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
 
   const handleUpdateProduct = async () => {
     if (!formData || !storeId) return;
-    await dispatch(updateProductThunk({ ...formData, productId, storeId }))
+    await dispatch(updateProductThunk({ ...buildSubmitPayload(), productId }))
       .unwrap()
-      .then(() => {
+      .then((updated: ProductDto) => {
+        if (updated?.slug) {
+          setLoadedProductMeta({
+            name: updated.name.trim(),
+            slug: updated.slug,
+          });
+        }
         toast.success("Product saved.");
         dispatch(invalidateProductPages());
       });
@@ -334,13 +546,24 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                   {formData.categoryIds.length === 1 ? "y" : "ies"}
                 </Badge>
               )}
+              {formData.variants.length > 0 && (
+                <Badge variant="info">
+                  {formData.variants.length} variant
+                  {formData.variants.length === 1 ? "" : "s"}
+                </Badge>
+              )}
             </div>
             <p className="truncate text-base font-semibold">
               {formData.name || "Untitled product"}
             </p>
+            {formData.shortDescription && (
+              <p className="line-clamp-2 text-xs text-muted-foreground">
+                {formData.shortDescription}
+              </p>
+            )}
             <p className="font-mono text-xs text-muted-foreground">
               {formData.sku ? `SKU ${formData.sku}` : "No SKU"}
-              {formData.gtin && ` · ${formData.gtin}`}
+              {formData.gtin && ` · ${formData.barcodeType} ${formData.gtin}`}
             </p>
           </div>
           <Separator />
@@ -375,6 +598,16 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                 value={`${formData.totalStock} ${baseUnitLabel}`}
               />
             )}
+            <SummaryRow
+              label="Shipping"
+              value={
+                formData.deliverToAllLocations
+                  ? "All locations"
+                  : formData.shippingProfileIds.length > 0
+                    ? `${formData.shippingProfileIds.length} profile${formData.shippingProfileIds.length === 1 ? "" : "s"}`
+                    : "Default"
+              }
+            />
           </div>
         </div>
       </Card>
@@ -424,6 +657,19 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
             id="name"
             value={formData.name}
             onValueChange={(e) => handleFormData("name", e)}
+            disabled={isLoading}
+          />
+        </FormField>
+        <FormField
+          label="Short description / tagline"
+          htmlFor="short-description"
+        >
+          <Input
+            placeholder="e.g. Handcrafted matte finish mug for everyday coffee"
+            id="short-description"
+            maxLength={255}
+            value={formData.shortDescription}
+            onValueChange={(e) => handleFormData("shortDescription", e)}
             disabled={isLoading}
           />
         </FormField>
@@ -513,14 +759,45 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
               className="font-mono"
             />
           </FormField>
-          <FormField label="Barcode (GTIN, UPC, EAN)" htmlFor="gtin">
-            <Input
-              placeholder="e.g. 8901234567890"
-              id="gtin"
+          <FormField label="Barcode" htmlFor="gtin">
+            <div className="flex w-full">
+              <Select
+                value={formData.barcodeType}
+                onChange={(val) =>
+                  handleFormData("barcodeType", val as BarcodeType)
+                }
+                options={BarcodeTypeOptions}
+                disabled={isLoading}
+                className="w-28 shrink-0 [&_[data-slot=select-trigger]]:rounded-r-none [&_[data-slot=select-trigger]]:border-r-0 [&_[data-slot=select-trigger]]:bg-muted"
+              />
+              <Input
+                placeholder={BarcodeTypePlaceholderMap[formData.barcodeType]}
+                id="gtin"
+                value={formData.gtin}
+                onValueChange={(e) => handleFormData("gtin", e)}
+                disabled={isLoading}
+                suffix={
+                  formData.gtin.trim() ? (
+                    <InputGroupButton
+                      size="icon-xs"
+                      onClick={() => setBarcodeModalOpen(true)}
+                      title="Preview & download barcode"
+                      aria-label="Preview & download barcode"
+                    >
+                      <ScanBarcode />
+                    </InputGroupButton>
+                  ) : undefined
+                }
+                inputClass="font-mono"
+                className="min-w-0 flex-1 rounded-l-none font-mono [&_[data-slot=input-group]]:rounded-l-none"
+              />
+            </div>
+            <BarcodePreviewModal
+              open={barcodeModalOpen}
+              onClose={() => setBarcodeModalOpen(false)}
               value={formData.gtin}
-              onValueChange={(e) => handleFormData("gtin", e)}
-              disabled={isLoading}
-              className="font-mono"
+              barcodeType={formData.barcodeType}
+              productName={formData.name || undefined}
             />
           </FormField>
         </div>
@@ -534,14 +811,30 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
           info={descriptiveTooltip.STOCK_TRACKING}
           checked={formData.trackInventory}
           onCheckedChange={(e) => {
+            const variantStockSum = formData.variants.reduce(
+              (sum, v) => sum + (v.stock || 0),
+              0,
+            );
+            const effectiveStock =
+              e && formData.variants.length > 0
+                ? variantStockSum
+                : formData.totalStock;
+
             handleFormData("trackInventory", e);
+            if (e && formData.variants.length > 0) {
+              handleFormData("totalStock", variantStockSum);
+              setLocalInputs((prev) => ({
+                ...prev,
+                totalStock: String(variantStockSum),
+              }));
+            }
             if (
               e &&
               (!formData.alertThreshold || formData.alertThreshold === 0) &&
-              formData.totalStock > 0
+              effectiveStock > 0
             ) {
               const defaultThreshold =
-                Math.round(formData.totalStock * 0.1 * 100) / 100;
+                Math.round(effectiveStock * 0.1 * 100) / 100;
               handleFormData("alertThreshold", defaultThreshold);
               setLocalInputs((prev) => ({
                 ...prev,
@@ -560,9 +853,11 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                 htmlFor="stock"
                 required
                 hint={
-                  formData.lastStockAddedAt
-                    ? `Last update: ${formData.lastStockAmount} ${baseUnitLabel} on ${formatDateStr(formData.lastStockAddedAt).dateStr}`
-                    : undefined
+                  formData.variants.length > 0
+                    ? "Auto-calculated from variant quantities"
+                    : formData.lastStockAddedAt
+                      ? `Last update: ${formData.lastStockAmount} ${baseUnitLabel} on ${formatDateStr(formData.lastStockAddedAt).dateStr}`
+                      : undefined
                 }
               >
                 <StockInput
@@ -572,7 +867,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                   value={localInputs.totalStock}
                   unit={formData.stockUnit}
                   onValueChange={(e) => handleNumberChange("totalStock", e)}
-                  disabled={isLoading}
+                  disabled={isLoading || formData.variants.length > 0}
                 />
               </FormField>
               <FormField label="Low stock alert at" htmlFor="alert-threshold">
@@ -606,6 +901,24 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
         )}
       </FormSection>
 
+      {/* Variants */}
+      <FormSection
+        title="Variants"
+        description="Add up to 3 options like color, size, or style."
+        info={descriptiveTooltip.VARIANTS}
+      >
+        <ProductVariantsSection
+          variantOptions={formData.variantOptions}
+          variants={formData.variants}
+          onChange={handleVariantsChange}
+          defaultPrice={formData.pricePerQuantity[0]?.price ?? 0}
+          defaultStock={defaultVariantStock}
+          baseUnitLabel={baseUnitLabel}
+          trackInventory={formData.trackInventory}
+          disabled={isLoading}
+        />
+      </FormSection>
+
       {/* Unit groups */}
       <FormSection
         title="Unit groups"
@@ -616,6 +929,85 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
           baseUnit={formData.stockUnit}
           value={formData.unitGroups}
           onChange={(groups) => handleFormData("unitGroups", groups)}
+          disabled={isLoading}
+        />
+      </FormSection>
+
+      {/* Shipping */}
+      <FormSection
+        title="Shipping"
+        description="Choose shipping profiles or allow delivery to all locations."
+        info={descriptiveTooltip.SHIPPING}
+      >
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/20 p-3.5">
+          <Checkbox
+            id="deliver-to-all-locations"
+            checked={formData.deliverToAllLocations}
+            onCheckedChange={(checked) =>
+              handleFormData("deliverToAllLocations", Boolean(checked))
+            }
+            disabled={isLoading}
+            className="mt-0.5"
+          />
+          <div className="space-y-0.5">
+            <label
+              htmlFor="deliver-to-all-locations"
+              className="cursor-pointer text-sm font-medium text-foreground"
+            >
+              Deliver to all locations
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Allow delivery to any address regardless of shipping zone restrictions.
+            </p>
+          </div>
+        </div>
+
+        <FormField
+          label="Shipping profiles"
+          hint="Assign one or more shipping profiles for delivery zones and rate calculation."
+        >
+          <ShippingProfileSelector
+            storeId={storeId}
+            value={selectedShippingProfiles}
+            onChange={handleSelectedShippingProfilesChange}
+            disabled={isLoading}
+          />
+        </FormField>
+      </FormSection>
+
+      {/* Search engine listing (SEO) */}
+      <FormSection
+        title="Search engine listing"
+        description="Preview how this product appears in search results."
+        info={descriptiveTooltip.SEO}
+        action={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setIsSeoEditing((p) => !p)}
+            disabled={isLoading}
+            tooltip={isSeoEditing ? "Done editing SEO" : "Edit SEO"}
+            aria-label={isSeoEditing ? "Done editing SEO" : "Edit SEO"}
+          >
+            {isSeoEditing ? (
+              <Check className="size-4" />
+            ) : (
+              <Pencil className="size-4" />
+            )}
+          </Button>
+        }
+      >
+        <ProductSeoSection
+          value={formData.seo}
+          slug={displaySeoSlug}
+          defaultTitle={defaultSeoTitle}
+          defaultDescription={defaultSeoDescription}
+          isEditing={isSeoEditing}
+          isCustomized={seoTouched.title || seoTouched.description}
+          onChange={handleSeoChange}
+          onResetDefaults={handleResetSeo}
+          onDoneEditing={() => setIsSeoEditing(false)}
           disabled={isLoading}
         />
       </FormSection>

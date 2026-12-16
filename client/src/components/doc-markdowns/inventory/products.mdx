@@ -10,12 +10,15 @@ Open **Inventory → Add product** in the sidebar (or **Add Product** on the Pro
 
 | Section | Fields | Required |
 | :--- | :--- | :--- |
-| **Product details** | Name, Description | Name |
+| **Product details** | Name, Short description, Description | Name |
 | **Media** | Product images | — |
 | **Pricing** | Buying price, MRP, Base unit | Buying price, Base unit |
 | **Selling prices** | Price tiers | At least one recommended |
-| **Inventory** | SKU, Barcode (GTIN / UPC / EAN), Track quantity | SKU |
+| **Inventory** | SKU, Barcode type (GTIN / UPC / EAN / BARCODE) & barcode, Track quantity | SKU |
 | **Unit groups** | Pack sizes | — |
+| **Variants** | Option groups (max 3), variant prices, stock, SKUs, barcodes & images | — |
+| **Shipping** | Assigned shipping profiles, Deliver to all locations | — |
+| **SEO** | Meta title, meta description, keywords (auto-generated URL slug) | — |
 | **Organization** (right) | Categories | — |
 
 Details for each area:
@@ -31,6 +34,16 @@ Details for each area:
 * Click **Add images** to pick images from your store's image gallery (upload new ones there).
 * The **first image** is the product's cover, shown in the summary panel.
 * When **editing** a product you can drag images to change their order.
+
+---
+
+## Variants, Barcode, Shipping & SEO
+
+* **Barcode preview** — when a barcode value is entered, click the barcode icon on the right side of the field to preview the generated barcode and download it as a PNG.
+
+* **Variants** — define up to **3** option groups (predefined or custom, such as Color or Size), group variants in the table, filter by stock status, and edit per-variant price, stock, SKU, barcode and image. New variants default to the product's available quantity.
+* **Shipping** — select which [shipping profiles](/docs/shipping/profiles) apply to the product, or enable **Deliver to all locations** so any active store profile can fulfill it.
+* **SEO & URL slug** — a URL slug is generated automatically from the product name (and regenerated if the name changes). Click the edit icon in the **Search engine listing** section to customize the SEO title, description and keywords.
 
 ---
 

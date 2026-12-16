@@ -1,4 +1,8 @@
 import {
+  GalleryImage,
+  Product,
+  ProductStockStatus,
+  ShippingProduct,
   ShippingProfile,
   ShippingRule,
   ShippingRuleType,
@@ -30,6 +34,18 @@ export interface ShippingZoneResponseDto {
   updatedAt: Date;
 }
 
+export interface ShippingProfileProductDto {
+  id: string;
+  name: string;
+  sku: string;
+  buyingPricePerQuantity: number;
+  totalStock: number;
+  stockUnit: string;
+  stockStatus: ProductStockStatus;
+  thumbnailUrl: string | null;
+  assignedAt: Date;
+}
+
 export interface ShippingProfileResponseDto {
   id: string;
   storeId: string;
@@ -40,6 +56,7 @@ export interface ShippingProfileResponseDto {
   fallbackRate: number;
   zones: ShippingZoneResponseDto[];
   rules: ShippingRuleResponseDto[];
+  products: ShippingProfileProductDto[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +71,7 @@ export interface ShippingProfileSummaryResponseDto {
   fallbackRate: number;
   zoneCount: number;
   ruleCount: number;
+  productCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -70,8 +88,25 @@ export interface ShippingCalculationResponseDto {
   matchedRuleType: ShippingRuleType | null;
 }
 
+export interface ProductDeliverabilityResponseDto {
+  productId: string;
+  available: boolean;
+  deliverToAllLocations: boolean;
+  matchedProfileId: string | null;
+  matchedProfileName: string | null;
+  matchedZoneId: string | null;
+  matchedZoneName: string | null;
+  matchedZoneType: ShippingZoneType | null;
+}
+
 export type ShippingZoneWithRules = ShippingZone & {
   rules?: ShippingRule[];
+};
+
+export type ShippingProfileProductRelation = ShippingProduct & {
+  product: Product & {
+    thumbnailImage?: GalleryImage | null;
+  };
 };
 
 export type ShippingProfileWithRelations = ShippingProfile & {
@@ -79,12 +114,14 @@ export type ShippingProfileWithRelations = ShippingProfile & {
     rules?: ShippingRule[];
   })[];
   rules: ShippingRule[];
+  products?: ShippingProfileProductRelation[];
 };
 
 export type ShippingProfileWithCounts = ShippingProfile & {
   _count?: {
     zones: number;
     rules: number;
+    products: number;
   };
   zones?: ShippingZone[];
   rules?: ShippingRule[];
@@ -114,6 +151,20 @@ export const toShippingZoneDto = (zone: ShippingZoneWithRules): ShippingZoneResp
   updatedAt: zone.updatedAt,
 });
 
+export const toShippingProfileProductDto = (
+  sp: ShippingProfileProductRelation,
+): ShippingProfileProductDto => ({
+  id: sp.product.id,
+  name: sp.product.name,
+  sku: sp.product.sku,
+  buyingPricePerQuantity: sp.product.buyingPricePerQuantity,
+  totalStock: sp.product.totalStock,
+  stockUnit: sp.product.stockUnit,
+  stockStatus: sp.product.stockStatus,
+  thumbnailUrl: sp.product.thumbnailImage?.url ?? null,
+  assignedAt: sp.createdAt,
+});
+
 export const toShippingProfileDto = (
   profile: ShippingProfileWithRelations,
 ): ShippingProfileResponseDto => ({
@@ -126,6 +177,7 @@ export const toShippingProfileDto = (
   fallbackRate: profile.fallbackRate,
   zones: (profile.zones || []).map(toShippingZoneDto),
   rules: (profile.rules || []).map(toShippingRuleDto),
+  products: (profile.products || []).map(toShippingProfileProductDto),
   createdAt: profile.createdAt,
   updatedAt: profile.updatedAt,
 });
@@ -135,6 +187,7 @@ export const toShippingProfileSummaryDto = (
 ): ShippingProfileSummaryResponseDto => {
   const zoneCount = profile._count?.zones ?? (profile.zones ? profile.zones.length : 0);
   const ruleCount = profile._count?.rules ?? (profile.rules ? profile.rules.length : 0);
+  const productCount = profile._count?.products ?? 0;
 
   return {
     id: profile.id,
@@ -146,6 +199,7 @@ export const toShippingProfileSummaryDto = (
     fallbackRate: profile.fallbackRate,
     zoneCount,
     ruleCount,
+    productCount,
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,
   };

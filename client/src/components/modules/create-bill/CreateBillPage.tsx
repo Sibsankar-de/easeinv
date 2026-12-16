@@ -7,9 +7,14 @@ import { DateInput } from "@/components/ui/date-input";
 import { Button } from "@/components/ui/button";
 import { CloudCheck, PrinterCheck, RotateCcw } from "lucide-react";
 import { BillingForm, BillCalculationsType } from "./BillingForm";
+import {
+  PaymentDetailsModal,
+  PaymentDetailsModalConfirmData,
+} from "./PaymentDetailsModal";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { InvoiceFormState } from "@/helpers/invoiceHelper";
 import { formatDateStr } from "@/utils/formatDate";
+import { roundToDecimal } from "@/utils/conversion";
 import { useDispatch, useSelector } from "react-redux";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { getNextInvoiceNumber } from "@/utils/invoicenumber-generator";
@@ -19,6 +24,7 @@ import { useSearchParams } from "next/navigation";
 import { fetchInvoiceByIdThunk } from "@/store/features/invoiceSlice";
 import {
   InvoiceDto,
+  InvoicePaymentMethod,
   InvoiceStatus,
   BillItemType,
 } from "@/types/dto/invoiceDto";
@@ -35,7 +41,7 @@ export const CreateBillPage = () => {
   const { setActionButtons } = useNavContext();
   const dispatch = useDispatch();
   const {
-    data: { currentStore, storeSettings },
+    data: { currentStore, storeSettings, currencySymbol },
     status,
   } = useSelector(selectCurrentStoreState);
 
@@ -49,6 +55,9 @@ export const CreateBillPage = () => {
       }),
     [storeSettings.invoiceNumberPrefix, currentStore?.lastInvoiceNumber],
   );
+
+  const defaultPaymentMethod =
+    storeSettings?.defaultPaymentMethod || InvoicePaymentMethod.CASH;
 
   const initialState: InvoiceFormState = useMemo(
     () => ({
@@ -66,6 +75,9 @@ export const CreateBillPage = () => {
       paidAmount: 0,
       roundupTotal: false,
       note: "",
+      paymentMethod: undefined,
+      paymentReference: "",
+      paymentNote: "",
     }),
     [invoiceNumber],
   );
@@ -73,9 +85,14 @@ export const CreateBillPage = () => {
   const [formData, setFormData] = useState<InvoiceFormState>(initialState);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [isInvoiceIssued, setIsInvoiceIssued] = useState(false);
+  const [hasCustomPaidAmount, setHasCustomPaidAmount] = useState(false);
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(
     Boolean(invoiceQueryId),
   );
+
+  const [openPaymentModal, setOpenPaymentModal] = useState(false);
+  const [openPrintModal, setOpenPrintModal] = useState(false);
+  const [resetKey, setResetKey] = useState(1);
 
   const handleFormChange = useCallback(
     (key: keyof InvoiceFormState, value: unknown) => {
@@ -88,6 +105,8 @@ export const CreateBillPage = () => {
     [isInvoiceIssued],
   );
 
+  const effectivePaymentMethod = formData.paymentMethod ?? defaultPaymentMethod;
+
   const handleBillchange = useCallback(
     (data: { items: BillItemType[]; calculations: BillCalculationsType }) => {
       if (isInvoiceIssued) return;
@@ -98,25 +117,103 @@ export const CreateBillPage = () => {
         discountAmount,
         discountPercent,
         totalProfit,
-        paidAmount,
-        dueAmount,
         roundupTotal,
       } = data.calculations;
+
+      setFormData((prev) => {
+        const method = prev.paymentMethod ?? defaultPaymentMethod;
+        const paidAmount = hasCustomPaidAmount
+          ? prev.paidAmount
+          : method === InvoicePaymentMethod.CREDIT
+            ? 0
+            : total;
+        const dueAmount = roundToDecimal(Math.max(0, total - paidAmount));
+
+        return {
+          ...prev,
+          billItems: data.items,
+          subTotal,
+          total,
+          taxAmount,
+          discountAmount,
+          discountPercent,
+          totalProfit,
+          roundupTotal,
+          paidAmount,
+          dueAmount,
+        };
+      });
+    },
+    [isInvoiceIssued, hasCustomPaidAmount, defaultPaymentMethod],
+  );
+
+  const handlePaidAmountChange = useCallback(
+    (paidAmount: number) => {
+      if (isInvoiceIssued) return;
+      setHasCustomPaidAmount(true);
       setFormData((prev) => ({
         ...prev,
-        billItems: data.items,
-        subTotal,
-        total,
-        taxAmount,
-        discountAmount,
-        discountPercent,
-        totalProfit,
         paidAmount,
-        dueAmount,
-        roundupTotal,
+        dueAmount: roundToDecimal(Math.max(0, prev.total - paidAmount)),
       }));
     },
     [isInvoiceIssued],
+  );
+
+  const handleOpenIssueFlow = useCallback(() => {
+    if (isInvoiceIssued) {
+      setOpenPrintModal(true);
+      return;
+    }
+
+    if (storeSettings?.enableFastBilling) {
+      setFormData((prev) => {
+        const method = prev.paymentMethod ?? defaultPaymentMethod;
+        const paidAmount = hasCustomPaidAmount
+          ? prev.paidAmount
+          : method === InvoicePaymentMethod.CREDIT
+            ? 0
+            : prev.total;
+        return {
+          ...prev,
+          paymentMethod: method,
+          paidAmount,
+          dueAmount: roundToDecimal(Math.max(0, prev.total - paidAmount)),
+        };
+      });
+      setOpenPrintModal(true);
+      return;
+    }
+
+    setOpenPaymentModal(true);
+  }, [
+    isInvoiceIssued,
+    storeSettings?.enableFastBilling,
+    defaultPaymentMethod,
+    hasCustomPaidAmount,
+  ]);
+
+  const handlePaymentConfirm = useCallback(
+    (paymentData: PaymentDetailsModalConfirmData) => {
+      const isMethodDefault =
+        (paymentData.paymentMethod === InvoicePaymentMethod.CREDIT &&
+          paymentData.paidAmount === 0) ||
+        (paymentData.paymentMethod !== InvoicePaymentMethod.CREDIT &&
+          paymentData.paidAmount === formData.total);
+
+      setHasCustomPaidAmount(!isMethodDefault);
+      setFormData((prev) => ({
+        ...prev,
+        paymentMethod: paymentData.paymentMethod,
+        paymentReference: paymentData.paymentReference,
+        paymentNote: paymentData.paymentNote,
+        paidAmount: paymentData.paidAmount,
+        dueAmount: paymentData.dueAmount,
+      }));
+      setOpenPaymentModal(false);
+      setOpenPrintModal(true);
+    },
+    [formData.total],
   );
 
   useEffect(() => {
@@ -124,12 +221,6 @@ export const CreateBillPage = () => {
     setFormData((prev) => ({ ...prev, invoiceNumber }));
   }, [invoiceNumber, invoiceQueryId, invoiceId]);
 
-  // handle print modal
-  const [openPrintModal, setOpenPrintModal] = useState(false);
-
-  const [resetKey, setResetKey] = useState(1);
-
-  // Fetch invoice details if invoice query param is provided
   useEffect(() => {
     if (!invoiceQueryId || !storeId) return;
 
@@ -158,6 +249,14 @@ export const CreateBillPage = () => {
           }),
         );
 
+        const method = invoice.paymentMethod || InvoicePaymentMethod.CASH;
+        const loadedPaid = invoice.paidAmount ?? 0;
+        const isDefaultPaid =
+          (method === InvoicePaymentMethod.CREDIT && loadedPaid === 0) ||
+          (method !== InvoicePaymentMethod.CREDIT &&
+            loadedPaid === invoice.total);
+
+        setHasCustomPaidAmount(!isDefaultPaid);
         setFormData({
           invoiceNumber: invoice.invoiceNumber,
           issueDate: new Date(invoice.issueDate),
@@ -170,9 +269,12 @@ export const CreateBillPage = () => {
           discountPercent: invoice.discountPercent || 0,
           taxAmount: invoice.taxAmount || 0,
           dueAmount: invoice.dueAmount || 0,
-          paidAmount: invoice.paidAmount || 0,
+          paidAmount: loadedPaid,
           roundupTotal: invoice.roundupTotal || false,
           note: invoice.note || "",
+          paymentMethod: method,
+          paymentReference: invoice.paymentReference || "",
+          paymentNote: invoice.paymentNote || "",
         });
         setResetKey((k) => k + 1);
       })
@@ -184,13 +286,13 @@ export const CreateBillPage = () => {
       });
   }, [invoiceQueryId, storeId, dispatch]);
 
-  // handle invoice save / update / issue
   const handleInvoiceSave = useCallback(
     async (targetStatus: InvoiceStatus = InvoiceStatus.DRAFTED) => {
       if (!storeId || isInvoiceIssued) return;
 
       const payload = {
         ...formData,
+        paymentMethod: effectivePaymentMethod,
         ...(invoiceId ? { invoiceId, id: invoiceId } : {}),
       };
 
@@ -210,12 +312,23 @@ export const CreateBillPage = () => {
         // Handled
       }
     },
-    [storeId, isInvoiceIssued, formData, invoiceId, issueInvoice, draftInvoice],
+    [
+      storeId,
+      isInvoiceIssued,
+      formData,
+      effectivePaymentMethod,
+      invoiceId,
+      issueInvoice,
+      draftInvoice,
+    ],
   );
 
   const handleReset = useCallback(() => {
     setInvoiceId(null);
     setIsInvoiceIssued(false);
+    setHasCustomPaidAmount(false);
+    setOpenPaymentModal(false);
+    setOpenPrintModal(false);
     setFormData({
       ...initialState,
       invoiceNumber,
@@ -228,17 +341,13 @@ export const CreateBillPage = () => {
 
   useEffect(() => {
     setActionButtons(
-      <NavActionButton
-        disabled={isSaving}
-        onClick={() => setOpenPrintModal(true)}
-      >
+      <NavActionButton disabled={isSaving} onClick={handleOpenIssueFlow}>
         <PrinterCheck size={16} />
         {isInvoiceIssued ? "Print bill" : "Issue & print"}
       </NavActionButton>,
     );
-  }, [setActionButtons, isSaving, isInvoiceIssued, formData, storeId]);
+  }, [setActionButtons, isSaving, isInvoiceIssued, handleOpenIssueFlow]);
 
-  // keyboard events
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === "s") {
@@ -249,7 +358,7 @@ export const CreateBillPage = () => {
       }
       if (e.ctrlKey && e.key === "p") {
         e.preventDefault();
-        setOpenPrintModal(true);
+        handleOpenIssueFlow();
       }
       if (e.ctrlKey && e.key === "r") {
         e.preventDefault();
@@ -260,7 +369,7 @@ export const CreateBillPage = () => {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isInvoiceIssued, handleInvoiceSave, handleReset]);
+  }, [isInvoiceIssued, handleInvoiceSave, handleOpenIssueFlow, handleReset]);
 
   if (status === "loading" || isLoadingInvoice) {
     return <FormSkeleton rows={6} />;
@@ -315,11 +424,12 @@ export const CreateBillPage = () => {
               discountAmount: formData.discountAmount,
               discountPercent: formData.discountPercent,
               totalProfit: formData.totalProfit,
+              roundupTotal: formData.roundupTotal,
               paidAmount: formData.paidAmount,
               dueAmount: formData.dueAmount,
-              roundupTotal: formData.roundupTotal,
             },
           }}
+          onPaidAmountChange={handlePaidAmountChange}
           onBillChange={handleBillchange}
         />
 
@@ -327,7 +437,7 @@ export const CreateBillPage = () => {
           <Button
             className="w-full justify-center flex-1"
             disabled={isSaving}
-            onClick={() => setOpenPrintModal(true)}
+            onClick={handleOpenIssueFlow}
           >
             <PrinterCheck size={18} />
             {isInvoiceIssued ? "Print bill" : "Issue & print bill"}
@@ -354,12 +464,34 @@ export const CreateBillPage = () => {
         </div>
       </div>
 
+      <PaymentDetailsModal
+        openState={openPaymentModal}
+        invoiceNumber={formData.invoiceNumber}
+        total={formData.total}
+        currencySymbol={currencySymbol}
+        initialValues={{
+          paymentMethod: effectivePaymentMethod,
+          paymentReference: formData.paymentReference,
+          paymentNote: formData.paymentNote,
+          paidAmount: formData.paidAmount,
+        }}
+        onConfirm={handlePaymentConfirm}
+        onClose={() => setOpenPaymentModal(false)}
+      />
+
       <PrintModal
         openState={openPrintModal}
-        invoiceData={formData}
+        invoiceData={{
+          ...formData,
+          paymentMethod: effectivePaymentMethod,
+        }}
         isInvoiceIssued={isInvoiceIssued}
         invoiceId={invoiceId}
         isSaving={isSaving}
+        onEditPayment={() => {
+          setOpenPrintModal(false);
+          setOpenPaymentModal(true);
+        }}
         onSave={handleInvoiceSave}
         onClose={() => setOpenPrintModal(false)}
       />

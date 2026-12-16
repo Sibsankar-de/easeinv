@@ -3,6 +3,7 @@ import { env } from "../configs/env";
 import { createModuleLogger } from "../utils/logger";
 import { prisma } from "../lib/prisma";
 import {
+  ProductResponseDto,
   ProductSummaryResponseDto,
   toProductSummaryDto,
 } from "../dto/product.dto";
@@ -12,6 +13,7 @@ import {
 } from "../dto/customer.dto";
 import { paginate, PaginatedResult } from "../utils/paginate";
 import { Customer } from "@prisma/client";
+import { publishElasticsearchJob } from "./elasticsearchPublisher.service";
 
 const log = createModuleLogger(import.meta.url);
 
@@ -289,3 +291,44 @@ async function fallbackSearchCustomers(
 
   return { ...result, docs };
 }
+
+export const buildCustomerIndexDocument = (
+  customer: Customer,
+): Record<string, unknown> => ({
+  id: customer.id,
+  name: customer.name,
+  phoneNumber: customer.phoneNumber,
+  email: customer.email,
+  address: customer.address,
+});
+
+export const buildProductIndexDocument = (
+  product: ProductResponseDto,
+): Record<string, unknown> => ({
+  id: product.id,
+  name: product.name,
+  sku: product.sku,
+  gtin: product.gtin,
+  shortDescription: product.shortDescription,
+  description: product.description,
+});
+
+export const indexCustomer = (customer: Customer) => {
+  void publishElasticsearchJob({
+    action: "index",
+    entity: "customer",
+    id: customer.id,
+    storeId: customer.storeId,
+    data: buildCustomerIndexDocument(customer),
+  });
+};
+
+export const indexProduct = (product: ProductResponseDto) => {
+  void publishElasticsearchJob({
+    action: "index",
+    entity: "product",
+    id: product.id,
+    storeId: product.storeId,
+    data: buildProductIndexDocument(product),
+  });
+};

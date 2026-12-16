@@ -37,7 +37,11 @@ export function ResponseConsole({ loading, response }: ResponseConsoleProps) {
   const isError = !!response && response.status >= 400;
 
   return (
-    <CodeBlock size="sm" variant={isError ? "destructive" : "default"} className="bg-card">
+    <CodeBlock
+      size="sm"
+      variant={isError ? "destructive" : "default"}
+      className="dark bg-card dark:bg-card"
+    >
       <CodeBlockHeader className="border-b pb-2.5">
         <CodeBlockTitle>
           <Reply />

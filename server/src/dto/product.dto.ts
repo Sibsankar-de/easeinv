@@ -1,13 +1,26 @@
 import {
+  BarcodeType,
   Product,
+  ProductVariant,
   Category,
   GalleryImage,
   ProductImage,
   ProductCategory,
   ProductStockStatus,
+  ShippingProfile,
+  ShippingProduct,
 } from "@prisma/client";
-import { PricePerQuantityDto, UnitGroupDto } from "../schemas/product.schema";
-import { productExtraDataConverter } from "../converters/product.converter";
+import {
+  PricePerQuantityDto,
+  ProductSeoDto,
+  UnitGroupDto,
+  VariantOptionDto,
+} from "../schemas/product.schema";
+import {
+  productExtraDataConverter,
+  productSeoConverter,
+  variantOptionsConverter,
+} from "../converters/product.converter";
 
 import { CategoryDto, toCategoryDto } from "./category.dto";
 
@@ -26,13 +39,37 @@ export interface ProductImageWithImage {
   image: GalleryImage;
 }
 
+export interface ProductVariantResponseDto {
+  id: string;
+  productId: string;
+  title: string;
+  options: Record<string, string>;
+  sku: string | null;
+  gtin: string | null;
+  price: number;
+  stock: number;
+  imageId: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
+}
+
+export interface ProductShippingProfileDto {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  isActive: boolean;
+}
+
 export interface ProductResponseDto {
   id: string;
   userId: string;
   storeId: string;
   name: string;
+  slug: string | null;
   sku: string;
   gtin: string | null;
+  barcodeType: BarcodeType;
+  shortDescription: string | null;
   description: string | null;
   thumbnailImageId: string | null;
   buyingPricePerQuantity: number;
@@ -41,12 +78,17 @@ export interface ProductResponseDto {
   trackInventory: boolean;
   alertThreshold: number;
   emailAlert: boolean;
+  deliverToAllLocations: boolean;
   stockUnit: string;
   stockStatus: ProductStockStatus;
   unitGroups: UnitGroupDto[];
   pricePerQuantity: PricePerQuantityDto[];
+  variantOptions: VariantOptionDto[];
+  variants: ProductVariantResponseDto[];
+  seo: ProductSeoDto;
   categories: CategoryDto[];
   images: ProductImageDto[];
+  shippingProfiles: ProductShippingProfileDto[];
   lastStockAmount: number;
   lastStockAddedAt: Date | null;
   createdAt: Date;
@@ -56,7 +98,9 @@ export interface ProductResponseDto {
 export interface ProductSummaryResponseDto {
   id: string;
   name: string;
+  slug: string | null;
   sku: string;
+  shortDescription: string | null;
   buyingPricePerQuantity: number;
   mrp: number | null;
   totalStock: number;
@@ -73,6 +117,10 @@ export const toProductDto = (
   product: Product,
   categories: Category[],
   images: (ProductImage & { image: GalleryImage })[],
+  variants: (ProductVariant & { image?: GalleryImage | null })[] = [],
+  shippingProfiles: (ShippingProduct & {
+    shippingProfile: ShippingProfile;
+  })[] = [],
 ): ProductResponseDto => {
   const extraData = productExtraDataConverter(product.extraData);
   return {
@@ -80,8 +128,11 @@ export const toProductDto = (
     userId: product.userId,
     storeId: product.storeId,
     name: product.name,
+    slug: product.slug ?? null,
     sku: product.sku,
     gtin: product.gtin,
+    barcodeType: product.barcodeType,
+    shortDescription: product.shortDescription ?? null,
     description: product.description,
     thumbnailImageId: product.thumbnailImageId,
     buyingPricePerQuantity: product.buyingPricePerQuantity,
@@ -90,10 +141,26 @@ export const toProductDto = (
     trackInventory: product.trackInventory,
     alertThreshold: product.alertThreshold,
     emailAlert: product.emailAlert,
+    deliverToAllLocations: product.deliverToAllLocations,
     stockStatus: product.stockStatus,
     stockUnit: product.stockUnit,
     unitGroups: (product.unitGroups as UnitGroupDto[]) ?? [],
     pricePerQuantity: (product.pricePerQuantity as PricePerQuantityDto[]) ?? [],
+    variantOptions: variantOptionsConverter(product.variantOptions),
+    seo: productSeoConverter(product.seo),
+    variants: variants.map((v) => ({
+      id: v.id,
+      productId: v.productId,
+      title: v.title,
+      options: (v.options as Record<string, string>) ?? {},
+      sku: v.sku ?? null,
+      gtin: v.gtin ?? null,
+      price: v.price,
+      stock: v.stock,
+      imageId: v.imageId ?? null,
+      imageUrl: v.image?.url ?? null,
+      sortOrder: v.sortOrder,
+    })),
     categories: categories.map(toCategoryDto),
     images: images.map((img) => ({
       id: img.id,
@@ -101,6 +168,12 @@ export const toProductDto = (
       imageId: img.imageId,
       url: img.image.url,
       name: img.image.name,
+    })),
+    shippingProfiles: shippingProfiles.map((sp) => ({
+      id: sp.shippingProfile.id,
+      name: sp.shippingProfile.name,
+      isDefault: sp.shippingProfile.isDefault,
+      isActive: sp.shippingProfile.isActive,
     })),
     lastStockAmount: extraData.lastStockAmount,
     lastStockAddedAt: extraData.lastStockAddedAt,
@@ -117,7 +190,9 @@ export const toProductSummaryDto = (
   return {
     id: product.id,
     name: product.name,
+    slug: product.slug ?? null,
     sku: product.sku,
+    shortDescription: product.shortDescription ?? null,
     buyingPricePerQuantity: product.buyingPricePerQuantity,
     mrp: product.mrp,
     totalStock: product.totalStock,

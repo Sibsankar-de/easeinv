@@ -20,6 +20,7 @@ export type {
   CustomerMark,
   InvoiceStatus,
   InvoicePaymentStatus,
+  InvoicePaymentMethod,
   ApiKeyStatus,
   InvoiceSummary,
   InvoiceDailyStat,

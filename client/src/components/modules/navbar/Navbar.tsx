@@ -40,10 +40,6 @@ import { SideNavMenu } from "./SideNavMenu";
 import { SidebarBrand } from "./SidebarBrand";
 import { StoreSelector } from "./StoreSelector";
 
-/* -------------------------------------------------------------------------- */
-/* Notifications                                                              */
-/* -------------------------------------------------------------------------- */
-
 function NotificationBellButton() {
   const dispatch = useDispatch<AppDispatch>();
   const { isAuthenticated } = useAuth();
@@ -79,10 +75,6 @@ function NotificationBellButton() {
     </>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Store app sidebar (shadcn Sidebar, collapsible to icons, Sheet on mobile)  */
-/* -------------------------------------------------------------------------- */
 
 export function AppSidebar() {
   return (
@@ -121,10 +113,6 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Header bar                                                                 */
-/* -------------------------------------------------------------------------- */
 
 export function HeaderNavbar({
   showLogo = true,
@@ -196,9 +184,7 @@ export function HeaderNavbar({
             <ChevronRight />
           </Button>
         </div>
-        <div className="min-w-0 flex-1">
-          {search ?? <NavbarSearch />}
-        </div>
+        <div className="min-w-0 flex-1">{search ?? <NavbarSearch />}</div>
         <div className="hidden items-center gap-2 lg:flex">{actionButtons}</div>
       </div>
 

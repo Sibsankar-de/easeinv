@@ -7,6 +7,7 @@ import { formatDateStr } from "@/utils/formatDate";
 import { convertUnit, formatQuantityWithUnit } from "@/utils/conversion";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { ConditionalDiv } from "@/components/ui/conditional-div";
+import { getPaymentMethodLabel } from "@/constants/paymentMethods";
 import { cn } from "@/utils/cn";
 import { Dot } from "lucide-react";
 
@@ -36,7 +37,7 @@ const DetailLine = ({ label, value, className }: DetailLineProps) => {
       condition={hasValue(value)}
       className={cn("flex justify-between gap-3 leading-snug", className)}
     >
-      <span className="text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
       <span className="text-right font-medium text-foreground wrap-break-word">
         {value}
       </span>
@@ -215,6 +216,11 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
               Payment Summary
             </p>
             <DetailLine
+              label="Payment Method"
+              value={getPaymentMethodLabel(invoice.paymentMethod)}
+            />
+            <DetailLine label="Payment Ref." value={invoice.paymentReference} />
+            <DetailLine
               label="Paid"
               value={formatAmountWithCurrency(invoice.paidAmount)}
             />
@@ -223,6 +229,7 @@ export const InvoiceDocument = React.forwardRef<HTMLDivElement, Props>(
               value={formatAmountWithCurrency(invoice.dueAmount)}
               className={invoice.dueAmount > 0 ? "text-destructive" : undefined}
             />
+            <DetailLine label="Payment Note" value={invoice.paymentNote} />
           </div>
         </section>
 

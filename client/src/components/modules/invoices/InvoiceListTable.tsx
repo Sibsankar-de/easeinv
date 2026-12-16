@@ -24,6 +24,7 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { Badge } from "@/components/ui/badge";
 import { InvoiceStatus, InvoiceSummaryDto } from "@/types/dto/invoiceDto";
+import { getPaymentMethodLabel } from "@/constants/paymentMethods";
 import { pageLimits } from "@/constants/pageLimits";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelector } from "@/components/ui/filter-selector";
@@ -342,6 +343,19 @@ export const InvoiceListTable = ({ customerId }: { customerId?: string }) => {
             {info.getValue()}
           </span>
         ),
+        meta: { className: "text-center" },
+      }),
+      columnHelper.accessor("paymentMethod", {
+        header: "Payment Method",
+        enableSorting: false,
+        cell: (info) => {
+          const label = getPaymentMethodLabel(info.getValue());
+          return label ? (
+            <Badge variant="secondary">{label}</Badge>
+          ) : (
+            <span className="text-muted-foreground/70">—</span>
+          );
+        },
         meta: { className: "text-center" },
       }),
       columnHelper.accessor("dueAmount", {

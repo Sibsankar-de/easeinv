@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  addProductsToShippingProfile,
   calculateShippingCharge,
   createShippingProfile,
   createShippingRule,
@@ -9,6 +10,7 @@ import {
   deleteShippingZone,
   getShippingProfileById,
   getShippingProfiles,
+  removeProductFromShippingProfile,
   updateShippingProfile,
   updateShippingRule,
   updateShippingZone,
@@ -47,6 +49,18 @@ router.delete(
   "/:storeId/:profileId",
   verifyManagerLevelAccess,
   deleteShippingProfile,
+);
+
+// Shipping Profile Product Routes
+router.post(
+  "/:storeId/:profileId/products",
+  verifyManagerLevelAccess,
+  addProductsToShippingProfile,
+);
+router.delete(
+  "/:storeId/:profileId/products/:productId",
+  verifyManagerLevelAccess,
+  removeProductFromShippingProfile,
 );
 
 // Shipping Zone Routes

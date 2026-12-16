@@ -125,6 +125,31 @@ export const deleteShippingRuleThunk = createApiThunk(
     ),
 );
 
+export const addProductsToShippingProfileThunk = createApiThunk(
+  "/shipping-profiles/products/add",
+  async (payload: {
+    storeId: string;
+    profileId: string;
+    productIds: string[];
+  }) =>
+    await api.post(
+      `/shipping-profiles/${payload.storeId}/${payload.profileId}/products`,
+      { productIds: payload.productIds },
+    ),
+);
+
+export const removeProductFromShippingProfileThunk = createApiThunk(
+  "/shipping-profiles/products/remove",
+  async (payload: {
+    storeId: string;
+    profileId: string;
+    productId: string;
+  }) =>
+    await api.delete(
+      `/shipping-profiles/${payload.storeId}/${payload.profileId}/products/${payload.productId}`,
+    ),
+);
+
 const initialState = {
   data: {
     shippingProfilePagedData: {
@@ -141,6 +166,7 @@ const initialState = {
   deleteStatus: "idle",
   zoneActionStatus: "idle",
   ruleActionStatus: "idle",
+  productActionStatus: "idle",
   error: null,
 };
 
@@ -295,6 +321,48 @@ const shippingProfileSlice = createSlice({
     builder.addCase(deleteShippingRuleThunk.rejected, (state, action) => {
       setState(state, action, "ruleActionStatus");
     });
+
+    // Products
+    builder.addCase(
+      addProductsToShippingProfileThunk.pending,
+      (state, action) => {
+        setState(state, action, "productActionStatus");
+      },
+    );
+    builder.addCase(
+      addProductsToShippingProfileThunk.fulfilled,
+      (state, action) => {
+        state.productActionStatus = "success";
+        state.data.currentProfile = action.payload;
+        state.error = null;
+      },
+    );
+    builder.addCase(
+      addProductsToShippingProfileThunk.rejected,
+      (state, action) => {
+        setState(state, action, "productActionStatus");
+      },
+    );
+    builder.addCase(
+      removeProductFromShippingProfileThunk.pending,
+      (state, action) => {
+        setState(state, action, "productActionStatus");
+      },
+    );
+    builder.addCase(
+      removeProductFromShippingProfileThunk.fulfilled,
+      (state, action) => {
+        state.productActionStatus = "success";
+        state.data.currentProfile = action.payload;
+        state.error = null;
+      },
+    );
+    builder.addCase(
+      removeProductFromShippingProfileThunk.rejected,
+      (state, action) => {
+        setState(state, action, "productActionStatus");
+      },
+    );
   },
 });
 

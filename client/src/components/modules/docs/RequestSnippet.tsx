@@ -10,7 +10,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HighlightedLines } from "./CodeHighlight";
 import { ApiEndpoint } from "@/lib/api-explorer/endpoints";
 
@@ -107,32 +107,25 @@ export function RequestSnippet({
   const displaySnippet = buildSnippet(endpoint, codeLang, maskKey(apiKey), resolvedPath, bodyStr);
 
   return (
-    <CodeBlock size="sm" className="bg-card">
+    <CodeBlock size="sm" className="dark bg-card dark:bg-card">
       <CodeBlockHeader className="border-b pb-2.5">
         <CodeBlockTitle>
           <Terminal />
           Request
         </CodeBlockTitle>
         <CodeBlockActions>
-          <ToggleGroup
-            size="sm"
-            variant="outline"
-            value={[codeLang]}
-            onValueChange={(vals) => {
-              const next = vals[vals.length - 1] as CodeLang | undefined;
-              if (next) setCodeLang(next);
-            }}
+          <Tabs
+            value={codeLang}
+            onValueChange={(v) => setCodeLang(v as CodeLang)}
           >
-            {(["curl", "javascript", "python"] as CodeLang[]).map((lang) => (
-              <ToggleGroupItem
-                key={lang}
-                value={lang}
-                className="h-6 px-2 text-xs data-pressed:bg-accent data-pressed:text-accent-foreground"
-              >
-                {LANG_LABELS[lang]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            <TabsList className="h-7!">
+              {(["curl", "javascript", "python"] as CodeLang[]).map((lang) => (
+                <TabsTrigger key={lang} value={lang} className="px-2 text-xs">
+                  {LANG_LABELS[lang]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <CodeBlockCopyButton value={codeSnippet} />
         </CodeBlockActions>
       </CodeBlockHeader>
