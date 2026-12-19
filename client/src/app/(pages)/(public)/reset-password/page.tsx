@@ -4,6 +4,7 @@ import { ResetPasswordComponent } from "@/components/modules/auth/ResetPasswordC
 import { PrimaryBox } from "@/components/ui/primary-box";
 import { Loader } from "@/components/ui/loader";
 import { AppLogoFull } from "@/components/ui/app-logo";
+import { getParam, type SearchParams } from "@/utils/get-param";
 
 export const metadata: Metadata = {
   title: "Reset Password",
@@ -13,11 +14,11 @@ export const metadata: Metadata = {
 export default async function ResetPasswordPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const resolvedParams = await searchParams;
-  const token = typeof resolvedParams.token === "string" ? resolvedParams.token : undefined;
-  const tab = typeof resolvedParams.tab === "string" ? resolvedParams.tab : undefined;
+  const token = getParam(resolvedParams, "token");
+  const tab = getParam(resolvedParams, "tab");
 
   return (
     <main className="flex flex-col items-center w-screen px-4 pt-10 md:pt-15 relative">

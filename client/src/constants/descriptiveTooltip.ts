@@ -21,6 +21,8 @@ const descriptiveTooltip = {
     "Customize how this product appears in search engines and your storefront URL. Defaults are automatically populated from your product details.",
   SHIPPING:
     "Assign shipping profiles to control delivery zones and shipping rates, or allow delivery to all locations.",
+  EXTERNAL_CUSTOMER_AUTH:
+    "Allows customers to register and sign in via OTP through your external storefront using an API key with the customer:auth scope. Sessions expire after 2 days.",
 };
 
 export default descriptiveTooltip;

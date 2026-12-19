@@ -21,6 +21,7 @@ export interface StoreSettingsResponseDto {
   enableInventoryTracking: boolean;
   roundupInvoiceTotal: boolean;
   enableFastBilling: boolean;
+  enableExternalCustomerAuth: boolean;
   defaultPaymentMethod: string;
   defaultDiscountRate: number;
   defaultTaxRate: number;
@@ -81,6 +82,7 @@ export const toStoreSettingsDto = (
   enableInventoryTracking: settings.enableInventoryTracking,
   roundupInvoiceTotal: settings.roundupInvoiceTotal,
   enableFastBilling: settings.enableFastBilling,
+  enableExternalCustomerAuth: settings.enableExternalCustomerAuth,
   defaultPaymentMethod: settings.defaultPaymentMethod,
   defaultDiscountRate: settings.defaultDiscountRate,
   defaultTaxRate: settings.defaultTaxRate,

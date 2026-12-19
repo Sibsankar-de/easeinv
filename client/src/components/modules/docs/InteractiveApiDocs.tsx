@@ -67,7 +67,10 @@ function initStateForEndpoint(endpoint: ApiEndpoint) {
 
   const queryValues: Record<string, string> = {};
   for (const p of (endpoint.params || []).filter((p) => p.in === "query")) {
-    queryValues[p.name] = "";
+    queryValues[p.name] =
+      p.defaultToCurrentUrl && typeof window !== "undefined"
+        ? window.location.href
+        : "";
   }
 
   const bodyStr = endpoint.defaultBody
@@ -119,6 +122,28 @@ export function InteractiveApiDocs() {
   const setQueryValues = (fn: (p: Record<string, string>) => Record<string, string>) =>
     setInputs((prev) => ({ ...prev, queryValues: fn(prev.queryValues) }));
   const setBodyStr = (v: string) => setInputs((prev) => ({ ...prev, bodyStr: v }));
+
+  // Populate defaultToCurrentUrl params after hydration when SSR initialized them empty.
+  useEffect(() => {
+    const defaults = (activeEndpoint.params || []).filter(
+      (p) => p.in === "query" && p.defaultToCurrentUrl,
+    );
+    if (defaults.length === 0) return;
+
+    const currentUrl = window.location.href;
+    setInputs((prev) => {
+      if (prev.endpointId !== activeEndpoint.id) return prev;
+      let changed = false;
+      const nextQuery = { ...prev.queryValues };
+      for (const p of defaults) {
+        if (!nextQuery[p.name]) {
+          nextQuery[p.name] = currentUrl;
+          changed = true;
+        }
+      }
+      return changed ? { ...prev, queryValues: nextQuery } : prev;
+    });
+  }, [activeEndpoint]);
 
   // Load saved API key from localStorage.
   useEffect(() => {
@@ -179,6 +204,9 @@ export function InteractiveApiDocs() {
       });
       const data: ProxyResponse = await res.json();
       setResponse(data);
+      if (data.redirectUrl) {
+        window.location.assign(data.redirectUrl);
+      }
     } catch {
       setResponse({
         status: 500,

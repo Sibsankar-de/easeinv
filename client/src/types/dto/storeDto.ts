@@ -21,6 +21,7 @@ export type StoreSettingsDto = {
   enableInventoryTracking: boolean;
   roundupInvoiceTotal: boolean;
   enableFastBilling?: boolean;
+  enableExternalCustomerAuth?: boolean;
   defaultPaymentMethod?: InvoicePaymentMethod;
   defaultDiscountRate?: number;
   defaultTaxRate?: number;

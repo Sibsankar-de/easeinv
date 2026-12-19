@@ -19,6 +19,7 @@ The primary purpose of this service is building an AI agent responsible for crea
 > **CRITICAL RULES:**
 >
 > - **Never pre-assume anything:** The agent must never make assumptions, speculate, extrapolate, or invent requirements, responsibilities, features, or details on its own.
+> - **Understand the codebase before editing (MANDATORY):** Before implementing or modifying anything, read and understand existing patterns, modules, providers, services, schemas, and conventions — either from cached internal agent context or by reading the relevant files. Always reuse existing project infrastructure instead of creating duplicate helpers or ad-hoc implementations.
 > - **Do NOT add any files, boilerplate, mock implementations, libraries, endpoints, or features that were not explicitly instructed.**
 > - **Never Write Unnecessary or Futuristic Code:** Never write any unnecessary extra code, hypothetical features, speculative abstractions, or futuristic code that cannot even be used or has no immediate purpose. Keep every implementation strictly lean and directly tied to current requirements.
 > - **Always Maintain High Code Quality:** Adhere to clean modular OOP, SOLID principles, robust error handling, precise naming, and strict type annotations without clutter, boilerplate, or over-engineering.

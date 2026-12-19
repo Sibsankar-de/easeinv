@@ -9,6 +9,7 @@ This document defines the mandatory engineering rules, code quality standards, a
 - **Strictly follow the user's request:** Only implement the exact changes, endpoints, schema updates, services, and scripts explicitly instructed.
 - **No unrequested edits:** Do not refactor unrelated code, rename existing symbols outside task scope, create unrequested Prisma migrations, or introduce speculative/futuristic abstractions, unused helpers, mock endpoints, or extra features.
 - **No assumptions:** When requirements or intent are ambiguous, clarify rather than inventing behavior.
+- **Understand the codebase before editing (MANDATORY):** Before implementing or modifying anything, read and understand existing patterns, helpers, middlewares, services, utils, and conventions — either from cached internal agent context or by reading the relevant files. Always reuse existing project infrastructure instead of creating duplicate helpers or ad-hoc implementations.
 
 ---
 
@@ -52,7 +53,13 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 
 ---
 
-## 5. Maintaining `AGENTS.md`
+## 5. User-Facing Documentation Sync
+
+- **Check docs impact & ask before editing:** Whenever a change affects public APIs, endpoints, parameters, request/response shapes, scopes, status codes, settings, or user-facing flows, check whether the corresponding docs in `client/` (`src/components/doc-markdowns/`, `src/app/(pages)/(public)/(docs)/`, `src/constants/docs-nav.ts`, `src/lib/api-explorer/`) need to be added or updated. Always ask the user for permission before modifying docs unless they explicitly requested the docs update.
+
+---
+
+## 6. Maintaining `AGENTS.md`
 
 - **Update when guidelines evolve:** Whenever a new code-specific rule, layer boundary, or recurring engineering convention needs to be enforced in `server/`, update `AGENTS.md` directly so future agents follow it.
 - **No dates or changelogs:** Do not add dates, timestamps, or chronological logs to `AGENTS.md`.

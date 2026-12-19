@@ -26,6 +26,7 @@ export const customerScope = {
   CUSTOMER_READ: "customer:read",
   CUSTOMER_WRITE: "customer:write",
   CUSTOMER_DELETE: "customer:delete",
+  CUSTOMER_AUTH: "customer:auth",
 };
 
 export const orderScope = {

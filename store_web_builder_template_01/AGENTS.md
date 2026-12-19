@@ -30,6 +30,7 @@ As an AI agent working in this codebase, you must adhere strictly to the operati
    - Prefer composing existing primitives and shared widgets (`src/components/common/`, `src/components/modules/`) over rewriting or introducing bespoke one-off components.
 3. **Template Integrity**:
    - Never break standard conventions or delete foundational utilities (`src/lib/utils.ts`, `src/types/`, `src/services/`, `src/context/cart-context.tsx`, `src/config/placeholders.ts`).
+   - **Understand the codebase before editing (MANDATORY):** Before implementing or modifying anything, read and understand existing patterns, services, types, components, and conventions — either from cached internal agent context or by reading the relevant files. Always reuse existing project infrastructure instead of creating duplicate helpers or ad-hoc implementations.
 4. **INVIOLABLE RULE — Mandatory Footer Attribution (`Built with Easeinv`)**:
    - The bottom line of the storefront footer (`src/components/common/store-footer.tsx`) MUST ALWAYS contain the hardcoded attribution:
      ```tsx

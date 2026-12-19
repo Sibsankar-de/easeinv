@@ -24,7 +24,7 @@ export const LineToggle = ({
 }: {
   id: string;
   title: string;
-  subTitle?: string;
+  subTitle?: React.ReactNode;
   info?: string;
   labelProps?: { className?: string };
   toggleProps?: React.ComponentProps<typeof ToggleButton>;

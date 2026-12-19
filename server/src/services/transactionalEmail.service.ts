@@ -12,6 +12,7 @@ import {
   getOrderDispatchedEmail,
   getOrderCompletedEmail,
   getOrderRejectedEmail,
+  getCustomerOtpEmail,
   OrderCustomerInfo,
 } from "./email.service";
 import { publishEmailJob } from "./emailPublisher.service";
@@ -177,5 +178,16 @@ export const sendOrderRejectedEmail = async (
   } catch (error) {
     log.error("Failed to send order rejected email " + error);
   }
+};
+
+export const sendCustomerOtpEmail = async (params: {
+  email: string;
+  customerName: string;
+  storeName: string;
+  otp: string;
+  expiryMinutes: number;
+}) => {
+  const emailJob = await getCustomerOtpEmail(params);
+  await sendMail(emailJob);
 };
 

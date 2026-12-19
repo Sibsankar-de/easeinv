@@ -18,6 +18,7 @@ export interface ApiParam {
   required: boolean;
   desc: string;
   in: "query" | "path";
+  defaultToCurrentUrl?: boolean;
 }
 
 export interface ApiBodyField {
@@ -25,6 +26,13 @@ export interface ApiBodyField {
   type: string;
   required: boolean;
   desc: string;
+}
+
+export interface ApiResponseSpec {
+  status: number;
+  description: string;
+  headers?: Record<string, string>;
+  template?: object | null;
 }
 
 export interface ApiEndpoint {
@@ -41,6 +49,8 @@ export interface ApiEndpoint {
   bodyFields?: ApiBodyField[];
   /** Default body object shown in the playground (for POST/PATCH) */
   defaultBody?: object;
+  /** Swagger-like response templates (key: type) shown in API reference docs */
+  responses?: ApiResponseSpec[];
 }
 
 // ---------------------------------------------------------------------------
@@ -82,6 +92,7 @@ const CUSTOMER_DELETE_SCOPES = [
   "customer:all",
   "customer:delete",
 ];
+const CUSTOMER_AUTH_SCOPES = ["admin", "customer:all", "customer:auth"];
 
 const INVOICE_READ_SCOPES = ["admin", "read", "invoice:all", "invoice:read"];
 const INVOICE_WRITE_SCOPES = ["admin", "write", "invoice:all", "invoice:write"];
@@ -621,6 +632,117 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         required: true,
         desc: "The unique ID of the customer to delete.",
         in: "path",
+      },
+    ],
+  },
+  {
+    id: "authenticate-customer",
+    method: "GET",
+    path: "/api/v1/customers/authenticate",
+    name: "Start Customer Auth",
+    description:
+      "Validate your request and respond with a 302 redirect to the hosted OTP login/signup page. Requires external customer authentication to be enabled in Settings → Customers.",
+    collection: "customers",
+    scopes: CUSTOMER_AUTH_SCOPES,
+    params: [
+      {
+        name: "redirect_url",
+        type: "string",
+        required: true,
+        desc: "Valid http/https callback URL where the customer is redirected with ?token=<sessionToken>.",
+        in: "query",
+        defaultToCurrentUrl: true,
+      },
+    ],
+    responses: [
+      {
+        status: 302,
+        description: "Redirects the customer to the hosted OTP sign-in/sign-up page.",
+        headers: {
+          Location: "string (URL)",
+        },
+      },
+    ],
+  },
+  {
+    id: "verify-customer-session",
+    method: "GET",
+    path: "/api/v1/customers/authenticate/session",
+    name: "Verify Customer Session",
+    description:
+      "Validate a customer session token (pass via x-customer-token header or token query parameter) and return the customer profile.",
+    collection: "customers",
+    scopes: CUSTOMER_AUTH_SCOPES,
+    params: [
+      {
+        name: "token",
+        type: "string",
+        required: false,
+        desc: "Customer session token (alternatively pass via x-customer-token header).",
+        in: "query",
+      },
+    ],
+    responses: [
+      {
+        status: 200,
+        description: "Customer session is valid.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: {
+            customer: {
+              id: "string (uuid)",
+              storeId: "string (uuid)",
+              name: "string",
+              phoneNumber: "string",
+              email: "string",
+              address: "string",
+              totalDue: "number",
+              advance: "number",
+              paymentBehaviour: "NEUTRAL | ADVANCE | OVERDUE",
+              mark: "REGULAR | BLACKLISTED | INACTIVE",
+              createdAt: "string (ISO date)",
+              updatedAt: "string (ISO date)",
+              totalInvoices: "number",
+              dueCount: "number",
+            },
+            expiresAt: "string (ISO date)",
+          },
+        },
+      },
+    ],
+  },
+  {
+    id: "logout-customer-session",
+    method: "POST",
+    path: "/api/v1/customers/authenticate/logout",
+    name: "Logout Customer Session",
+    description:
+      "Revoke an active customer session token (pass via x-customer-token header or request body token field).",
+    collection: "customers",
+    scopes: CUSTOMER_AUTH_SCOPES,
+    bodyFields: [
+      {
+        name: "token",
+        type: "string",
+        required: false,
+        desc: "Customer session token (alternatively pass via x-customer-token header).",
+      },
+    ],
+    defaultBody: {
+      token: "YOUR_SESSION_TOKEN",
+    },
+    responses: [
+      {
+        status: 200,
+        description: "Customer session revoked successfully.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: null,
+        },
       },
     ],
   },

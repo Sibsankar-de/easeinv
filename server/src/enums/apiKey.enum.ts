@@ -27,6 +27,7 @@ export enum ApiKeyScope {
   CUSTOMER_READ = "customer:read",
   CUSTOMER_WRITE = "customer:write",
   CUSTOMER_DELETE = "customer:delete",
+  CUSTOMER_AUTH = "customer:auth",
   ORDER_ALL = "order:all",
   ORDER_READ = "order:read",
   ORDER_CREATE = "order:create",

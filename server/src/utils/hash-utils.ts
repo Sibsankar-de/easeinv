@@ -16,3 +16,10 @@ export const hashStringSha = (input: string): string => {
 export const compareStringSha = (plain: string, hash: string): boolean => {
   return hashStringSha(plain) === hash;
 };
+
+export const timingSafeHashEqual = (hashA: string, hashB: string): boolean => {
+  const bufA = Buffer.from(hashA, "hex");
+  const bufB = Buffer.from(hashB, "hex");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+};

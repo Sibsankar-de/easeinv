@@ -382,3 +382,31 @@ export const getOrderRejectedEmail = async (
   return emailJob;
 };
 
+export const getCustomerOtpEmail = async (params: {
+  email: string;
+  customerName: string;
+  storeName: string;
+  otp: string;
+  expiryMinutes: number;
+}): Promise<EmailJob> => {
+  const data = {
+    customerName: params.customerName,
+    storeName: params.storeName,
+    otp: params.otp,
+    expiryMinutes: params.expiryMinutes,
+  };
+
+  const body = await renderEmail({
+    templateName: emailTemplates.CUSTOMER_OTP_EMAIL_TEMPLATE,
+    data,
+  });
+
+  const emailJob: EmailJob = {
+    to: params.email,
+    subject: `Your verification code for ${params.storeName}`,
+    html: body,
+  };
+
+  return emailJob;
+};
+

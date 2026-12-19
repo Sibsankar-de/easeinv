@@ -3,14 +3,15 @@ import { VerifyEmailComponent } from "@/components/modules/auth/VerifyEmailCompo
 import { PrimaryBox } from "@/components/ui/primary-box";
 import { Loader } from "@/components/ui/loader";
 import { AppLogoFull } from "@/components/ui/app-logo";
+import { getParam, type SearchParams } from "@/utils/get-param";
 
 export default async function VerifyEmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const { token } = await searchParams;
-  const tokenStr = typeof token === "string" ? token : undefined;
+  const params = await searchParams;
+  const tokenStr = getParam(params, "token");
 
   return (
     <main className="flex flex-col items-center w-screen px-4 pt-10 md:pt-15 relative">

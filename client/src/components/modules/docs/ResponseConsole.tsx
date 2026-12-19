@@ -18,6 +18,7 @@ export interface ProxyResponse {
   statusText: string;
   data: unknown;
   elapsed: number;
+  redirectUrl?: string | null;
 }
 
 interface ResponseConsoleProps {
@@ -27,6 +28,7 @@ interface ResponseConsoleProps {
 
 function statusVariant(status: number) {
   if (status >= 200 && status < 300) return "success" as const;
+  if (status >= 300 && status < 400) return "info" as const;
   if (status >= 400 && status < 500) return "warning" as const;
   return "danger" as const;
 }

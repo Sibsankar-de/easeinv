@@ -8,13 +8,39 @@ import {
   StoreCreateUpdateDTO,
   UpdateStoreSettingsDTO,
 } from "../schemas/store.schema";
-import { StoreStatus, StoreUserRole, User } from "@prisma/client";
+import { Store, StoreStatus, StoreUserRole, User } from "@prisma/client";
 import {
   prismaTransaction,
   TransactionClient,
 } from "../utils/transactionHandler";
 import { toStoreDto, toStoreSummaryDto } from "../dto/store.dto";
 import * as transactionalEmailService from "./transactionalEmail.service";
+
+export const assertStoreActive = (store: Pick<Store, "status">): void => {
+  if (
+    store.status === StoreStatus.DELETED ||
+    store.status === StoreStatus.SUSPENDED
+  ) {
+    throw new ApiError(
+      StatusCodes.FORBIDDEN,
+      "Store is suspended or inactive. Please contact customer support.",
+    );
+  }
+};
+
+export const getActiveStoreById = async (storeId: string) => {
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    include: { settings: true },
+  });
+
+  if (!store) {
+    throw new ApiError(StatusCodes.NOT_FOUND, "Store not found");
+  }
+
+  assertStoreActive(store);
+  return store;
+};
 
 export const createStore = async (
   user: User,

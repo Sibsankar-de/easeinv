@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { API_ENDPOINTS, type ApiEndpoint } from "@/lib/api-explorer/endpoints";
+import {
+  API_ENDPOINTS,
+  type ApiEndpoint,
+  type ApiResponseSpec,
+} from "@/lib/api-explorer/endpoints";
 import { API_RESOURCES } from "@/constants/docs-nav";
 import { MethodBadge } from "@/components/modules/docs/MethodBadge";
 import { CodeHighlight } from "@/components/modules/docs/CodeHighlight";
@@ -78,6 +82,57 @@ function FieldTable({
   );
 }
 
+function statusBadgeVariant(status: number) {
+  if (status >= 200 && status < 300) return "success" as const;
+  if (status >= 300 && status < 400) return "info" as const;
+  if (status >= 400 && status < 500) return "warning" as const;
+  return "danger" as const;
+}
+
+function ResponsesSection({ responses }: { responses: ApiResponseSpec[] }) {
+  return (
+    <div className="space-y-3">
+      <h3 className="text-base font-semibold">Responses</h3>
+      {responses.map((res) => (
+        <div
+          key={res.status}
+          className="space-y-2.5 rounded-xl border bg-card p-4"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={statusBadgeVariant(res.status)}
+              className="font-mono text-xs"
+            >
+              {res.status}
+            </Badge>
+            <span className="text-sm text-foreground/80">{res.description}</span>
+          </div>
+
+          {res.headers && Object.keys(res.headers).length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">Headers</p>
+              <CodeHighlight
+                code={Object.entries(res.headers)
+                  .map(([key, type]) => `${key}: ${type}`)
+                  .join("\n")}
+                language="yaml"
+              />
+            </div>
+          )}
+
+          {res.template !== undefined && (
+            <CodeHighlight
+              title="Response schema"
+              code={JSON.stringify(res.template, null, 2)}
+              language="json"
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function EndpointSection({ ep }: { ep: ApiEndpoint }) {
   const params = ep.params ?? [];
   return (
@@ -132,6 +187,10 @@ function EndpointSection({ ep }: { ep: ApiEndpoint }) {
           <h3 className="text-base font-semibold">Example body</h3>
           <CodeHighlight code={JSON.stringify(ep.defaultBody, null, 2)} language="json" />
         </div>
+      )}
+
+      {ep.responses && ep.responses.length > 0 && (
+        <ResponsesSection responses={ep.responses} />
       )}
     </section>
   );

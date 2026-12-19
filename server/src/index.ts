@@ -7,6 +7,7 @@ import { startWorker } from "./services/emailPublisher.service";
 import { startNotificationWorker } from "./services/notificationPublisher.service";
 import { startElasticsearchWorker } from "./services/elasticsearchWorker.service";
 import { connectElasticsearch } from "./lib/elasticsearch";
+import { connectRedis } from "./lib/redis";
 import { startCronJobs } from "./cron/index";
 import { createModuleLogger } from "./utils/logger";
 
@@ -30,6 +31,11 @@ connectDB().then(() => {
   // start the notification worker
   startNotificationWorker().catch((err) => {
     log.error("Failed to start notification worker: " + err);
+  });
+
+  // connect to Redis for customer auth sessions & OTPs
+  connectRedis().catch((err) => {
+    log.warn("Redis unavailable at startup: " + err);
   });
 
   // connect to Elasticsearch and start the indexing worker

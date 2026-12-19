@@ -11,6 +11,7 @@ import {
   Lock,
   Settings,
   Truck,
+  Users,
 } from "lucide-react";
 import { NavMenuType } from "@/types/NavMenuTypes";
 import { useStoreNavigation } from "@/hooks/store-navigation";
@@ -35,6 +36,7 @@ export const settingsMenuItems: NavMenuType[] = [
   { id: "general", basePath: "/settings/general", label: "General", icon: Settings },
   { id: "invoice", basePath: "/settings/invoice", label: "Invoice", icon: FileText },
   { id: "inventory", basePath: "/settings/inventory", label: "Inventory", icon: Archive },
+  { id: "customers", basePath: "/settings/customers", label: "Customers", icon: Users },
   { id: "shipping", basePath: "/settings/shipping", label: "Shipping", icon: Truck },
   { id: "billing", basePath: "/settings/billing", label: "Billing", icon: CreditCard },
   { id: "security-access", basePath: "/settings/security-access", label: "Security & access", icon: Lock },
