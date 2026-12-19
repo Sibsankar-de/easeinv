@@ -48,7 +48,7 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 ## 4. Architecture Maintenance (`architecture.md`)
 
 - **Separation of concerns:** Keep `AGENTS.md` strictly for rules and engineering guidelines; document system design and component details in `architecture.md`.
-- **Keep `architecture.md` up to date:** Whenever an architectural change or structural update is made in `server/` (such as new services, queues, cron jobs, route groups, auth flows, or database models/relationships), update `architecture.md` accordingly.
+- **Keep `architecture.md` up to date (MANDATORY):** Before completing any task that introduces or modifies architectural or structural elements in `server/` (such as new services, infrastructure clients/containers, middlewares, route groups, auth flows, cron jobs, utilities, constants, or database models/relationships), always review and update `architecture.md` to reflect the changes accurately.
 - **No dates or changelogs:** Do not add dates, timestamps, or chronological logs to `architecture.md`.
 
 ---
