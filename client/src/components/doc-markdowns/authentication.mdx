@@ -33,68 +33,43 @@ To create a new API Key:
 1. Log in to your EaseInv Dashboard.
 2. Select your store, and navigate to **Settings** (gear icon in the sidebar).
 3. Click on the **API Keys** tab.
-4. Click **Create Key**, specify a descriptive name (e.g. *Mobile App Backend*), choose permissions/scopes (Read/Write for Products, Invoices, Customers), and click **Create**.
+4. Click **Create Key**, specify a descriptive name (e.g. *Web Storefront*), choose permissions/scopes (Products, Categories, Customer Auth, Orders), and click **Create**.
 5. Copy the generated key immediately and save it in a safe place. For security reasons, the full key is only displayed once.
 
 ---
 
 ## API Key Scopes
 
-Each key can be restricted to specific access levels to limit exposure.
+Each key can be restricted to specific storefront access levels to limit exposure.
 
 ### Global Scopes
 
 | Scope | Description |
 |---|---|
-| `admin` | Full access to all resources and operations. |
-| `read` | Read access across all resources. |
-| `write` | Write access across all resources. |
-| `delete` | Delete access across all resources. |
+| `admin` | Full access to all storefront API resources and operations. |
 
 ### Product Scopes
 
 | Scope | Description |
 |---|---|
-| `product:all` | Full access to products and categories. |
-| `product:read` | List products, get product details, search inventory. |
-| `product:write` | Create and update products. |
-| `product:delete` | Delete products from inventory. |
+| `product:read` | List products, get product details, and search storefront inventory. |
 
 ### Category Scopes
 
 | Scope | Description |
 |---|---|
-| `category:all` | Full access to product categories. |
 | `category:read` | List product categories. |
-| `category:write` | Create and rename product categories. |
-| `category:delete` | Delete product categories. |
 
 ### Customer Scopes
 
 | Scope | Description |
 |---|---|
-| `customer:all` | Full access to customers. |
-| `customer:read` | List customers and retrieve customer profiles. |
-| `customer:write` | Create and update customer profiles. |
-| `customer:delete` | Delete customer profiles. |
 | `customer:auth` | Initiate external OTP customer authentication and verify/revoke customer sessions (server-side only). |
-
-### Invoice Scopes
-
-| Scope | Description |
-|---|---|
-| `invoice:all` | Full access to invoices. |
-| `invoice:read` | Retrieve billing invoices. |
-| `invoice:write` | Create new invoices. |
-| `invoice:delete` | Delete invoices. |
 
 ### Order Scopes
 
 | Scope | Description |
 |---|---|
-| `order:all` | Full access to orders and fulfillment operations. |
-| `order:read` | Retrieve orders and inspect order details. |
+| `order:read` | Retrieve orders, check product deliverability, and calculate shipping. |
 | `order:create` | Create new orders from store checkouts (Client-side allowed). |
-| `order:write` | Update order lifecycle status and delivery tracking. |
-| `order:delete` | Delete orders. |
 

@@ -75,11 +75,11 @@ Mounted via `src/routes/internalRoutes.ts` with origin-restricted credentialed C
 - **Public Customer Auth Guard (`verifyCustomerAuthAccess`):** Mounted before `verifyAuth` on `/customers/authenticate/context` and `/customers/authenticate` (`src/routes/customer.routes.ts`). Validates the Redis ticket (`getCustomerAuthTicket`), resolves the store via `getActiveStoreById`, enforces `StoreSettings.enableExternalCustomerAuth` (`assertExternalCustomerAuthEnabled`), and attaches `req.store` and `req.customerAuth`.
 - **Admin Guard (`verifyAdmin`):** Protects platform administration routes under `/admin`.
 
-### External Storefront / Integration API (`/api/v1`)
-Mounted via `src/routes/externalRoutes.ts` with `verifyApiKey` and `externalCorsMiddleware`:
-- **Mounted endpoints:** `/inventory` & `/products`, `/customers`, `/invoices`, `/orders` (`src/routes/apiKey/*`).
-- **API Key Verification (`verifyApiKey`):** Extracts API key from `Authorization: Bearer <key>` or `x-api-key`, loads `store.settings` and `user`, verifies key `ACTIVE` status and expiration, validates store status via `assertStoreActive`, attaches `req.store`, `req.user`, and `req.apiKey`, and enforces endpoint-level scopes (`src/enums/apiKey.enum.ts`).
-- **External Customer Auth Guard (`verifyExternalCustomerAuthEnabled`):** Enforces `StoreSettings.enableExternalCustomerAuth` alongside `CUSTOMER_AUTH_SCOPES` (`customer:auth`, `customer:all`, `admin`) on `/customers/authenticate` and `/customers/authenticate/session` (while `/customers/authenticate/logout` checks `CUSTOMER_AUTH_SCOPES` only so active sessions remain revocable).
+### External Storefront API (`/api/v1`)
+Mounted via `src/routes/externalRoutes.ts` with `verifyApiKey` and `externalCorsMiddleware` (strictly storefront-facing endpoints):
+- **Mounted endpoints:** `/inventory` & `/products` (read-only products, search, and categories), `/customers` (customer OTP auth, session verification, and logout), `/orders` (deliverability check, shipping calculation, order placement, and order reads) (`src/routes/apiKey/*`).
+- **API Key Verification (`verifyApiKey`):** Extracts API key from `Authorization: Bearer <key>` or `x-api-key`, loads `store.settings` and `user`, verifies key `ACTIVE` status and expiration, validates store status via `assertStoreActive`, attaches `req.store`, `req.user`, and `req.apiKey`, and enforces storefront endpoint scopes (`product:read`, `category:read`, `customer:auth`, `order:read`, `order:create`, `admin` in `src/enums/apiKey.enum.ts`).
+- **External Customer Auth Guard (`verifyExternalCustomerAuthEnabled`):** Enforces `StoreSettings.enableExternalCustomerAuth` alongside `CUSTOMER_AUTH_SCOPES` (`customer:auth`, `admin`) on `/customers/authenticate` and `/customers/authenticate/session` (while `/customers/authenticate/logout` checks `CUSTOMER_AUTH_SCOPES` only so active sessions remain revocable).
 
 ---
 

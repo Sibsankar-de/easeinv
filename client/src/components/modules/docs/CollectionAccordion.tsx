@@ -7,7 +7,6 @@ import {
   ShoppingBag,
   Tag,
   Users,
-  Receipt,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -28,7 +27,6 @@ const collectionIcons: Record<ApiCollection, LucideIcon> = {
   products: Package,
   categories: Tag,
   customers: Users,
-  invoices: Receipt,
   orders: ShoppingBag,
 };
 
