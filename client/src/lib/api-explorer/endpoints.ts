@@ -69,7 +69,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/api/v1/products",
     name: "List Products",
     description:
-      "Retrieve a paginated list of products in your store's inventory. Supports pagination, sorting, and optional filtering by category.",
+      "Retrieve a paginated list of products in your store's inventory, including each product's averageRating and reviewCount. Supports pagination, sorting, and optional filtering by category.",
     collection: "products",
     scopes: PRODUCT_READ_SCOPES,
     params: [
@@ -122,7 +122,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "GET",
     path: "/api/v1/products/:productId",
     name: "Get Product",
-    description: "Retrieve full details of a single product by its ID.",
+    description:
+      "Retrieve full details of a single product by its ID, including its overall averageRating (out of 5) and reviewCount.",
     collection: "products",
     scopes: PRODUCT_READ_SCOPES,
     params: [
@@ -132,6 +133,102 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         required: true,
         desc: "The unique ID of the product.",
         in: "path",
+      },
+    ],
+  },
+  {
+    id: "list-product-reviews",
+    method: "GET",
+    path: "/api/v1/products/:productId/reviews",
+    name: "List Product Reviews",
+    description:
+      "Retrieve paginated verified customer reviews for a product along with its overall rating summary and 1-to-5 star breakdown.",
+    collection: "products",
+    scopes: PRODUCT_READ_SCOPES,
+    params: [
+      {
+        name: "productId",
+        type: "string",
+        required: true,
+        desc: "The unique ID of the product.",
+        in: "path",
+      },
+      {
+        name: "page",
+        type: "integer",
+        required: false,
+        desc: "Page number (default: 1).",
+        in: "query",
+      },
+      {
+        name: "limit",
+        type: "integer",
+        required: false,
+        desc: "Items per page (default: 10, max: 100).",
+        in: "query",
+      },
+      {
+        name: "rating",
+        type: "integer",
+        required: false,
+        desc: "Filter reviews by exact star rating (1 to 5).",
+        in: "query",
+      },
+      {
+        name: "sortBy",
+        type: "string",
+        required: false,
+        desc: "Field to sort by: createdAt or rating (default: createdAt).",
+        in: "query",
+      },
+      {
+        name: "sortOrder",
+        type: "string",
+        required: false,
+        desc: "Sort direction: asc or desc (default: desc).",
+        in: "query",
+      },
+    ],
+    responses: [
+      {
+        status: 200,
+        description: "Product reviews and rating summary fetched.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: {
+            summary: {
+              averageRating: "number",
+              totalReviews: "number",
+              ratingBreakdown: {
+                1: "number",
+                2: "number",
+                3: "number",
+                4: "number",
+                5: "number",
+              },
+            },
+            docs: [
+              {
+                id: "string (uuid)",
+                productId: "string (uuid)",
+                customerName: "string",
+                rating: "number (1-5)",
+                title: "string | null",
+                comment: "string",
+                isVerifiedPurchase: "boolean",
+                createdAt: "string (ISO date)",
+              },
+            ],
+            totalDocs: "number",
+            limit: "number",
+            page: "number",
+            totalPages: "number",
+            hasNextPage: "boolean",
+            hasPrevPage: "boolean",
+          },
+        },
       },
     ],
   },

@@ -173,8 +173,8 @@ export const CustomerListTable = () => {
         ),
         meta: { className: "text-left" },
       }),
-      columnHelper.accessor("address", {
-        header: "Address",
+      columnHelper.accessor("email", {
+        header: "Email",
         enableSorting: false,
         cell: (info) => (
           <span

@@ -87,6 +87,8 @@ export type ProductDto = {
   emailAlert?: boolean;
   deliverToAllLocations?: boolean;
   stockStatus: ProductStockStatus;
+  averageRating?: number;
+  reviewCount?: number;
   stockUnit: string;
   pricePerQuantity: PricePerQuantityType[];
   unitGroups?: UnitGroupType[];

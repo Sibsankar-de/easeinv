@@ -26,6 +26,7 @@ Every order moves through a clear, structured progression:
    * The customer receives the package.
    * The draft invoice is automatically converted to **Issued**.
    * Product inventory is deducted for tracked items, and revenue is recorded.
+   * If the customer has an email address and the order includes products, the completion email includes a single-use review link where they can rate and review the items they purchased. See [Ratings & reviews](/docs/reviews).
 
 > [!NOTE]
 > **Cancellation & Rejections:** An order can be marked as **`Rejected`** from any active state before completion. When rejected, a cancellation reason is recorded and an email notice is sent to the customer.
@@ -39,7 +40,7 @@ Every order moves through a clear, structured progression:
 | **`PENDING`** | Order Placed | Order Received | Draft invoice created; no stock deduction |
 | **`PROCESSING`** | In Preparation | Preparation in Progress | Draft invoice retained |
 | **`DISPATCHED`** | Shipped | Dispatched with Tracking ID | Shipping reference recorded |
-| **`COMPLETED`** | Fulfilled | Receipt & Completion Confirmation | Draft invoice **ISSUED**; inventory stock deducted |
+| **`COMPLETED`** | Fulfilled | Receipt, Completion & Review Link | Draft invoice **ISSUED**; inventory stock deducted |
 | **`REJECTED`** | Cancelled | Order Cancellation Notice | Order closed with recorded reason |
 
 ---

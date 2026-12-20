@@ -9,6 +9,7 @@ import {
   Package,
   Receipt,
   ShoppingBag,
+  Star,
   Ticket,
   Users,
 } from "lucide-react";
@@ -69,6 +70,7 @@ export const storeMenuItems: StoreNavItem[] = [
     ],
   },
   { id: "customers", label: "Customers", icon: Users, basePath: "/customers" },
+  { id: "reviews", label: "Reviews", icon: Star, basePath: "/reviews" },
   {
     id: "inventory",
     label: "Inventory",

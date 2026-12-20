@@ -252,6 +252,7 @@ skeleton · spinner · switch · table · tabs · textarea · toast · toggle ·
 | `page-heading.tsx` | typography tokens | Title/description/actions. |
 | `user-avatar.tsx` | `avatar` | Signed-in user fallback. |
 | `loader.tsx` | `spinner` | `Loader`, `SliderLoader`. |
+| `star-rating.tsx` | `lucide-react` `Star` | Read-only rating display and accessible interactive 1–5 star selector using `warning` semantic tokens. |
 | `app-logo.tsx`, `text-link.tsx`, `spread-text.tsx`, `footer-link.tsx`, … | — | Small presentational pieces. |
 
 ### 5.3 Feedback

@@ -9,6 +9,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Star,
   Terminal,
   Ticket,
   Truck,
@@ -159,6 +160,13 @@ export const docsNav: DocGroup[] = [
         description: "Customer directory, dues and purchase history.",
         icon: Users,
         file: "customers",
+      },
+      {
+        title: "Ratings & reviews",
+        href: "/docs/reviews",
+        description: "Verified customer feedback, review links and product ratings.",
+        icon: Star,
+        file: "reviews",
       },
       {
         title: "Orders",

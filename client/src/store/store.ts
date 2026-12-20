@@ -19,6 +19,7 @@ import notificationReducer from "./features/notificationSlice";
 import couponReducer from "./features/couponSlice";
 import orderReducer from "./features/orderSlice";
 import shippingProfileReducer from "./features/shippingProfileSlice";
+import reviewReducer from "./features/reviewSlice";
 
 export function makeStore() {
   return configureStore({
@@ -33,6 +34,7 @@ export function makeStore() {
       coupons: couponReducer,
       order: orderReducer,
       shippingProfile: shippingProfileReducer,
+      review: reviewReducer,
       globalError: globalErrorReducer,
       gallery: galleryReducer,
       apiKey: apikeyReducer,

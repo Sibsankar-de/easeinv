@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Select } from "@/components/ui/select";
 import {
   Plus,
@@ -190,7 +191,12 @@ export const InventoryProductList = () => {
       columnHelper.accessor("name", {
         header: "Product Name",
         cell: (info) => (
-          <span className="text-foreground font-medium">{info.getValue()}</span>
+          <Link
+            href={`/stores/${storeId}/inventory/product/${info.row.original.id}/edit`}
+            className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+          >
+            {info.getValue()}
+          </Link>
         ),
         meta: { className: "text-left" },
       }),
@@ -273,7 +279,7 @@ export const InventoryProductList = () => {
         meta: { className: "text-right" },
       }),
     ],
-    [storeSettings.customUnits, currencySymbol],
+    [storeId, storeSettings.customUnits, currencySymbol],
   );
 
   const pageData = useMemo(
