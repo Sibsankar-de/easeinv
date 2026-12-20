@@ -1,3 +1,4 @@
+import { CustomerSource } from "@prisma/client";
 import { StatusCodes } from "http-status-codes";
 import { prisma } from "../lib/prisma";
 import { getRedisClient } from "../lib/redis";
@@ -181,10 +182,14 @@ export const initiateCustomerAuth = async (
         );
       }
 
-      const created = await createCustomer(storeId, {
-        name: body.fullName.trim(),
-        email,
-      });
+      const created = await createCustomer(
+        storeId,
+        {
+          name: body.fullName.trim(),
+          email,
+        },
+        CustomerSource.EXTERNAL,
+      );
 
       customer = await prisma.customer.findFirst({
         where: { id: created.id, storeId },

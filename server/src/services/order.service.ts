@@ -25,6 +25,7 @@ import {
 import { invoiceExtraDataConverter } from "../converters/invoice.converter";
 import * as invoiceService from "./invoice.service";
 import * as shippingService from "./shipping.service";
+import * as reviewService from "./review.service";
 import * as transactionalEmail from "./transactionalEmail.service";
 import {
   DiscountType,
@@ -957,6 +958,22 @@ export const transitionToComplete = async (storeId: string, orderId: string) =>
       },
     });
 
+    const hasReviewableProduct = updatedOrder.invoice.billItems.some((item) =>
+      Boolean(item.productId),
+    );
+    let reviewLink: string | undefined;
+
+    if (existingOrder.customer?.email?.trim() && hasReviewableProduct) {
+      reviewLink = await reviewService.createReviewTokenForOrder(
+        {
+          storeId,
+          orderId: updatedOrder.id,
+          customerId: existingOrder.customerId,
+        },
+        tx,
+      );
+    }
+
     // Send Order Completed Email
     if (existingOrder.customer && existingOrder.store) {
       void transactionalEmail.sendOrderCompletedEmail(
@@ -967,6 +984,7 @@ export const transitionToComplete = async (storeId: string, orderId: string) =>
         existingOrder.store,
         updatedOrder,
         issuedInvoice.invoiceNumber,
+        reviewLink,
       );
     }
 

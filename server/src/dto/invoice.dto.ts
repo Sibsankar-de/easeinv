@@ -3,6 +3,7 @@ import {
   InvoiceItem,
   Product,
   Customer,
+  CustomerSource,
   InvoiceSummary,
 } from "@prisma/client";
 import {
@@ -110,6 +111,7 @@ const getInvoiceCustomer = (
         phoneNumber: extraData.customer.phoneNumber,
         address: extraData.customer.address,
         email: "",
+        source: CustomerSource.INTERNAL,
         totalDue: 0,
         totalInvoices: 0,
         dueCount: 0,

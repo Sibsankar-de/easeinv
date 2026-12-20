@@ -17,6 +17,7 @@ This document defines the mandatory engineering rules, code quality standards, a
 
 Maintaining clean, production-grade code quality is mandatory for every change:
 
+- **Zero unnecessary code or over-fetching:** Never write unused exports, props, state, parameters, return fields, or speculative wrappers. Always use narrow Prisma `select` projections tailored to what each caller actually reads instead of broad `include` blocks that pull unused columns or relations.
 - **Zero duplicated logic:** Never duplicate business logic, Prisma queries, payload builders, validation, or error handling. Extract reusable helpers so shared flows (such as create and update paths, or internal and external API handlers) use a single source of truth.
 - **Small, single-purpose units:** Keep functions concise with shallow nesting and early returns. Handle variants uniformly via mappings or shared helpers instead of ad-hoc branching.
 - **Follow existing `server/` layer boundaries:**
@@ -55,7 +56,7 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 
 ## 5. User-Facing Documentation Sync
 
-- **Check docs impact & ask before editing:** Whenever a change affects public APIs, endpoints, parameters, request/response shapes, scopes, status codes, settings, or user-facing flows, check whether the corresponding docs in `client/` (`src/components/doc-markdowns/`, `src/app/(pages)/(public)/(docs)/`, `src/constants/docs-nav.ts`, `src/lib/api-explorer/`) need to be added or updated. Always ask the user for permission before modifying docs unless they explicitly requested the docs update.
+- **Check docs impact & ask before editing:** Whenever a change affects public APIs, endpoints, parameters, request/response shapes, scopes, status codes, settings, or user-facing flows, check whether the corresponding docs in `client/` (`src/components/doc-markdowns/`, `src/app/(pages)/(public)/(docs)/`, `src/constants/docs-nav.ts`, `src/lib/api-explorer/`) need to be added or updated. Keep dashboard workflows strictly in *User guides* and API endpoints/schemas/scopes strictly in *API reference* (`src/lib/api-explorer/endpoints.ts` / *Developer reference*) — never put API details in user guides. Always ask the user for permission before modifying docs unless they explicitly requested the docs update.
 
 ---
 

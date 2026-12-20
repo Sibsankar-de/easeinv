@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   getProducts,
   getProductById,
+  getProductReviews,
   searchProducts,
   getCategories,
 } from "../../controllers/apiKey/inventory.controller";
@@ -26,6 +27,18 @@ router.get(
   "/categories",
   verifyApiKeyScope(CATEGORY_READ_SCOPES),
   getCategories,
+);
+
+// Product reviews
+router.get(
+  "/products/:productId/reviews",
+  verifyApiKeyScope(INVENTORY_READ_SCOPES),
+  getProductReviews,
+);
+router.get(
+  "/:productId/reviews",
+  verifyApiKeyScope(INVENTORY_READ_SCOPES),
+  getProductReviews,
 );
 
 // Products by ID

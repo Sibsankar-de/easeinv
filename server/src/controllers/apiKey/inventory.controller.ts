@@ -5,6 +5,10 @@ import { ApiError } from "../../utils/apiErrorHandler";
 import { StatusCodes } from "http-status-codes";
 import * as inventoryService from "../../services/inventory.service";
 import * as categoryService from "../../services/category.service";
+import * as reviewService from "../../services/review.service";
+import { uuidSchema } from "../../schemas/base.schema";
+import { externalReviewQuerySchema } from "../../schemas/review.schema";
+import { validateBody } from "../../utils/validate.utils";
 
 export const getProducts = asyncHandler(async (req: Request, res: Response) => {
   const storeId = req.store!.id;
@@ -69,5 +73,26 @@ export const getCategories = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(new ApiResponse(StatusCodes.OK, categories, "Categories fetched"));
+  },
+);
+
+export const getProductReviews = asyncHandler(
+  async (req: Request, res: Response) => {
+    const storeId = req.store!.id;
+    const { productId } = req.params as { productId: string };
+    const validProductId = validateBody(uuidSchema, productId);
+    const params = validateBody(externalReviewQuerySchema, req.query);
+
+    const reviews = await reviewService.getExternalProductReviews(
+      storeId,
+      validProductId,
+      params,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(StatusCodes.OK, reviews, "Product reviews fetched"),
+      );
   },
 );

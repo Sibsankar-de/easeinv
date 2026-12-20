@@ -31,6 +31,12 @@ export const clientPages = {
     url.searchParams.set("ticket", ticket);
     return url.toString();
   },
+
+  constructReviewPageUrl: (token: string) => {
+    const url = new URL(`${FRONTEND_URL}/review`);
+    url.searchParams.set("token", token);
+    return url.toString();
+  },
 } as const;
 
 export const clientAssets = {
