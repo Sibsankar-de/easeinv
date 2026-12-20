@@ -12,6 +12,7 @@ import {
   Terminal,
   Ticket,
   Truck,
+  UserCheck,
   Users,
   Coins,
   FilePlus,
@@ -222,6 +223,13 @@ export const docsNav: DocGroup[] = [
         description: "API keys, scopes and request headers.",
         icon: Key,
         file: "authentication",
+      },
+      {
+        title: "Customer auth",
+        href: "/docs/customer-auth",
+        description: "OTP-based customer login, signup and session tokens.",
+        icon: UserCheck,
+        file: "customer-auth",
       },
       {
         title: "API reference",

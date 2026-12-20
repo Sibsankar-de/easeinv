@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/forms/LoginForm";
 import Link from "next/link";
+import { getParam, type SearchParams } from "@/utils/get-param";
 
 export const metadata: Metadata = {
   title: "Login",
@@ -11,11 +12,11 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const { redirect } = await searchParams;
+  const redirect = getParam(await searchParams, "redirect");
   const signupLink = redirect
-    ? `/auth/signup?redirect=${encodeURIComponent(redirect as string)}`
+    ? `/auth/signup?redirect=${encodeURIComponent(redirect)}`
     : "/auth/signup";
 
   return (

@@ -134,6 +134,23 @@ export const searchIndex: SearchIndexItem[] = [
     isStorePage: true,
   },
   {
+    id: "customer-settings",
+    title: "Customer Settings",
+    description:
+      "Manage external customer registration and OTP authentication.",
+    path: "settings/customers",
+    keywords: [
+      "settings",
+      "customers",
+      "auth",
+      "authentication",
+      "otp",
+      "registration",
+      "external",
+    ],
+    isStorePage: true,
+  },
+  {
     id: "shipping-settings",
     title: "Shipping Settings",
     description: "Manage shipping profiles, delivery zones, and rate rules.",

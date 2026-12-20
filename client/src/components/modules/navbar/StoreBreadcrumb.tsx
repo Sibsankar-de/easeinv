@@ -44,6 +44,7 @@ const ROUTES = new Set([
   "settings/general",
   "settings/invoice",
   "settings/inventory",
+  "settings/customers",
   "settings/shipping",
   "settings/shipping/create",
   "settings/shipping/:id",

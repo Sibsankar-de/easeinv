@@ -31,6 +31,7 @@ export const updateStoreSettingsSchema = z
     enableInventoryTracking: z.boolean().optional(),
     roundupInvoiceTotal: z.boolean().optional(),
     enableFastBilling: z.boolean().optional(),
+    enableExternalCustomerAuth: z.boolean().optional(),
     defaultPaymentMethod: z.enum(invoicePaymentMethodList).optional(),
     termsAndConditions: z.string().trim().optional(),
   })

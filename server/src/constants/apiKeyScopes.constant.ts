@@ -63,6 +63,12 @@ export const CUSTOMER_DELETE_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.CUSTOMER_DELETE,
 ];
 
+export const CUSTOMER_AUTH_SCOPES: ApiKeyScope[] = [
+  ApiKeyScope.ADMIN,
+  ApiKeyScope.CUSTOMER_ALL,
+  ApiKeyScope.CUSTOMER_AUTH,
+];
+
 export const INVOICE_READ_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.ADMIN,
   ApiKeyScope.READ,

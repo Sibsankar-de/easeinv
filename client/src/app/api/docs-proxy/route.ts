@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
     const fetchOptions: RequestInit = {
       method,
       headers,
+      redirect: "manual",
       ...(body != null ? { body: JSON.stringify(body) } : {}),
     };
 
@@ -21,12 +22,19 @@ export async function POST(req: NextRequest) {
     const serverRes = await fetch(url, fetchOptions);
     const elapsed = Date.now() - start;
 
+    const isRedirect = serverRes.status >= 300 && serverRes.status < 400;
+    const redirectUrl = isRedirect ? serverRes.headers.get("location") : null;
+
     let data: unknown;
-    const contentType = serverRes.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
-      data = await serverRes.json();
+    if (isRedirect) {
+      data = { location: redirectUrl };
     } else {
-      data = await serverRes.text();
+      const contentType = serverRes.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        data = await serverRes.json();
+      } else {
+        data = await serverRes.text();
+      }
     }
 
     return NextResponse.json({
@@ -34,6 +42,7 @@ export async function POST(req: NextRequest) {
       statusText: serverRes.statusText,
       data,
       elapsed,
+      ...(redirectUrl ? { redirectUrl } : {}),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Proxy request failed";

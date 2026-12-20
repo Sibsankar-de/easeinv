@@ -25,7 +25,7 @@ model Customer {
   updatedAt        DateTime         @updatedAt
 
   // Relations
-  store              Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store              Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
   invoices           Invoice[]
   orders             Order[]
   customerDailyStats CustomerDailyStat[]
@@ -33,5 +33,6 @@ model Customer {
   @@index([storeId])
   @@index([storeId, name])
   @@index([storeId, phoneNumber])
+  @@index([storeId, email])
   @@map("customers")
 }

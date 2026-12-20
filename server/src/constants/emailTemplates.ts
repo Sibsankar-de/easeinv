@@ -11,4 +11,5 @@ export const emailTemplates = {
   ORDER_DISPATCHED_EMAIL_TEMPLATE: "orderDispatchedEmail.mjml",
   ORDER_COMPLETED_EMAIL_TEMPLATE: "orderCompletedEmail.mjml",
   ORDER_REJECTED_EMAIL_TEMPLATE: "orderRejectedEmail.mjml",
+  CUSTOMER_OTP_EMAIL_TEMPLATE: "customerOtpEmail.mjml",
 } as const;

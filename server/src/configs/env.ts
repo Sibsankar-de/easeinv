@@ -69,4 +69,23 @@ export const env = {
     process.env.ELASTICSEARCH_PRODUCTS_INDEX || "products",
   ELASTICSEARCH_CUSTOMERS_INDEX:
     process.env.ELASTICSEARCH_CUSTOMERS_INDEX || "customers",
+
+  REDIS_URL: process.env.REDIS_URL || "",
+  REDIS_HOST: process.env.REDIS_HOST || "localhost",
+  REDIS_PORT: Number(process.env.REDIS_PORT || 6379),
+  REDIS_PASSWORD: process.env.REDIS_PASSWORD || undefined,
+
+  CUSTOMER_AUTH_OTP_EXPIRY: Number(process.env.CUSTOMER_AUTH_OTP_EXPIRY || 600), // 10 minutes in seconds
+  CUSTOMER_AUTH_OTP_MAX_ATTEMPTS: Number(
+    process.env.CUSTOMER_AUTH_OTP_MAX_ATTEMPTS || 5,
+  ),
+  CUSTOMER_AUTH_OTP_RESEND_COOLDOWN: Number(
+    process.env.CUSTOMER_AUTH_OTP_RESEND_COOLDOWN || 30,
+  ), // in seconds
+  CUSTOMER_AUTH_SESSION_EXPIRY: Number(
+    process.env.CUSTOMER_AUTH_SESSION_EXPIRY || 172800,
+  ), // 2 days in seconds
+  CUSTOMER_AUTH_TICKET_EXPIRY: Number(
+    process.env.CUSTOMER_AUTH_TICKET_EXPIRY || 900,
+  ), // 15 minutes in seconds
 } as const;

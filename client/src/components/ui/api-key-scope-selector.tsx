@@ -53,6 +53,7 @@ export const apiKeyScopeData = [
       { key: customerScope.CUSTOMER_READ, isClientSideAllowed: true },
       { key: customerScope.CUSTOMER_WRITE, isClientSideAllowed: false },
       { key: customerScope.CUSTOMER_DELETE, isClientSideAllowed: false },
+      { key: customerScope.CUSTOMER_AUTH, isClientSideAllowed: false },
     ],
   },
 ];

@@ -5,15 +5,41 @@ import {
   createCustomer,
   updateCustomer,
   deleteCustomer,
+  authenticateCustomer,
+  verifyCustomerSession,
+  logoutCustomerSession,
 } from "../../controllers/apiKey/customer.controller";
-import { verifyApiKeyScope } from "../../middlewares/verifyApiKey.middleware";
+import {
+  verifyApiKeyScope,
+  verifyExternalCustomerAuthEnabled,
+} from "../../middlewares/verifyApiKey.middleware";
 import {
   CUSTOMER_READ_SCOPES,
   CUSTOMER_WRITE_SCOPES,
   CUSTOMER_DELETE_SCOPES,
+  CUSTOMER_AUTH_SCOPES,
 } from "../../constants/apiKeyScopes.constant";
 
 const router = Router();
+
+// Customer authentication (must be registered before /:customerId)
+router.get(
+  "/authenticate",
+  verifyApiKeyScope(CUSTOMER_AUTH_SCOPES),
+  verifyExternalCustomerAuthEnabled,
+  authenticateCustomer,
+);
+router.get(
+  "/authenticate/session",
+  verifyApiKeyScope(CUSTOMER_AUTH_SCOPES),
+  verifyExternalCustomerAuthEnabled,
+  verifyCustomerSession,
+);
+router.post(
+  "/authenticate/logout",
+  verifyApiKeyScope(CUSTOMER_AUTH_SCOPES),
+  logoutCustomerSession,
+);
 
 // Single customer by ID
 router.get(

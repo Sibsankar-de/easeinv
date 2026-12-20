@@ -25,6 +25,12 @@ export const clientPages = {
       storeId,
       `/inventory/product/${productId}/edit`,
     ),
+
+  constructCustomerAuthPageUrl: (ticket: string) => {
+    const url = new URL(`${FRONTEND_URL}/customer-auth`);
+    url.searchParams.set("ticket", ticket);
+    return url.toString();
+  },
 } as const;
 
 export const clientAssets = {

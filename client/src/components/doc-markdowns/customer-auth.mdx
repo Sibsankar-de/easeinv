@@ -1,0 +1,184 @@
+# Customer Authentication
+
+EaseInv provides a hosted, OTP-based customer authentication flow so external storefronts and apps can register and sign in customers without managing passwords.
+
+---
+
+## How it works
+
+1. Your server calls `GET /api/v1/customers/authenticate?redirect_url=<your_callback_url>` using your store API key.
+2. EaseInv validates your request and responds with an HTTP redirect (`302`) to the hosted sign-in page.
+3. The customer lands on the hosted page and chooses **Sign in** or **Sign up**:
+   * **Sign up** creates a new customer on your store if no customer exists with that email address (requires full name), then sends a 6-digit verification code by email.
+   * **Sign in** sends a 6-digit verification code to the existing customer's email address.
+4. After the customer enters the valid code, EaseInv issues a session token (valid for **2 days**) and redirects the customer back to `<redirect_url>?token=<sessionToken>`.
+5. Your server verifies the token with `GET /api/v1/customers/authenticate/session` (using the `x-customer-token` header) and logs the customer out with `POST /api/v1/customers/authenticate/logout`.
+
+> [!NOTE]
+> The hosted URL returned by the API uses a short-lived sign-in token so your secret API key is never exposed in the browser URL.
+
+---
+
+## Prerequisites
+
+Before calling the endpoints:
+
+1. **Enable the store setting** — Go to **Settings → Customers**, toggle on **Enable external customer registration & authentication**, and click **Save Changes**.
+2. **Grant the API key scope** — Go to **Settings → API & Integrations** and create or update an API key with the `customer:auth` scope (keys with `customer:all` or `admin` are also accepted).
+
+See [Authentication](/docs/authentication) for creating and securing API keys.
+
+---
+
+## API endpoints
+
+Base URL: `/api/v1/customers`
+
+All requests require your API key in `Authorization: Bearer <YOUR_API_KEY>` (or `x-api-key: <YOUR_API_KEY>`) and the `customer:auth` scope.
+
+### 1. Start authentication
+
+Generates a short-lived sign-in session (15 minutes) and responds with a `302` redirect to the hosted customer sign-in/sign-up page.
+
+```bash
+GET /api/v1/customers/authenticate?redirect_url=https://shop.example.com/auth/callback
+```
+
+| Query parameter | Required | Description |
+| :--- | :---: | :--- |
+| `redirect_url` | Yes | Valid `http://` or `https://` URL where the customer will be redirected with `?token=<sessionToken>`. |
+
+Example request:
+
+```bash
+curl -i "https://api.easeinv.com/api/v1/customers/authenticate?redirect_url=https://shop.example.com/auth/callback" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+Response (`302 Found`):
+
+```http
+Location: string (URL)
+```
+
+Follow the redirect so the customer completes OTP verification on the hosted page.
+
+---
+
+### 2. Verify a session token
+
+Checks whether a customer session token is active and belongs to your store. Returns the customer profile and expiry timestamp.
+
+```bash
+GET /api/v1/customers/authenticate/session
+```
+
+Provide the token via either the `x-customer-token` header (recommended) or the `token` query parameter.
+
+Example request:
+
+```bash
+curl "https://api.easeinv.com/api/v1/customers/authenticate/session" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "x-customer-token: YOUR_SESSION_TOKEN"
+```
+
+Response template (`200 OK`):
+
+```json
+{
+  "statuscode": "number",
+  "success": "boolean",
+  "messege": "string",
+  "data": {
+    "customer": {
+      "id": "string (uuid)",
+      "storeId": "string (uuid)",
+      "name": "string",
+      "phoneNumber": "string",
+      "email": "string",
+      "address": "string",
+      "totalDue": "number",
+      "advance": "number",
+      "paymentBehaviour": "NEUTRAL | ADVANCE | OVERDUE",
+      "mark": "REGULAR | BLACKLISTED | INACTIVE",
+      "createdAt": "string (ISO date)",
+      "updatedAt": "string (ISO date)",
+      "totalInvoices": "number",
+      "dueCount": "number"
+    },
+    "expiresAt": "string (ISO date)"
+  }
+}
+```
+
+> [!TIP]
+> Disabling **Enable external customer registration & authentication** in **Settings → Customers** immediately stops new sign-ins and session verification requests.
+
+---
+
+### 3. Log out (revoke session)
+
+Ends the customer's active session immediately. This endpoint remains available even if external customer authentication is disabled so active sessions can always be revoked.
+
+```bash
+POST /api/v1/customers/authenticate/logout
+```
+
+Provide the token via the `x-customer-token` header or JSON body (`{ "token": "YOUR_SESSION_TOKEN" }`).
+
+Example request:
+
+```bash
+curl -X POST "https://api.easeinv.com/api/v1/customers/authenticate/logout" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "x-customer-token: YOUR_SESSION_TOKEN"
+```
+
+Response template (`200 OK`):
+
+```json
+{
+  "statuscode": "number",
+  "success": "boolean",
+  "messege": "string",
+  "data": null
+}
+```
+
+---
+
+## Hosted sign-in page
+
+The hosted page at the `Location` redirect target handles both **Sign in** and **Sign up** with email OTP verification. Always start the flow via `GET /api/v1/customers/authenticate` rather than constructing the URL manually.
+
+---
+
+## Session & verification limits
+
+| Item | Lifetime / Limit | Notes |
+| :--- | :--- | :--- |
+| Sign-in link (`authUrl`) | 15 minutes | Single-use once authentication completes. |
+| Verification code (OTP) | 10 minutes | Single-use, up to **5** attempts per code. |
+| Resend cooldown | 30 seconds | Wait time before requesting another code for the same email. |
+| Session token | 2 days | Pass in `x-customer-token` when calling `/authenticate/session` or `/authenticate/logout`. |
+
+---
+
+## Common error codes
+
+| Status | Meaning |
+| :--- | :--- |
+| `400` | Missing or invalid `redirect_url`, missing token on logout, or invalid/expired verification code. |
+| `401` | Missing, invalid, inactive, or expired API key or customer session token. |
+| `403` | API key lacks `customer:auth` scope, store mismatch, suspended store, or external customer auth is disabled in store settings. |
+| `404` | No customer account found for that email during sign-in. |
+| `429` | Too many verification attempts or resend cooldown is active. |
+
+---
+
+## Security best practices
+
+* **Keep API keys on your server** — Always call `GET /api/v1/customers/authenticate` from your backend and send customers to the returned `Location` redirect URL.
+* **Verify tokens server-side** — On your callback route, confirm the returned `token` with `GET /api/v1/customers/authenticate/session` before creating your own app session or cookie.
+* **Revoke on sign-out** — Call `POST /api/v1/customers/authenticate/logout` whenever a customer signs out of your app.
