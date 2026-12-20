@@ -7,7 +7,6 @@ import * as shippingService from "../../services/shipping.service";
 import { validateBody } from "../../utils/validate.utils";
 import {
   orderCreateSchema,
-  updateOrderStatusSchema,
   orderQuerySchema,
 } from "../../schemas/order.schema";
 import {
@@ -70,42 +69,6 @@ export const searchOrders = asyncHandler(
       );
   },
 );
-
-export const updateOrderStatus = asyncHandler(
-  async (req: Request, res: Response) => {
-    const storeId = req.store!.id;
-    const { orderId } = req.params as { orderId: string };
-
-    const validatedBody = validateBody(updateOrderStatusSchema, req.body);
-
-    const order = await orderService.updateOrderStatus(
-      storeId,
-      orderId,
-      validatedBody,
-    );
-
-    return res
-      .status(StatusCodes.OK)
-      .json(
-        new ApiResponse(
-          StatusCodes.OK,
-          order,
-          `Order status updated to ${validatedBody.status}.`,
-        ),
-      );
-  },
-);
-
-export const deleteOrder = asyncHandler(async (req: Request, res: Response) => {
-  const storeId = req.store!.id;
-  const { orderId } = req.params as { orderId: string };
-
-  const result = await orderService.deleteOrder(storeId, orderId);
-
-  return res
-    .status(StatusCodes.OK)
-    .json(new ApiResponse(StatusCodes.OK, result, result.message));
-});
 
 export const calculateOrderShipping = asyncHandler(
   async (req: Request, res: Response) => {

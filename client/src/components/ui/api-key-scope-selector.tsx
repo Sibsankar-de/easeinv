@@ -1,7 +1,6 @@
 import {
   categoryScope,
   customerScope,
-  invoiceScope,
   orderScope,
   productScope,
 } from "@/constants/apiKeyConstants";
@@ -10,49 +9,27 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 export const apiKeyScopeData = [
   {
-    key: "order:all",
+    key: "orders",
     value: "Order scopes",
     subScopes: [
       { key: orderScope.ORDER_READ, isClientSideAllowed: true },
       { key: orderScope.ORDER_CREATE, isClientSideAllowed: true },
-      { key: orderScope.ORDER_WRITE, isClientSideAllowed: false },
-      { key: orderScope.ORDER_DELETE, isClientSideAllowed: false },
     ],
   },
   {
-    key: "invoice:all",
-    value: "Invoice scopes",
-    subScopes: [
-      { key: invoiceScope.INVOICE_READ, isClientSideAllowed: true },
-      { key: invoiceScope.INVOICE_WRITE, isClientSideAllowed: false },
-      { key: invoiceScope.INVOICE_DELETE, isClientSideAllowed: false },
-    ],
-  },
-  {
-    key: "product:all",
+    key: "products",
     value: "Product scopes",
-    subScopes: [
-      { key: productScope.PRODUCT_READ, isClientSideAllowed: true },
-      { key: productScope.PRODUCT_WRITE, isClientSideAllowed: false },
-      { key: productScope.PRODUCT_DELETE, isClientSideAllowed: false },
-    ],
+    subScopes: [{ key: productScope.PRODUCT_READ, isClientSideAllowed: true }],
   },
   {
-    key: "category:all",
+    key: "categories",
     value: "Category scopes",
-    subScopes: [
-      { key: categoryScope.CATEGORY_READ, isClientSideAllowed: true },
-      { key: categoryScope.CATEGORY_WRITE, isClientSideAllowed: false },
-      { key: categoryScope.CATEGORY_DELETE, isClientSideAllowed: false },
-    ],
+    subScopes: [{ key: categoryScope.CATEGORY_READ, isClientSideAllowed: true }],
   },
   {
-    key: "customer:all",
+    key: "customers",
     value: "Customer scopes",
     subScopes: [
-      { key: customerScope.CUSTOMER_READ, isClientSideAllowed: true },
-      { key: customerScope.CUSTOMER_WRITE, isClientSideAllowed: false },
-      { key: customerScope.CUSTOMER_DELETE, isClientSideAllowed: false },
       { key: customerScope.CUSTOMER_AUTH, isClientSideAllowed: false },
     ],
   },
@@ -88,49 +65,33 @@ export const ApiKeyScopeSelector = ({
 
   const handleSubScopeSelect = (scope: string) => {
     if (disabled) return;
-    let nextSelections = localSelections.includes(scope)
+    const nextSelections = localSelections.includes(scope)
       ? localSelections.filter((s) => s !== scope)
       : [...localSelections, scope];
-
-    apiKeyScopeData.forEach((parent) => {
-      const allSubScopesSelected = parent.subScopes.every((sub) =>
-        nextSelections.includes(sub.key),
-      );
-      if (allSubScopesSelected) {
-        if (!nextSelections.includes(parent.key)) {
-          nextSelections.push(parent.key);
-        }
-      } else {
-        if (nextSelections.includes(parent.key)) {
-          nextSelections = nextSelections.filter((s) => s !== parent.key);
-        }
-      }
-    });
 
     setLocalSelections(nextSelections);
     onSelect(nextSelections);
   };
 
-  const handleParentScopeSelect = (scope: string) => {
-    if (disabled || allowClientRequest) return;
-    const parentScopeData = apiKeyScopeData.find((s) => s.key === scope);
+  const handleParentScopeSelect = (groupKey: string) => {
+    const parentScopeData = apiKeyScopeData.find((s) => s.key === groupKey);
     if (!parentScopeData) return;
 
-    const subScopes = parentScopeData.subScopes.map((s) => s.key);
+    const isGroupDisabled =
+      disabled ||
+      (allowClientRequest &&
+        parentScopeData.subScopes.some((sub) => !sub.isClientSideAllowed));
+    if (isGroupDisabled) return;
 
-    let nextSelections: string[];
-    if (localSelections.includes(scope)) {
-      // Unselect parent scope and all its subscopes
-      nextSelections = localSelections.filter(
-        (s) => s !== scope && !subScopes.includes(s),
-      );
-    } else {
-      // Select parent scope and all its subscopes
-      const newSubScopes = subScopes.filter(
-        (s) => !localSelections.includes(s),
-      );
-      nextSelections = [...localSelections, scope, ...newSubScopes];
-    }
+    const subScopes = parentScopeData.subScopes.map((s) => s.key);
+    const allSelected = subScopes.every((s) => localSelections.includes(s));
+
+    const nextSelections = allSelected
+      ? localSelections.filter((s) => !subScopes.includes(s))
+      : [
+          ...localSelections,
+          ...subScopes.filter((s) => !localSelections.includes(s)),
+        ];
 
     setLocalSelections(nextSelections);
     onSelect(nextSelections);
@@ -139,7 +100,13 @@ export const ApiKeyScopeSelector = ({
   return (
     <div className="w-full border border-border rounded-lg p-3 h-50 overflow-y-auto select-none">
       {apiKeyScopeData.map((scope, index) => {
-        const isParentDisabled = disabled || allowClientRequest;
+        const isParentDisabled =
+          disabled ||
+          (allowClientRequest &&
+            scope.subScopes.some((sub) => !sub.isClientSideAllowed));
+        const allSubScopesSelected = scope.subScopes.every((sub) =>
+          localSelections.includes(sub.key),
+        );
         return (
           <div key={index} className="mb-3">
             <label
@@ -148,7 +115,7 @@ export const ApiKeyScopeSelector = ({
             >
               <Checkbox
                 id={scope.key}
-                checked={localSelections.includes(scope.key)}
+                checked={allSubScopesSelected}
                 disabled={isParentDisabled}
                 onCheckedChange={() => handleParentScopeSelect(scope.key)}
               />

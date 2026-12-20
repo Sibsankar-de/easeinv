@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "@/utils/toast";
 import { useStoreNavigation } from "@/hooks/store-navigation";
@@ -20,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { LineToggle } from "@/components/ui/line-toggle";
 import descriptiveTooltip from "@/constants/descriptiveTooltip";
-import { apiKeyStatus } from "@/constants/apiKeyConstants";
+import { apiKeyScopeList, apiKeyStatus } from "@/constants/apiKeyConstants";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 interface ApiKeyCreateUpdateModalProps {
@@ -29,6 +29,39 @@ interface ApiKeyCreateUpdateModalProps {
   apiKey?: ApiKeyDto;
   onClose: () => void;
 }
+
+const buildInitialFormData = (
+  mode: "create" | "edit",
+  apiKey?: ApiKeyDto,
+) => {
+  if (mode === "edit" && apiKey) {
+    const validScopeSet = new Set<string>(apiKeyScopeList);
+    const filteredScopes = (apiKey.scopes || []).filter((scope) =>
+      validScopeSet.has(scope),
+    );
+    const initialScopes = apiKey.allowClientRequest
+      ? getClientSideAllowedScopes(filteredScopes)
+      : filteredScopes;
+
+    return {
+      name: apiKey.name,
+      expiresAt: apiKey.expiresAt || "",
+      scopes: initialScopes,
+      whitelistedOrigins: apiKey.whitelistedOrigins || [],
+      allowClientRequest: apiKey.allowClientRequest,
+      status: apiKey.status || apiKeyStatus.ACTIVE,
+    };
+  }
+
+  return {
+    name: "",
+    expiresAt: "",
+    scopes: [] as string[],
+    whitelistedOrigins: [] as string[],
+    allowClientRequest: false,
+    status: apiKeyStatus.ACTIVE,
+  };
+};
 
 export const ApiKeyCreateUpdateModal = ({
   isOpen,
@@ -43,31 +76,19 @@ export const ApiKeyCreateUpdateModal = ({
   const isLoading =
     mode === "create" ? createStatus === "loading" : renameStatus === "loading";
 
-  const [formData, setFormData] = useState({
-    name: "",
-    expiresAt: "",
-    scopes: [] as string[],
-    whitelistedOrigins: [] as string[],
-    allowClientRequest: false,
-    status: apiKeyStatus.ACTIVE,
-  });
+  const [formData, setFormData] = useState(() =>
+    buildInitialFormData(mode, apiKey),
+  );
+  const [prevApiKey, setPrevApiKey] = useState(apiKey);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  useEffect(() => {
-    if (mode === "edit" && apiKey) {
-      const initialScopes = apiKey.allowClientRequest
-        ? getClientSideAllowedScopes(apiKey.scopes || [])
-        : apiKey.scopes || [];
-
-      setFormData({
-        name: apiKey.name,
-        expiresAt: apiKey.expiresAt || "",
-        scopes: initialScopes,
-        whitelistedOrigins: apiKey.whitelistedOrigins || [],
-        allowClientRequest: apiKey.allowClientRequest,
-        status: apiKey.status || apiKeyStatus.ACTIVE,
-      });
-    }
-  }, [mode, apiKey]);
+  if (apiKey !== prevApiKey || (isOpen && !prevIsOpen)) {
+    setPrevApiKey(apiKey);
+    setPrevIsOpen(isOpen);
+    setFormData(buildInitialFormData(mode, apiKey));
+  } else if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+  }
 
   const handleFormChange = (
     key: keyof typeof formData,
@@ -150,7 +171,7 @@ export const ApiKeyCreateUpdateModal = ({
           </Label>
           <Input
             id="name"
-            placeholder="e.g. My store invoices"
+            placeholder="e.g. My web storefront"
             value={formData.name}
             disabled={isLoading}
             onValueChange={(val) => handleFormChange("name", val)}

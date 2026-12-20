@@ -32,7 +32,6 @@ export const API_RESOURCES = [
   { key: "products", title: "Products", icon: Package },
   { key: "categories", title: "Categories", icon: Tag },
   { key: "customers", title: "Customers", icon: Users },
-  { key: "invoices", title: "Invoices", icon: Receipt },
   { key: "orders", title: "Orders", icon: ShoppingBag },
 ] as const;
 
