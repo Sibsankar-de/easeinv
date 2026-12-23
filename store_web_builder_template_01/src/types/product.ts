@@ -27,6 +27,7 @@ export interface ProductReviewDTO {
   productId: string;
   customerName: string;
   rating: number; // 1-5
+  title?: string | null;
   comment: string;
   createdAt: string;
   isVerifiedPurchase: boolean;

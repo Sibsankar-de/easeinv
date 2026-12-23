@@ -16,9 +16,6 @@ export default function CartPage() {
     clearCart,
     itemCount,
     subtotal,
-    shipping,
-    tax,
-    total,
   } = useCart();
 
   const freeShippingThreshold = 100;
@@ -203,23 +200,21 @@ export default function CartPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Estimated Shipping</span>
                   <span className="font-mono font-semibold text-foreground">
-                    {shipping === 0 ? (
-                      <span className="text-emerald-600 font-bold">FREE</span>
-                    ) : (
-                      `$${shipping.toFixed(2)}`
-                    )}
+                    Calculated at checkout
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Estimated Tax (8%)</span>
-                  <span className="font-mono font-semibold text-foreground">${tax.toFixed(2)}</span>
+                  <span className="text-muted-foreground">Tax & Discounts</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    Calculated at checkout
+                  </span>
                 </div>
 
                 <Separator />
 
                 <div className="flex items-center justify-between text-sm font-bold text-foreground pt-1">
-                  <span>Grand Total</span>
-                  <span className="text-lg font-mono">${total.toFixed(2)}</span>
+                  <span>Subtotal</span>
+                  <span className="text-lg font-mono">${subtotal.toFixed(2)}</span>
                 </div>
               </CardContent>
 

@@ -4,59 +4,275 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/context/cart-context";
-import { Button } from "@/components/ui/button";
+import type {
+  EaseinvCalculateShippingResponseDTO,
+  EaseinvDeliverabilityResponseDTO,
+  EaseinvOrderResponseDTO,
+} from "@/types";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "sonner";
 import {
   Lock,
   ArrowLeft,
   CheckCircle2,
+  Truck,
+  AlertCircle,
+  User,
 } from "lucide-react";
 
+interface SessionState {
+  loading: boolean;
+  authenticated: boolean;
+  customer: {
+    id: string;
+    name: string;
+    email: string;
+    phoneNumber?: string;
+    address?: string;
+  } | null;
+}
+
 export default function CheckoutPage() {
-  const { items, itemCount, subtotal, shipping, tax, total, clearCart } = useCart();
+  const { items, itemCount, subtotal, clearCart } = useCart();
 
-  const [shippingMethod, setShippingMethod] = React.useState<"standard" | "express">("standard");
-  const [isProcessing, setIsProcessing] = React.useState(false);
-  const [orderComplete, setOrderComplete] = React.useState(false);
-
-  // Address Form State
-  const [formData, setFormData] = React.useState({
-    email: "customer@example.com",
-    firstName: "Alex",
-    lastName: "Morgan",
-    street: "742 Evergreen Terrace",
-    apartment: "Suite 4B",
-    city: "Springfield",
-    state: "OR",
-    postalCode: "97477",
-    country: "United States",
-    phone: "+1 (555) 019-2834",
+  const [session, setSession] = React.useState<SessionState>({
+    loading: true,
+    authenticated: false,
+    customer: null,
   });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const [formData, setFormData] = React.useState({
+    addressLine: "",
+    city: "",
+    state: "",
+    pincode: "",
+    country: "",
+    couponCode: "",
+    note: "",
+  });
+
+  const [shippingResult, setShippingResult] =
+    React.useState<EaseinvCalculateShippingResponseDTO | null>(null);
+  const [deliverabilityIssues, setDeliverabilityIssues] = React.useState<
+    string[]
+  >([]);
+  const [isCalculatingShipping, setIsCalculatingShipping] =
+    React.useState(false);
+  const [isProcessing, setIsProcessing] = React.useState(false);
+  const [orderError, setOrderError] = React.useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] =
+    React.useState<EaseinvOrderResponseDTO | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            authenticated?: boolean;
+            customer?: SessionState["customer"];
+          } | null
+        ) => {
+          if (!active) return;
+          setSession({
+            loading: false,
+            authenticated: Boolean(data?.authenticated),
+            customer: data?.customer ?? null,
+          });
+          if (data?.customer?.address) {
+            setFormData((prev) =>
+              prev.addressLine ? prev : { ...prev, addressLine: data.customer?.address ?? "" }
+            );
+          }
+        }
+      )
+      .catch(() => {
+        if (!active) return;
+        setSession({ loading: false, authenticated: false, customer: null });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name !== "couponCode" && name !== "note") {
+      setShippingResult(null);
+      setDeliverabilityIssues([]);
+    }
   };
 
-  const handlePlaceOrder = () => {
+  const handleCalculateShipping = async () => {
+    if (!formData.addressLine.trim() || !formData.country.trim()) {
+      toast.error("Please enter your street address and country first.");
+      return;
+    }
+
+    setIsCalculatingShipping(true);
+    setDeliverabilityIssues([]);
+
+    try {
+      const uniqueProductIds = Array.from(
+        new Set(items.map((item) => item.product.id))
+      );
+
+      const [shippingRes, ...deliverabilityResponses] = await Promise.all([
+        fetch("/api/shipping/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shippingAddress: {
+              addressLine: formData.addressLine.trim(),
+              city: formData.city.trim(),
+              state: formData.state.trim(),
+              pincode: formData.pincode.trim(),
+              country: formData.country.trim(),
+            },
+            subtotal,
+            productIds: uniqueProductIds,
+          }),
+        }),
+        ...uniqueProductIds.map((productId) =>
+          fetch("/api/shipping/deliverability", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              productId,
+              addressLine: formData.addressLine.trim(),
+              city: formData.city.trim(),
+              state: formData.state.trim(),
+              pincode: formData.pincode.trim(),
+              country: formData.country.trim(),
+            }),
+          })
+        ),
+      ]);
+
+      if (!shippingRes.ok) {
+        const err = (await shippingRes.json().catch(() => null)) as {
+          message?: string;
+        } | null;
+        throw new Error(err?.message ?? "Could not calculate shipping charge.");
+      }
+
+      const calculation =
+        (await shippingRes.json()) as EaseinvCalculateShippingResponseDTO;
+      setShippingResult(calculation);
+
+      const issues: string[] = [];
+      for (let i = 0; i < deliverabilityResponses.length; i += 1) {
+        const res = deliverabilityResponses[i];
+        if (!res.ok) continue;
+        const result = (await res.json()) as EaseinvDeliverabilityResponseDTO;
+        if (!result.available) {
+          const item = items.find((entry) => entry.product.id === result.productId);
+          issues.push(
+            `${item?.product.title ?? "An item"} is not deliverable to this location.`
+          );
+        }
+      }
+      setDeliverabilityIssues(issues);
+
+      if (issues.length > 0) {
+        toast.warning("Some items may not be deliverable to this address.");
+      } else {
+        toast.success("Shipping charge updated.");
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to calculate shipping."
+      );
+    } finally {
+      setIsCalculatingShipping(false);
+    }
+  };
+
+  const handlePlaceOrder = async () => {
+    setOrderError(null);
+
+    if (!session.authenticated) {
+      toast.error("Please sign in before placing your order.");
+      return;
+    }
+
+    if (items.length === 0) {
+      toast.error("Your bag is empty.");
+      return;
+    }
+
+    if (!formData.addressLine.trim() || !formData.country.trim()) {
+      setOrderError("Street address and country are required.");
+      return;
+    }
+
+    if (deliverabilityIssues.length > 0) {
+      setOrderError(deliverabilityIssues[0]);
+      return;
+    }
+
     setIsProcessing(true);
 
-    // Simulate order placement and confirmation
-    setTimeout(() => {
-      setIsProcessing(false);
-      setOrderComplete(true);
-      clearCart();
-      toast.success("Order Placed Successfully", {
-        description: "Your order has been confirmed. Confirmation details sent to your email.",
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shippingAddress: {
+            addressLine: formData.addressLine.trim(),
+            city: formData.city.trim(),
+            state: formData.state.trim(),
+            pincode: formData.pincode.trim(),
+            country: formData.country.trim(),
+          },
+          billItems: items.map((item) => ({
+            productId: item.product.id,
+            netQuantity: item.quantity,
+          })),
+          couponCode: formData.couponCode.trim() || null,
+          note: formData.note.trim() || undefined,
+        }),
       });
-    }, 1200);
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          (payload as { message?: string } | null)?.message ??
+            "Failed to place order."
+        );
+      }
+
+      const order = payload as EaseinvOrderResponseDTO;
+      setCreatedOrder(order);
+      clearCart();
+      toast.success("Order placed successfully", {
+        description: `Order ${order.orderNumber} has been created.`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to place order.";
+      setOrderError(message);
+      toast.error(message);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
-  if (orderComplete) {
+  if (createdOrder) {
     return (
       <div className="py-20 sm:py-28">
         <div className="mx-auto max-w-lg px-4 text-center space-y-6">
@@ -66,47 +282,77 @@ export default function CheckoutPage() {
 
           <div className="space-y-2">
             <Badge variant="outline" className="text-xs font-mono">
-              Order #ORD-94821
+              Order #{createdOrder.orderNumber}
             </Badge>
             <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              Thank You for Your Order!
+              Order Placed Successfully
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Your payment has been successfully processed for [STORE_NAME].
-              A detailed confirmation and tracking details have been dispatched to{" "}
-              <strong className="text-foreground">{formData.email}</strong>.
+              Your order has been submitted with status{" "}
+              <strong className="text-foreground">{createdOrder.status}</strong>.
+              {createdOrder.invoice?.paymentStatus === "UNPAID"
+                ? " Payment is pending."
+                : ""}
             </p>
           </div>
 
           <div className="rounded-xl border border-border/70 bg-card p-5 text-left text-xs space-y-2 font-mono">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Order Status:</span>
-              <span className="font-semibold text-emerald-600 uppercase">Confirmed & Paid</span>
+              <span className="font-semibold text-foreground uppercase">
+                {createdOrder.status}
+              </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Delivery To:</span>
-              <span className="text-foreground">{formData.city}, {formData.state} {formData.postalCode}</span>
+              <span className="text-muted-foreground">Subtotal:</span>
+              <span className="text-foreground">
+                ${createdOrder.subtotal.toFixed(2)}
+              </span>
+            </div>
+            {createdOrder.discountAmount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Discount:</span>
+                <span className="text-emerald-600">
+                  -${createdOrder.discountAmount.toFixed(2)}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Shipping:</span>
+              <span className="text-foreground">
+                ${createdOrder.shippingAmount.toFixed(2)}
+              </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Total Amount Settled:</span>
-              <span className="font-bold text-foreground">${total > 0 ? total.toFixed(2) : "314.99"}</span>
+              <span className="text-muted-foreground">Tax:</span>
+              <span className="text-foreground">
+                ${createdOrder.taxAmount.toFixed(2)}
+              </span>
+            </div>
+            <Separator />
+            <div className="flex justify-between pt-1">
+              <span className="text-muted-foreground">Total Amount:</span>
+              <span className="font-bold text-foreground">
+                ${createdOrder.totalAmount.toFixed(2)}
+              </span>
             </div>
           </div>
 
-          <Link href="/">
-            <Button size="lg" className="w-full">
-              Return to Catalog
-            </Button>
+          <Link href="/" className={buttonVariants({ size: "lg", className: "w-full" })}>
+            Return to Catalog
           </Link>
         </div>
       </div>
     );
   }
 
+  const displayedShipping = shippingResult?.shippingAmount ?? null;
+  const displayedTotal =
+    displayedShipping !== null ? subtotal + displayedShipping : subtotal;
+
   return (
     <div className="py-10 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Navigation back */}
         <div className="mb-6 flex items-center justify-between">
           <Link
             href="/cart"
@@ -122,144 +368,187 @@ export default function CheckoutPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-          {/* Left Column: Address & Shipping */}
           <div className="lg:col-span-7 space-y-8">
-            {/* Customer Contact */}
+            {/* Customer Account */}
             <div className="space-y-4 rounded-2xl border border-border/70 bg-card p-6">
-              <h2 className="text-base font-bold text-foreground">Contact Information</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email Address</Label>
-                  <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="you@domain.com"
-                  />
+              <h2 className="text-base font-bold text-foreground">
+                Contact Information
+              </h2>
+              {session.loading ? (
+                <p className="text-xs text-muted-foreground">
+                  Checking account session...
+                </p>
+              ) : session.authenticated && session.customer ? (
+                <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 p-4 text-xs">
+                  <User className="size-4 text-muted-foreground" />
+                  <div>
+                    <p className="font-semibold text-foreground">
+                      {session.customer.name}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {session.customer.email}
+                      {session.customer.phoneNumber
+                        ? ` • ${session.customer.phoneNumber}`
+                        : ""}
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="phone">Phone Number</Label>
-                  <Input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder="+1 (555) 000-0000"
-                  />
+              ) : (
+                <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 text-xs">
+                  <p className="text-muted-foreground">
+                    Sign in with your email to place an order and track your purchase history.
+                  </p>
+                  <Link
+                    href="/sign-in?next=/checkout"
+                    className={buttonVariants({ size: "sm" })}
+                  >
+                    Sign In to Continue
+                  </Link>
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* Shipping Address */}
+            {/* Shipping Destination */}
             <div className="space-y-4 rounded-2xl border border-border/70 bg-card p-6">
-              <h2 className="text-base font-bold text-foreground">Shipping Destination</h2>
-              <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="firstName">First Name</Label>
-                    <Input
-                      id="firstName"
-                      name="firstName"
-                      value={formData.firstName}
-                      onChange={handleChange}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="lastName">Last Name</Label>
-                    <Input
-                      id="lastName"
-                      name="lastName"
-                      value={formData.lastName}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-foreground">
+                  Shipping Destination
+                </h2>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isCalculatingShipping || items.length === 0}
+                  onClick={handleCalculateShipping}
+                  className="text-xs gap-1.5"
+                >
+                  <Truck className="size-3.5" />
+                  <span>
+                    {isCalculatingShipping
+                      ? "Checking..."
+                      : "Calculate Shipping"}
+                  </span>
+                </Button>
+              </div>
 
+              <div className="space-y-4 text-xs">
                 <div className="space-y-1.5">
-                  <Label htmlFor="street">Street Address</Label>
+                  <Label htmlFor="addressLine">Street Address</Label>
                   <Input
-                    id="street"
-                    name="street"
-                    value={formData.street}
+                    id="addressLine"
+                    name="addressLine"
+                    value={formData.addressLine}
                     onChange={handleChange}
+                    placeholder="742 Evergreen Terrace, Suite 4B"
+                    required
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1.5 sm:col-span-1">
-                    <Label htmlFor="apartment">Apartment / Suite</Label>
-                    <Input
-                      id="apartment"
-                      name="apartment"
-                      value={formData.apartment}
-                      onChange={handleChange}
-                    />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
                     <Label htmlFor="city">City</Label>
                     <Input
                       id="city"
                       name="city"
                       value={formData.city}
                       onChange={handleChange}
+                      placeholder="City"
                     />
                   </div>
-                  <div className="space-y-1.5 sm:col-span-1">
-                    <Label htmlFor="postalCode">Postal Code</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="state">State / Province</Label>
                     <Input
-                      id="postalCode"
-                      name="postalCode"
-                      value={formData.postalCode}
+                      id="state"
+                      name="state"
+                      value={formData.state}
                       onChange={handleChange}
+                      placeholder="State"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pincode">Postal / PIN Code</Label>
+                    <Input
+                      id="pincode"
+                      name="pincode"
+                      value={formData.pincode}
+                      onChange={handleChange}
+                      placeholder="Postal code"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="country">Country</Label>
+                    <Input
+                      id="country"
+                      name="country"
+                      value={formData.country}
+                      onChange={handleChange}
+                      placeholder="Country"
+                      required
                     />
                   </div>
                 </div>
               </div>
+
+              {deliverabilityIssues.length > 0 && (
+                <Alert variant="destructive">
+                  <AlertCircle className="size-4" />
+                  <AlertDescription className="text-xs">
+                    {deliverabilityIssues.join(" ")}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {shippingResult && deliverabilityIssues.length === 0 && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-400">
+                  Shipping rate calculated
+                  {shippingResult.matchedProfileName
+                    ? ` (${shippingResult.matchedProfileName})`
+                    : ""}
+                  :{" "}
+                  <span className="font-mono font-bold">
+                    {shippingResult.shippingAmount === 0
+                      ? "FREE"
+                      : `$${shippingResult.shippingAmount.toFixed(2)}`}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Shipping Method */}
+            {/* Coupon & Order Note */}
             <div className="space-y-4 rounded-2xl border border-border/70 bg-card p-6">
-              <h2 className="text-base font-bold text-foreground">Shipping Method</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setShippingMethod("standard")}
-                  className={`flex flex-col text-left p-4 rounded-xl border transition-all ${
-                    shippingMethod === "standard"
-                      ? "border-foreground bg-muted/40 ring-1 ring-foreground"
-                      : "border-border/70 hover:border-foreground/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full font-semibold">
-                    <span>Standard Express Tracked</span>
-                    <span className="font-mono">{shipping === 0 ? "FREE" : `$${shipping.toFixed(2)}`}</span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">3–5 business days via courier</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShippingMethod("express")}
-                  className={`flex flex-col text-left p-4 rounded-xl border transition-all ${
-                    shippingMethod === "express"
-                      ? "border-foreground bg-muted/40 ring-1 ring-foreground"
-                      : "border-border/70 hover:border-foreground/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full font-semibold">
-                    <span>Next-Day Priority Air</span>
-                    <span className="font-mono">$25.00</span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">Guaranteed next morning delivery</p>
-                </button>
+              <h2 className="text-base font-bold text-foreground">
+                Promo Code & Notes
+              </h2>
+              <div className="space-y-4 text-xs">
+                <div className="space-y-1.5">
+                  <Label htmlFor="couponCode">Coupon Code (Optional)</Label>
+                  <Input
+                    id="couponCode"
+                    name="couponCode"
+                    value={formData.couponCode}
+                    onChange={handleChange}
+                    placeholder="Enter coupon code"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="note">Order Note (Optional)</Label>
+                  <Textarea
+                    id="note"
+                    name="note"
+                    value={formData.note}
+                    onChange={handleChange}
+                    placeholder="Delivery instructions or notes"
+                    rows={3}
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Order Review */}
+          {/* Right Column: Order Overview */}
           <div className="lg:col-span-5">
             <Card className="border-border/80 sticky top-24 shadow-xs">
               <CardHeader className="pb-3 border-b border-border/60">
@@ -272,12 +561,25 @@ export default function CheckoutPage() {
               </CardHeader>
 
               <CardContent className="space-y-4 pt-4 text-xs">
-                {/* Item List Preview */}
+                {orderError && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="size-4" />
+                    <AlertDescription className="text-xs">
+                      {orderError}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
                 <div className="max-h-60 overflow-y-auto space-y-3 pr-1">
                   {items.map((item) => {
-                    const price = item.variant ? item.variant.price : item.product.price;
+                    const price = item.variant
+                      ? item.variant.price
+                      : item.product.price;
                     return (
-                      <div key={item.id} className="flex items-center justify-between gap-3">
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3"
+                      >
                         <div className="flex items-center gap-2.5">
                           <div className="relative size-12 shrink-0 rounded-lg overflow-hidden border border-border/60 bg-muted/30">
                             <Image
@@ -289,9 +591,12 @@ export default function CheckoutPage() {
                             />
                           </div>
                           <div>
-                            <p className="font-semibold line-clamp-1">{item.product.title}</p>
+                            <p className="font-semibold line-clamp-1">
+                              {item.product.title}
+                            </p>
                             <p className="text-[11px] text-muted-foreground font-mono">
-                              Qty: {item.quantity} {item.variant ? `• ${item.variant.title}` : ""}
+                              Qty: {item.quantity}{" "}
+                              {item.variant ? `• ${item.variant.title}` : ""}
                             </p>
                           </div>
                         </div>
@@ -308,39 +613,54 @@ export default function CheckoutPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal</span>
-                    <span className="font-mono text-foreground">${subtotal.toFixed(2)}</span>
+                    <span className="font-mono text-foreground">
+                      ${subtotal.toFixed(2)}
+                    </span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
                     <span>Shipping</span>
                     <span className="font-mono text-foreground">
-                      {shipping === 0 ? "FREE" : `$${shipping.toFixed(2)}`}
+                      {displayedShipping === null
+                        ? "Calculate above"
+                        : displayedShipping === 0
+                          ? "FREE"
+                          : `$${displayedShipping.toFixed(2)}`}
                     </span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Estimated Tax</span>
-                    <span className="font-mono text-foreground">${tax.toFixed(2)}</span>
+                    <span>Tax & Coupon</span>
+                    <span className="font-mono text-foreground">
+                      Computed on order
+                    </span>
                   </div>
                 </div>
 
                 <Separator />
 
                 <div className="flex justify-between text-sm font-bold text-foreground pt-1">
-                  <span>Total Due</span>
-                  <span className="text-xl font-mono">${total.toFixed(2)}</span>
+                  <span>Estimated Total</span>
+                  <span className="text-xl font-mono">
+                    ${displayedTotal.toFixed(2)}
+                  </span>
                 </div>
               </CardContent>
 
               <CardFooter className="pt-2">
                 <Button
                   size="lg"
-                  disabled={isProcessing}
+                  disabled={
+                    isProcessing ||
+                    items.length === 0 ||
+                    !session.authenticated ||
+                    deliverabilityIssues.length > 0
+                  }
                   onClick={handlePlaceOrder}
                   className="w-full h-11 font-semibold"
                 >
                   {isProcessing ? (
-                    <span>Processing Order...</span>
+                    <span>Placing Order...</span>
                   ) : (
-                    <span>Place Order • ${total.toFixed(2)}</span>
+                    <span>Place Order</span>
                   )}
                 </Button>
               </CardFooter>

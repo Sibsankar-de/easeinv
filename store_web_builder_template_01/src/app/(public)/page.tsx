@@ -23,12 +23,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const store = await getStoreConfig();
-  const [{ items: featuredProducts }, categories] = await Promise.all([
-    getProducts({ featuredOnly: true }),
+  const [{ items: products }, categories] = await Promise.all([
+    getProducts({ limit: 12 }),
     getCategories(),
   ]);
 
-  const flagshipProduct = featuredProducts[0];
+  const flagshipProduct = products[0];
+  const primaryCategory = categories[0];
+  const featuredCategories = categories.slice(0, 3);
 
   return (
     <div className="flex flex-col">
@@ -40,7 +42,7 @@ export default async function HomePage() {
             <div className="lg:col-span-7 flex flex-col items-start gap-6">
               <Badge variant="outline" className="gap-1.5 px-3 py-1 text-xs font-medium uppercase tracking-wider">
                 <Sparkles className="size-3 text-brand" />
-                Editorial Edition • 2026 Collection
+                Editorial Edition • Curated Collection
               </Badge>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.1]">
@@ -59,12 +61,14 @@ export default async function HomePage() {
                   <span>Explore Collection</span>
                   <ArrowRight className="size-4 ml-1.5" />
                 </a>
-                <Link
-                  href="/category/electronics"
-                  className={buttonVariants({ size: "lg", variant: "outline" })}
-                >
-                  View Electronics
-                </Link>
+                {primaryCategory && (
+                  <Link
+                    href={`/category/${primaryCategory.slug}`}
+                    className={buttonVariants({ size: "lg", variant: "outline" })}
+                  >
+                    View {primaryCategory.name}
+                  </Link>
+                )}
               </div>
 
               {/* Minimalist Metrics */}
@@ -99,15 +103,17 @@ export default async function HomePage() {
                     />
                     <div className="absolute top-4 left-4">
                       <Badge className="bg-foreground text-background text-xs font-semibold uppercase tracking-wider">
-                        Flagship
+                        Featured
                       </Badge>
                     </div>
                   </div>
                   <div className="p-5 flex items-center justify-between">
                     <div>
-                      <p className="text-xs uppercase tracking-wider text-muted-foreground font-mono">
-                        {flagshipProduct.categories[0]?.name}
-                      </p>
+                      {flagshipProduct.categories[0] && (
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground font-mono">
+                          {flagshipProduct.categories[0].name}
+                        </p>
+                      )}
                       <h3 className="font-semibold text-base text-foreground mt-0.5">
                         {flagshipProduct.title}
                       </h3>
@@ -131,154 +137,79 @@ export default async function HomePage() {
       </section>
 
       {/* 2. BENTO GRID MARKETING & CATEGORY HIGHLIGHTS */}
-      <section className="py-16 sm:py-24 border-b border-border/60">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-10 max-w-2xl">
-            <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
-              Curated Index
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-              Engineered with Material Discipline
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              Explore our core categories crafted with surgical tolerances and honest materials.
-            </p>
-          </div>
+      {featuredCategories.length > 0 && (
+        <section className="py-16 sm:py-24 border-b border-border/60">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-10 max-w-2xl">
+              <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
+                Curated Index
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
+                Browse by Category
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                Explore our core collections directly from the store catalog.
+              </p>
+            </div>
 
-          {/* Bento Grid Container */}
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 auto-rows-[280px]">
-            {/* Bento Tile 1: Electronics (Large 2-col span) */}
-            <Link
-              href="/category/electronics"
-              className="group relative md:col-span-2 rounded-xl border border-border/80 bg-card overflow-hidden p-6 sm:p-8 flex flex-col justify-between transition-all hover:border-foreground/40 hover:shadow-md"
-            >
-              <div className="absolute inset-0 z-0 opacity-40 group-hover:opacity-50 transition-opacity">
-                <Image
-                  src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1000&auto=format&fit=crop&q=80"
-                  alt="Electronics Category"
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
-              </div>
-
-              <div className="relative z-10">
-                <Badge variant="secondary" className="text-xs font-mono">01 / Category</Badge>
-              </div>
-
-              <div className="relative z-10">
-                <h3 className="text-xl sm:text-2xl font-bold text-foreground">
-                  Acoustic Hardware & Electronics
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 max-w-md line-clamp-2">
-                  Neutral studio sound signatures, low-noise amplifiers, and active frequency dampening.
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground mt-3 group-hover:translate-x-1 transition-transform">
-                  Browse 4 Products <ArrowRight className="size-3" />
-                </span>
-              </div>
-            </Link>
-
-            {/* Bento Tile 2: Workspace (1-col span) */}
-            <Link
-              href="/category/workspace"
-              className="group relative rounded-xl border border-border/80 bg-card overflow-hidden p-6 flex flex-col justify-between transition-all hover:border-foreground/40 hover:shadow-md"
-            >
-              <div className="absolute inset-0 z-0 opacity-30 group-hover:opacity-40 transition-opacity">
-                <Image
-                  src="https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?w=800&auto=format&fit=crop&q=80"
-                  alt="Workspace Category"
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
-              </div>
-
-              <div className="relative z-10">
-                <Badge variant="secondary" className="text-xs font-mono">02 / Workspace</Badge>
-              </div>
-
-              <div className="relative z-10">
-                <h3 className="text-lg font-bold text-foreground">
-                  Studio Desks & Ergonomics
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  100% bamboo and aerospace alloy construction.
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground mt-3 group-hover:translate-x-1 transition-transform">
-                  View Series <ArrowRight className="size-3" />
-                </span>
-              </div>
-            </Link>
-
-            {/* Bento Tile 3: Apparel (1-col span) */}
-            <Link
-              href="/category/apparel-lifestyle"
-              className="group relative rounded-xl border border-border/80 bg-card overflow-hidden p-6 flex flex-col justify-between transition-all hover:border-foreground/40 hover:shadow-md"
-            >
-              <div className="absolute inset-0 z-0 opacity-30 group-hover:opacity-40 transition-opacity">
-                <Image
-                  src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80"
-                  alt="Apparel & Carry Category"
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
-              </div>
-
-              <div className="relative z-10">
-                <Badge variant="secondary" className="text-xs font-mono">03 / Carry</Badge>
-              </div>
-
-              <div className="relative z-10">
-                <h3 className="text-lg font-bold text-foreground">
-                  Technical Carry & Packs
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Weatherproof sailcloth with modular dividers.
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground mt-3 group-hover:translate-x-1 transition-transform">
-                  Explore Packs <ArrowRight className="size-3" />
-                </span>
-              </div>
-            </Link>
-
-            {/* Bento Tile 4: Store Quality & Service Assurance (Wide 4-col span on LG) */}
-            <div className="md:col-span-3 lg:col-span-4 rounded-xl border border-border/70 bg-muted/20 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-              <div className="space-y-1.5 text-center sm:text-left">
-                <span className="text-xs font-mono uppercase tracking-widest text-brand font-semibold">
-                  Customer Assurance
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-foreground">
-                  Frictionless Checkout & Fast Delivery
-                </h3>
-                <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
-                  Every order includes automated tracking updates, instant digital tax receipts,
-                  and a dedicated 30-day return policy.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3 shrink-0">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 auto-rows-[220px]">
+              {featuredCategories.map((category, index) => (
                 <Link
-                  href="/category/electronics"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  key={category.id}
+                  href={`/category/${category.slug}`}
+                  className={`group relative rounded-xl border border-border/80 bg-card overflow-hidden p-6 sm:p-8 flex flex-col justify-between transition-all hover:border-foreground/40 hover:shadow-md ${
+                    index === 0 ? "md:col-span-2" : ""
+                  }`}
                 >
-                  Shop Full Catalog
+                  <div>
+                    <Badge variant="secondary" className="text-xs font-mono">
+                      0{index + 1} / Category
+                    </Badge>
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-foreground">
+                      {category.name}
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground mt-3 group-hover:translate-x-1 transition-transform">
+                      Browse Collection <ArrowRight className="size-3" />
+                    </span>
+                  </div>
                 </Link>
-                <Link
-                  href="/checkout"
-                  className={buttonVariants({ variant: "default", size: "sm" })}
-                >
-                  Quick Checkout
-                </Link>
+              ))}
+
+              <div className="md:col-span-3 lg:col-span-4 rounded-xl border border-border/70 bg-muted/20 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div className="space-y-1.5 text-center sm:text-left">
+                  <span className="text-xs font-mono uppercase tracking-widest text-brand font-semibold">
+                    Customer Assurance
+                  </span>
+                  <h3 className="text-lg sm:text-xl font-bold text-foreground">
+                    Frictionless Checkout & Fast Delivery
+                  </h3>
+                  <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
+                    Every order includes automated tracking updates, instant digital tax receipts,
+                    and a dedicated 30-day return policy.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <a
+                    href="#featured"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Shop Full Catalog
+                  </a>
+                  <Link
+                    href="/checkout"
+                    className={buttonVariants({ variant: "default", size: "sm" })}
+                  >
+                    Quick Checkout
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 3. FEATURED PRODUCTS CATALOG */}
       <section id="featured" className="py-16 sm:py-24">
@@ -289,7 +220,7 @@ export default async function HomePage() {
                 In Stock & Shipping
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-                Featured Product Catalog
+                Product Catalog
               </h2>
               <p className="text-sm text-muted-foreground mt-1">
                 Click any product to inspect specifications, variant options, and customer reviews.
@@ -297,7 +228,7 @@ export default async function HomePage() {
             </div>
 
             <div className="flex items-center gap-2">
-              {categories.map((cat) => (
+              {categories.slice(0, 4).map((cat) => (
                 <Link
                   key={cat.id}
                   href={`/category/${cat.slug}`}
@@ -311,16 +242,26 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Product Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {featuredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                currencySymbol={store.currencySymbol}
-              />
-            ))}
-          </div>
+          {products.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+              {products.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  currencySymbol={store.currencySymbol}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border p-12 text-center max-w-lg mx-auto space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                No products are currently available.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Please check back soon as new products are added to the catalog.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 

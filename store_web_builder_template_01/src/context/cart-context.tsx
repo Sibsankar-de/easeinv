@@ -124,9 +124,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [items]
   );
 
-  const shipping = subtotal === 0 || subtotal >= 100 ? 0 : 15.0;
-  const tax = subtotal * 0.08; // 8% estimated tax
-  const total = subtotal + shipping + tax;
+  const shipping = 0;
+  const tax = 0;
+  const total = subtotal;
 
   return (
     <CartContext.Provider

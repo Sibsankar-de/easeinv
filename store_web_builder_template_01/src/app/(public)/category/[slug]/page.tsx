@@ -34,25 +34,20 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   };
 }
 
-export async function generateStaticParams() {
-  const categories = await getCategories();
-  return categories.map((cat) => ({
-    slug: cat.slug,
-  }));
-}
-
 async function CategoryProductsList({
   slug,
+  categoryId,
   searchParams,
   currencySymbol,
 }: {
   slug: string;
+  categoryId: string;
   searchParams: Promise<{ sort?: "price-asc" | "price-desc" | "rating" | "latest" }>;
   currencySymbol: string;
 }) {
   const { sort } = await searchParams;
   const { items: products } = await getProducts({
-    categorySlug: slug,
+    categoryId,
     sort,
   });
 
@@ -154,7 +149,7 @@ function ProductGridSkeleton() {
   );
 }
 
-export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
+async function CategoryContent({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
   const [category, store, allCategories] = await Promise.all([
     getCategoryBySlug(slug),
@@ -167,71 +162,88 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   }
 
   return (
-    <div className="py-10 sm:py-16">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb Navigation */}
-        <div className="mb-6">
-          <Breadcrumb>
-            <BreadcrumbList className="text-xs">
-              <BreadcrumbItem>
-                <BreadcrumbLink href="/">Home</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbLink href="/#featured">Categories</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{category.name}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Breadcrumb Navigation */}
+      <div className="mb-6">
+        <Breadcrumb>
+          <BreadcrumbList className="text-xs">
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/">Home</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/#featured">Categories</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{category.name}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+      </div>
 
-        {/* Category Header Banner */}
-        <div className="border-b border-border/70 pb-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="max-w-2xl space-y-2">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs font-mono uppercase tracking-widest">
-                Category
-              </Badge>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-              {category.name}
-            </h1>
+      {/* Category Header Banner */}
+      <div className="border-b border-border/70 pb-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="max-w-2xl space-y-2">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="text-xs font-mono uppercase tracking-widest">
+              Category
+            </Badge>
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+            {category.name}
+          </h1>
+          {category.description && (
             <p className="text-sm text-muted-foreground leading-relaxed">
               {category.description}
             </p>
-          </div>
-
-          {/* Quick Category Switcher Tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            {allCategories.map((c) => {
-              const isActive = c.slug === slug;
-              return (
-                <Link key={c.id} href={`/category/${c.slug}`}>
-                  <Button
-                    variant={isActive ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs h-8"
-                  >
-                    {c.name}
-                  </Button>
-                </Link>
-              );
-            })}
-          </div>
+          )}
         </div>
 
-        {/* Suspense Wrapped Products List (handles dynamic searchParams safely with Partial Prefetching) */}
-        <Suspense fallback={<ProductGridSkeleton />}>
-          <CategoryProductsList
-            slug={slug}
-            searchParams={searchParams}
-            currencySymbol={store.currencySymbol}
-          />
-        </Suspense>
+        {/* Quick Category Switcher Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          {allCategories.map((c) => {
+            const isActive = c.slug === slug;
+            return (
+              <Link key={c.id} href={`/category/${c.slug}`}>
+                <Button
+                  variant={isActive ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs h-8"
+                >
+                  {c.name}
+                </Button>
+              </Link>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Suspense Wrapped Products List (handles dynamic searchParams safely with Partial Prefetching) */}
+      <Suspense fallback={<ProductGridSkeleton />}>
+        <CategoryProductsList
+          slug={slug}
+          categoryId={category.id}
+          searchParams={searchParams}
+          currencySymbol={store.currencySymbol}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+export default function CategoryPage({ params, searchParams }: CategoryPageProps) {
+  return (
+    <div className="py-10 sm:py-16">
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <ProductGridSkeleton />
+          </div>
+        }
+      >
+        <CategoryContent params={params} searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }
