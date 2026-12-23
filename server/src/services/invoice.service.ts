@@ -89,6 +89,11 @@ const buildInvoiceItemsData = (
     invoiceId,
     sortOrder: i + 1,
     productId: item.productId,
+    variantId: item.variantId ?? null,
+    variantTitle: item.variantTitle ?? null,
+    variantOptions: item.variantOptions
+      ? (item.variantOptions as Prisma.InputJsonValue)
+      : Prisma.DbNull,
     productName: products.find((p) => p.id === item.productId)?.name || "",
     pricePerQty: item.pricePerQuantity as any,
     netQuantity: item.netQuantity,
@@ -322,6 +327,10 @@ export const issueInvoice = async (
       roundupTotal: invoice.roundupTotal,
       billItems: invoice.billItems.map((item) => ({
         productId: item.productId || "",
+        variantId: item.variantId,
+        variantTitle: item.variantTitle,
+        variantOptions:
+          (item.variantOptions as Record<string, string> | null) ?? null,
         netQuantity: item.netQuantity,
         totalPrice: item.totalPrice,
         stockUnit: item.stockUnit,
@@ -340,6 +349,7 @@ export const issueInvoice = async (
       status: InvoiceStatus.ISSUED,
       billItems: invoice.billItems.map((item) => ({
         productId: item.productId!,
+        variantId: item.variantId,
         netQuantity: item.netQuantity,
         totalPrice: item.totalPrice,
         stockUnit: item.stockUnit,

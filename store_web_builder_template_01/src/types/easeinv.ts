@@ -265,6 +265,7 @@ export interface EaseinvOrderBillItemRequestDTO {
   netQuantity: number;
   stockUnit?: string;
   pricePerQuantity?: EaseinvPricePerQuantityDTO;
+  variantId?: string;
 }
 
 export interface EaseinvCreateOrderRequestDTO {
@@ -276,7 +277,6 @@ export interface EaseinvCreateOrderRequestDTO {
     paidAmount?: number;
     discountPercent?: number;
     taxRate?: number;
-    roundupTotal?: boolean;
     note?: string;
     billItems: EaseinvOrderBillItemRequestDTO[];
   };
@@ -355,6 +355,9 @@ export interface EaseinvOrderResponseDTO extends EaseinvOrderSummaryDTO {
     billItems: {
       id: string;
       productName: string;
+      variantId?: string | null;
+      variantTitle?: string | null;
+      variantOptions?: Record<string, string> | null;
       netQuantity: number;
       totalPrice: number;
       stockUnit: string;

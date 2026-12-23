@@ -230,7 +230,10 @@ const buildProductSavePayload = (
     unitGroups: (unitGroups ?? []) as Prisma.InputJsonValue,
     pricePerQuantity: pricePerQuantity as Prisma.InputJsonValue,
     variantOptions: (variantOptions ?? []) as Prisma.InputJsonValue,
-    seo: resolveProductSeo(productData, existingProduct) as Prisma.InputJsonValue,
+    seo: resolveProductSeo(
+      productData,
+      existingProduct,
+    ) as Prisma.InputJsonValue,
     extraData: extraData as Prisma.InputJsonValue,
   };
 };
@@ -423,8 +426,7 @@ export const updateProduct = async (
 
     await ensureUniqueSKU(product.storeId, productData.sku, productId, tx);
 
-    const titleChanged =
-      product.name.trim() !== productData.name.trim();
+    const titleChanged = product.name.trim() !== productData.name.trim();
     const slug =
       titleChanged || !product.slug
         ? await generateUniqueProductSlug(
@@ -768,6 +770,7 @@ export const updateInventoryStock = async (
   quantity: number,
   store: Store,
   tx: TransactionClient,
+  variantId?: string | null,
 ) => {
   let product = await tx.product.findFirst({
     where: {
@@ -780,6 +783,19 @@ export const updateInventoryStock = async (
 
   if (!product || !product.trackInventory) {
     return product;
+  }
+
+  if (variantId) {
+    const variant = await tx.productVariant.findFirst({
+      where: { id: variantId, productId },
+      select: { id: true, stock: true },
+    });
+    if (variant && variant.stock > 0) {
+      await tx.productVariant.update({
+        where: { id: variant.id },
+        data: { stock: Math.max(variant.stock - quantity, 0) },
+      });
+    }
   }
 
   if (product.totalStock > 0) {
@@ -912,13 +928,23 @@ export const sendBatchStockAlertsForProducts = (
 };
 
 export const processInvoiceStockUpdates = async (
-  billItems: Array<{ productId: string; netQuantity: number }>,
+  billItems: Array<{
+    productId: string;
+    netQuantity: number;
+    variantId?: string | null;
+  }>,
   store: Store,
   tx: TransactionClient,
 ) => {
   const updatedProducts = await Promise.all(
     billItems.map((item) =>
-      updateInventoryStock(item.productId, item.netQuantity, store, tx),
+      updateInventoryStock(
+        item.productId,
+        item.netQuantity,
+        store,
+        tx,
+        item.variantId,
+      ),
     ),
   );
 

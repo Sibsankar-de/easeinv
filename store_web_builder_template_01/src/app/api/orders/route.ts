@@ -19,6 +19,7 @@ const createOrderSchema = z.object({
         productId: z.string().uuid(),
         netQuantity: z.number().positive(),
         stockUnit: z.string().trim().min(1).optional(),
+        variantId: z.string().uuid().optional(),
       })
     )
     .min(1, "At least one item is required"),
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
           productId: item.productId,
           netQuantity: item.netQuantity,
           stockUnit: item.stockUnit,
+          variantId: item.variantId,
         })),
         paidAmount: 0,
         discountPercent: 0,

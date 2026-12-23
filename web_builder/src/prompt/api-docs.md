@@ -698,10 +698,10 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
 - **Scope**: `order:create` (or `admin`)
 - **When to use**: Submitting a customer's checkout form to create a real order and draft invoice in Easeinv.
 - **What it does**:
-  1. Verifies the `customerId` and all `productId`s belong to the store.
+  1. Verifies the `customerId`, all `productId`s, and selected `variantId`s belong to the store/product.
   2. Optionally validates and applies `couponCode` (checking active dates, min order value, usage limits, per-customer limits, and eligible categories).
-  3. Automatically calculates item totals, coupon discount, tax (defaulting to store `defaultTaxRate`), rounding, and shipping charge.
-  4. Persists a `DRAFTED` invoice (`purpose: "ORDER"`) and a `PENDING` order with shipping address and initial event log.
+  3. Automatically calculates **exact** item totals (using authoritative variant prices when matched), coupon discount, tax (defaulting to store `defaultTaxRate`), and shipping charge. **Rounding is never applied to orders** (`roundupTotal` is always `false`).
+  4. Persists a `DRAFTED` invoice (`purpose: "ORDER"`) with variant snapshots and a `PENDING` order with shipping address and initial event log.
   5. Increments coupon usage count if applied.
 
 > **Security Note**: In your BFF Route Handler (`POST /api/orders`), always resolve `customerId` from the verified customer session cookie — **never** trust a `customerId` sent directly from the browser.
@@ -725,12 +725,12 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
       {
         "productId": "550e8400-e29b-41d4-a716-446655440000",
         "netQuantity": 2,
-        "stockUnit": "pcs"
+        "stockUnit": "pcs",
+        "variantId": "990e8400-e29b-41d4-a716-446655440004"
       }
     ],
     "paidAmount": 0,
     "discountPercent": 0,
-    "roundupTotal": false,
     "note": "Leave at front door"
   },
   "couponCode": "SAVE10",
@@ -746,11 +746,13 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
   - `productId` (UUID, required)
   - `netQuantity` (number > 0, required)
   - `stockUnit` (string, optional)
-  - `pricePerQuantity` (optional `{ id, price, quantity, unit, profitMargin? }`) — if omitted, backend resolves price from product's `pricePerQuantity` tiers (or `mrp`). **Do not trust client-supplied prices in your BFF handler; omit `pricePerQuantity` so the server computes authoritative pricing.**
+  - `variantId` (UUID, optional) — Required whenever the product has variants. Server validates it belongs to the product, uses the variant's authoritative DB price, and snapshots `variantId`, `variantTitle`, and `variantOptions` onto the order invoice item. Returns `400` if missing for a variant product, invalid, or passed for a non-variant product.
+  - `pricePerQuantity` (optional `{ id, price, quantity, unit, profitMargin? }`) — Only used for non-variant products; if omitted, backend resolves price from product's `pricePerQuantity` tiers (or `mrp`). For variant products, server always uses the matched variant's authoritative DB price. **Do not trust client-supplied prices in your BFF handler.**
 - `invoiceData.invoiceNumber` (string, optional) — Auto-generated if omitted.
 - `invoiceData.issueDate` (ISO string/Date, optional) — Defaults to now.
 - `invoiceData.paidAmount` (number >= 0, optional) — Defaults to computed `total` in backend if omitted! **Always explicitly pass `paidAmount: 0` when payment has not yet been collected.**
 - `invoiceData.taxRate` (number >= 0, optional) — Defaults to store `defaultTaxRate`.
+- **Exact Pricing (No Roundup)**: Order totals are never rounded, even when store roundup is enabled (`roundupTotal` is always `false`).
 - `couponCode` (string | null, optional)
 - `note` (string, optional)
 - `extraData` (record, optional)
@@ -789,6 +791,9 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
         {
           "id": "323e4567-e89b-12d3-a456-426614174002",
           "productName": "Wireless Studio Headphones",
+          "variantId": "990e8400-e29b-41d4-a716-446655440004",
+          "variantTitle": "Matte Black",
+          "variantOptions": { "Color": "Matte Black" },
           "netQuantity": 2,
           "totalPrice": 358.2,
           "stockUnit": "pcs",
@@ -936,5 +941,4 @@ Do **NOT** invent or call endpoints for the following — they do not currently 
 - Customer-facing order cancellation
 - Contact / customer query submission
 - Payment initiation / verification APIs (explicitly deferred)
-- Variant selection on `POST /api/v1/orders` bill items (`orderBillItemSchema` has no `variantId` field)
 - Guest checkout customer creation endpoint (customers must sign in via hosted OTP flow)

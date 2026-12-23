@@ -8,6 +8,7 @@ export const orderBillItemSchema = z.object({
   netQuantity: z.number().positive("Net quantity must be greater than zero"),
   stockUnit: z.string().min(1, "Stock unit is required").optional(),
   pricePerQuantity: pricePerQuantityItemSchema.optional(),
+  variantId: z.uuid("Variant ID must be a valid UUID").optional(),
 });
 
 export const orderInvoiceDataSchema = z.object({
@@ -20,7 +21,6 @@ export const orderInvoiceDataSchema = z.object({
   paidAmount: z.number().min(0, "Paid amount must be non-negative").optional(),
   discountPercent: z.number().min(0).optional().default(0),
   taxRate: z.number().min(0).optional(),
-  roundupTotal: z.boolean().optional().default(false),
   note: z.string().optional(),
   billItems: z
     .array(orderBillItemSchema)

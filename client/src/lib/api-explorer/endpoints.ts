@@ -551,7 +551,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/api/v1/orders",
     name: "Create Order",
     description:
-      "Place a new order for an existing customer with product line items and delivery address. Shipping fees and line item totals are automatically calculated on the server using store shipping profiles.",
+      "Place a new order for an existing customer with product line items and delivery address. Shipping fees, exact line item totals (without invoice roundup), and authoritative variant pricing are automatically calculated on the server using store shipping profiles and product variants.",
     collection: "orders",
     scopes: ORDER_CREATE_SCOPES,
     bodyFields: [
@@ -571,7 +571,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         name: "invoiceData",
         type: "object",
         required: true,
-        desc: "Invoice payload with billItems array containing productId, netQuantity, and optional stockUnit.",
+        desc: "Invoice payload with billItems array containing productId, netQuantity, optional stockUnit, and variantId (required when the product has variants). Exact pricing is always used (no roundup).",
       },
       {
         name: "couponCode",
@@ -609,6 +609,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
             productId: "YOUR_PRODUCT_UUID",
             netQuantity: 2,
             stockUnit: "pcs",
+            variantId: "YOUR_VARIANT_UUID",
           },
         ],
       },

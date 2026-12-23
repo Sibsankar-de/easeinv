@@ -35,6 +35,9 @@ export interface BillItemDto {
     pricePerQuantity?: any;
   };
   productName: string;
+  variantId?: string | null;
+  variantTitle?: string | null;
+  variantOptions?: Record<string, string> | null;
   pricePerQuantity?: any;
   netQuantity: number;
   totalPrice: number;
@@ -87,6 +90,10 @@ export const toBillItemDto = (item: InvoiceItemWithProduct): BillItemDto => {
         }
       : undefined,
     productName: item.productName,
+    variantId: item.variantId ?? null,
+    variantTitle: item.variantTitle ?? null,
+    variantOptions:
+      (item.variantOptions as Record<string, string> | null) ?? null,
     pricePerQuantity: item.pricePerQty ? (item.pricePerQty as any) : undefined,
     netQuantity: item.netQuantity,
     totalPrice: item.totalPrice,

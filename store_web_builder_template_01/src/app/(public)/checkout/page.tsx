@@ -242,6 +242,7 @@ export default function CheckoutPage() {
           billItems: items.map((item) => ({
             productId: item.product.id,
             netQuantity: item.quantity,
+            ...(item.variant ? { variantId: item.variant.id } : {}),
           })),
           couponCode: formData.couponCode.trim() || null,
           note: formData.note.trim() || undefined,

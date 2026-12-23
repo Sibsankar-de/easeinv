@@ -121,8 +121,9 @@ model ProductVariant {
   updatedAt DateTime @updatedAt
 
   // Relations
-  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
-  image   GalleryImage? @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  image        GalleryImage? @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  invoiceItems InvoiceItem[]
 
   @@index([productId])
   @@map("product_variants")

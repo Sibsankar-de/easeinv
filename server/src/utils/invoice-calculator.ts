@@ -4,6 +4,9 @@ import { InvoiceCreateUpdateDto } from "../schemas/invoice.schema";
 
 export interface CalculatedInvoiceItem {
   productId: string;
+  variantId?: string | null;
+  variantTitle?: string | null;
+  variantOptions?: Record<string, string> | null;
   netQuantity: number;
   pricePerQuantity?: PricePerQuantityType;
   totalPrice: number;
