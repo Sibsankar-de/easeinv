@@ -78,6 +78,8 @@ export type ProductDto = {
   barcodeType?: BarcodeType;
   shortDescription?: string | null;
   description?: string;
+  thumbnailUrl?: string | null;
+  price?: number;
   categories?: CategoryDto[];
   buyingPricePerQuantity: number;
   mrp?: number | null;

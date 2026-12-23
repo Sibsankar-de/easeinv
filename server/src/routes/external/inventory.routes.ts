@@ -1,7 +1,7 @@
 import { Router } from "express";
 import {
   getProducts,
-  getProductById,
+  getProductBySlug,
   getProductReviews,
   searchProducts,
   getCategories,
@@ -14,13 +14,12 @@ import {
 
 const router = Router();
 
-// Search (must precede parameterized :productId routes)
+// Search (must precede parameterized :slug route)
 router.get(
   "/products/search",
   verifyApiKeyScope(INVENTORY_READ_SCOPES),
   searchProducts,
 );
-router.get("/search", verifyApiKeyScope(INVENTORY_READ_SCOPES), searchProducts);
 
 // Category routes
 router.get(
@@ -35,26 +34,15 @@ router.get(
   verifyApiKeyScope(INVENTORY_READ_SCOPES),
   getProductReviews,
 );
-router.get(
-  "/:productId/reviews",
-  verifyApiKeyScope(INVENTORY_READ_SCOPES),
-  getProductReviews,
-);
 
-// Products by ID
+// Products by slug or UUID
 router.get(
-  "/products/:productId",
+  "/products/:slug",
   verifyApiKeyScope(INVENTORY_READ_SCOPES),
-  getProductById,
-);
-router.get(
-  "/:productId",
-  verifyApiKeyScope(INVENTORY_READ_SCOPES),
-  getProductById,
+  getProductBySlug,
 );
 
 // Products list
 router.get("/products", verifyApiKeyScope(INVENTORY_READ_SCOPES), getProducts);
-router.get("/", verifyApiKeyScope(INVENTORY_READ_SCOPES), getProducts);
 
 export default router;

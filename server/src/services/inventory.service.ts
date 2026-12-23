@@ -16,9 +16,11 @@ import {
 } from "../schemas/product.schema";
 
 import {
+  productSummaryInclude,
   toProductDto,
   toProductSummaryDto,
 } from "../dto/product.dto";
+import { uuidSchema } from "../schemas/base.schema";
 import {
   prismaTransaction,
   TransactionClient,
@@ -69,11 +71,7 @@ export const getProducts = async (params: {
     where,
     { [sortBy]: sortOrder },
     { page, limit },
-    {
-      categories: {
-        include: { category: true },
-      },
-    },
+    productSummaryInclude,
   );
 
   return {
@@ -609,40 +607,79 @@ export const getProductImages = async (
   });
 };
 
+const productDetailInclude = {
+  categories: {
+    include: {
+      category: true,
+    },
+  },
+  images: {
+    include: {
+      image: true,
+    },
+  },
+  variants: {
+    orderBy: { sortOrder: "asc" as const },
+    include: {
+      image: true,
+    },
+  },
+  shippingProfiles: {
+    include: {
+      shippingProfile: true,
+    },
+  },
+};
+
 export const getPopulatedProductById = async (
   productId: string,
   tx: TransactionClient = prisma,
 ) => {
   const product = await tx.product.findUnique({
     where: { id: productId },
-    include: {
-      categories: {
-        include: {
-          category: true,
-        },
-      },
-      images: {
-        include: {
-          image: true,
-        },
-      },
-      variants: {
-        orderBy: { sortOrder: "asc" },
-        include: {
-          image: true,
-        },
-      },
-      shippingProfiles: {
-        include: {
-          shippingProfile: true,
-        },
-      },
-    },
+    include: productDetailInclude,
   });
 
   if (!product) {
     throw new ApiError(StatusCodes.NOT_FOUND, "Product not found");
   }
+  const categories = product.categories.map((pc) => pc.category);
+
+  return toProductDto(
+    product,
+    categories,
+    product.images,
+    product.variants,
+    product.shippingProfiles,
+  );
+};
+
+export const getPopulatedProductBySlugOrId = async (
+  identifier: string,
+  storeId?: string,
+  tx: TransactionClient = prisma,
+) => {
+  const storeFilter = storeId ? { storeId } : {};
+  const isUuid = uuidSchema.safeParse(identifier).success;
+
+  let product = isUuid
+    ? await tx.product.findFirst({
+        where: { id: identifier, ...storeFilter },
+        include: productDetailInclude,
+      })
+    : null;
+
+  if (!product) {
+    product = await tx.product.findFirst({
+      where: { slug: identifier, ...storeFilter },
+      include: productDetailInclude,
+    });
+  }
+
+  if (!product) {
+    throw new ApiError(StatusCodes.NOT_FOUND, "Product not found");
+  }
+
   const categories = product.categories.map((pc) => pc.category);
 
   return toProductDto(
@@ -706,11 +743,7 @@ export const searchProducts = async (storeId: string, query: string) => {
       ],
     },
     take: 10,
-    include: {
-      categories: {
-        include: { category: true },
-      },
-    },
+    include: productSummaryInclude,
   });
 
   // Apply search score sorting in-memory

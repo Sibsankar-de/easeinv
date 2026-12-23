@@ -225,7 +225,7 @@ async function ProductDetailContent({ params }: ProductPageProps) {
           </Tabs>
         </div>
 
-        {/* Customer Reviews Section (from GET /api/v1/products/:productId/reviews) */}
+        {/* Customer Reviews Section (from GET /api/v1/inventory/products/:productId/reviews) */}
         <div
           id="reviews"
           className="mt-16 sm:mt-24 pt-12 border-t border-border/70 scroll-mt-24"

@@ -7,7 +7,6 @@ import {
 } from "@/store/features/inventorySlice";
 import { ProductDto } from "@/types/dto/productDto";
 import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
-import { calculatePrice } from "@/utils/price-calculator";
 import { convertUnit } from "@/utils/conversion";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { useEffect, useRef, useState } from "react";
@@ -111,14 +110,8 @@ export function ProductSearchInput({
             <div className="font-normal text-right">
               <p className="text-success text-sm">
                 {currencySymbol}
-                {
-                  calculatePrice(1, p.pricePerQuantity, {
-                    baseUnit: p.stockUnit,
-                    selectedUnit: p.stockUnit,
-                    unitGroups: p.unitGroups ?? [],
-                  }).price
-                }{" "}
-                / {convertUnit(p.stockUnit, storeSettings.customUnits)}
+                {p.price ?? 0} /{" "}
+                {convertUnit(p.stockUnit, storeSettings.customUnits)}
               </p>
               <p className="text-sm">
                 {p.totalStock}{" "}

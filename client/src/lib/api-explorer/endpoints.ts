@@ -33,7 +33,7 @@ export interface ApiResponseSpec {
 export interface ApiEndpoint {
   id: string;
   method: HttpMethod;
-  /** Full server path e.g. /api/v1/products/:productId */
+  /** Full server path e.g. /api/v1/inventory/products/:slug */
   path: string;
   name: string;
   description: string;
@@ -66,10 +66,10 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   {
     id: "list-products",
     method: "GET",
-    path: "/api/v1/products",
+    path: "/api/v1/inventory/products",
     name: "List Products",
     description:
-      "Retrieve a paginated list of products in your store's inventory, including each product's averageRating and reviewCount. Supports pagination, sorting, and optional filtering by category.",
+      "Retrieve a paginated list of product summaries in your store's inventory, including thumbnailUrl, calculated single-qty base-unit price, averageRating, and reviewCount. Supports pagination, sorting, and optional filtering by category.",
     collection: "products",
     scopes: PRODUCT_READ_SCOPES,
     params: [
@@ -120,18 +120,18 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   {
     id: "get-product",
     method: "GET",
-    path: "/api/v1/products/:productId",
+    path: "/api/v1/inventory/products/:slug",
     name: "Get Product",
     description:
-      "Retrieve full details of a single product by its ID, including its overall averageRating (out of 5) and reviewCount.",
+      "Retrieve full details of a single product by its slug or UUID. If the parameter is a valid UUID, it looks up by ID first (falling back to slug); otherwise it looks up by slug. Includes overall averageRating (out of 5) and reviewCount.",
     collection: "products",
     scopes: PRODUCT_READ_SCOPES,
     params: [
       {
-        name: "productId",
+        name: "slug",
         type: "string",
         required: true,
-        desc: "The unique ID of the product.",
+        desc: "The product slug or unique UUID.",
         in: "path",
       },
     ],
@@ -139,7 +139,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   {
     id: "list-product-reviews",
     method: "GET",
-    path: "/api/v1/products/:productId/reviews",
+    path: "/api/v1/inventory/products/:productId/reviews",
     name: "List Product Reviews",
     description:
       "Retrieve paginated verified customer reviews for a product along with its overall rating summary and 1-to-5 star breakdown.",

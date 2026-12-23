@@ -93,6 +93,8 @@ export interface EaseinvProductSummaryDTO {
   slug: string | null;
   sku: string;
   shortDescription: string | null;
+  thumbnailUrl: string | null;
+  price: number;
   buyingPricePerQuantity: number;
   mrp: number | null;
   totalStock: number;

@@ -23,6 +23,7 @@ import {
 } from "../converters/product.converter";
 
 import { CategoryDto, toCategoryDto } from "./category.dto";
+import { calculatePrice } from "../utils/price-calculator";
 
 export interface ProductImageDto {
   id: string;
@@ -97,12 +98,23 @@ export interface ProductResponseDto {
   updatedAt: Date;
 }
 
+export const productSummaryInclude = {
+  categories: {
+    include: { category: true },
+  },
+  thumbnailImage: {
+    select: { url: true },
+  },
+} as const;
+
 export interface ProductSummaryResponseDto {
   id: string;
   name: string;
   slug: string | null;
   sku: string;
   shortDescription: string | null;
+  thumbnailUrl: string | null;
+  price: number;
   buyingPricePerQuantity: number;
   mrp: number | null;
   totalStock: number;
@@ -188,23 +200,36 @@ export const toProductDto = (
   };
 };
 
+type ProductSummaryInput = Product & {
+  categories?: (ProductCategory & { category: Category })[];
+  thumbnailImage?: Pick<GalleryImage, "url"> | null;
+};
+
 export const toProductSummaryDto = (
-  product: Product & {
-    categories?: (ProductCategory & { category: Category })[];
-  },
+  product: ProductSummaryInput,
 ): ProductSummaryResponseDto => {
+  const pricePerQuantity =
+    (product.pricePerQuantity as PricePerQuantityDto[]) ?? [];
+  const unitGroups = (product.unitGroups as UnitGroupDto[]) ?? [];
+
   return {
     id: product.id,
     name: product.name,
     slug: product.slug ?? null,
     sku: product.sku,
     shortDescription: product.shortDescription ?? null,
+    thumbnailUrl: product.thumbnailImage?.url ?? null,
+    price: calculatePrice(1, pricePerQuantity, {
+      baseUnit: product.stockUnit,
+      selectedUnit: product.stockUnit,
+      unitGroups,
+    }).price,
     buyingPricePerQuantity: product.buyingPricePerQuantity,
     mrp: product.mrp,
     totalStock: product.totalStock,
     stockUnit: product.stockUnit,
-    pricePerQuantity: (product.pricePerQuantity as PricePerQuantityDto[]) ?? [],
-    unitGroups: (product.unitGroups as UnitGroupDto[]) ?? [],
+    pricePerQuantity,
+    unitGroups,
     stockStatus: product.stockStatus,
     averageRating: product.averageRating,
     reviewCount: product.reviewCount,
@@ -217,17 +242,13 @@ export const toProductSummaryDto = (
 };
 
 export const toProductSummaryListDto = (
-  products: (Product & {
-    categories?: (ProductCategory & { category: Category })[];
-  })[],
+  products: ProductSummaryInput[],
 ): ProductSummaryResponseDto[] => {
   return products.map(toProductSummaryDto);
 };
 
 export const toPaginatedProductsDto = (paginatedResult: {
-  docs: (Product & {
-    categories?: (ProductCategory & { category: Category })[];
-  })[];
+  docs: ProductSummaryInput[];
   totalDocs: number;
   limit: number;
   totalPages: number;

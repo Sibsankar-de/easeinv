@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { internalCorsMiddleware } from "../../middlewares/cors.middleware";
 import { verifyAuth } from "../../middlewares/auth.middleware";
 import { verifyAdmin } from "../../middlewares/verifyAdmin.middleware";
 import {
@@ -8,7 +9,7 @@ import {
 
 const router = Router();
 
-router.use(verifyAuth, verifyAdmin);
+router.use(internalCorsMiddleware, verifyAuth, verifyAdmin);
 
 router.post("/es/reindex/products", reindexProducts);
 router.post("/es/reindex/customers", reindexCustomers);

@@ -100,17 +100,17 @@ Paginated list endpoints return the following structure inside `response.data`:
 }
 ```
 
-### Mount Path Aliases
+### Canonical Inventory Paths
 
-Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory router. Use `/api/v1/products` as the canonical path.
+All inventory, product, category, and review endpoints are mounted under `/api/v1/inventory`:
 
-| Canonical Path | Alias |
+| Endpoint | Purpose |
 | --- | --- |
-| `GET /api/v1/products` | `GET /api/v1/inventory`, `GET /api/v1/inventory/products` |
-| `GET /api/v1/products/search` | `GET /api/v1/inventory/search`, `GET /api/v1/inventory/products/search` |
-| `GET /api/v1/products/categories` | `GET /api/v1/inventory/categories` |
-| `GET /api/v1/products/:productId` | `GET /api/v1/inventory/:productId`, `GET /api/v1/inventory/products/:productId` |
-| `GET /api/v1/products/:productId/reviews` | `GET /api/v1/inventory/:productId/reviews`, `GET /api/v1/inventory/products/:productId/reviews` |
+| `GET /api/v1/inventory/products` | List products (paginated summaries) |
+| `GET /api/v1/inventory/products/search` | Search products (up to 10 summaries) |
+| `GET /api/v1/inventory/products/:slug` | Get full product details by slug or UUID |
+| `GET /api/v1/inventory/products/:productId/reviews` | Get paginated product reviews and summary |
+| `GET /api/v1/inventory/categories` | List store categories |
 
 ---
 
@@ -118,7 +118,7 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
 
 ### 1. List Products
 
-- **Endpoint**: `GET /api/v1/products`
+- **Endpoint**: `GET /api/v1/inventory/products`
 - **Scope**: `product:read` (or `admin`)
 - **When to use**: Populating storefront catalogs, homepage featured grids, category listing pages, and paginated product tables.
 - **What it does**: Returns a paginated list of product **summaries** belonging to the API key's store, optionally filtered by search text and category ID.
@@ -149,6 +149,8 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
         "slug": "wireless-studio-headphones",
         "sku": "WSH-001",
         "shortDescription": "Neutral studio sound signature.",
+        "thumbnailUrl": "https://res.cloudinary.com/.../headphones.jpg",
+        "price": 199,
         "buyingPricePerQuantity": 120,
         "mrp": 249,
         "totalStock": 34,
@@ -185,15 +187,15 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
 }
 ```
 
-> **Important**: Summary items do **NOT** include `images`, `variants`, `variantOptions`, `description`, `seo`, or `deliverToAllLocations`. When rendering product cards with images/variants or full product pages, call `GET /api/v1/products/:productId` to fetch the full DTO.
+> **Important**: Summary items include `thumbnailUrl` and calculated single-quantity base-unit `price` (computed server-side from `pricePerQuantity` and `unitGroups` for `stockUnit`). They do **NOT** include `images`, `variants`, `variantOptions`, `description`, `seo`, or `deliverToAllLocations` — call `GET /api/v1/inventory/products/:slug` for full product details.
 >
-> **Important Pricing Note**: Never display `buyingPricePerQuantity` (cost price) as the customer selling price! Compute customer unit price from `pricePerQuantity[0]` (`price / quantity`), falling back to `mrp`.
+> **Important Pricing Note**: Always display `price` (or variant `price` on detail pages) as the customer selling price. Never display `buyingPricePerQuantity` (cost price).
 
 ---
 
 ### 2. Search Products
 
-- **Endpoint**: `GET /api/v1/products/search`
+- **Endpoint**: `GET /api/v1/inventory/products/search`
 - **Scope**: `product:read` (or `admin`)
 - **When to use**: Autocomplete search bars, instant header search, SKU/GTIN lookup.
 - **What it does**: Searches up to **10** products by `name`, `sku`, or `gtin` (case-insensitive) and sorts results in-memory by relevance score (`gtin` prefix +100, `sku` prefix +50, `name` match +10).
@@ -218,6 +220,8 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
       "slug": "wireless-studio-headphones",
       "sku": "WSH-001",
       "shortDescription": "Neutral studio sound signature.",
+      "thumbnailUrl": "https://res.cloudinary.com/.../headphones.jpg",
+      "price": 199,
       "buyingPricePerQuantity": 120,
       "mrp": 249,
       "totalStock": 34,
@@ -241,18 +245,18 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
 
 ---
 
-### 3. Get Product by ID
+### 3. Get Product by Slug or ID
 
-- **Endpoint**: `GET /api/v1/products/:productId`
+- **Endpoint**: `GET /api/v1/inventory/products/:slug`
 - **Scope**: `product:read` (or `admin`)
-- **When to use**: Product detail pages, hydrating product cards with images and variants, checking `deliverToAllLocations` and `shippingProfiles`.
-- **What it does**: Returns the full populated `ProductResponseDto` for a product belonging to the API key's store.
+- **When to use**: Product detail pages (by URL slug or UUID), loading full galleries, variants, rich description, SEO metadata, `deliverToAllLocations`, and `shippingProfiles`.
+- **What it does**: Returns the full populated `ProductResponseDto` for a product belonging to the API key's store. If `:slug` is a valid UUID, it looks up by `id` first and falls back to `slug`; otherwise it looks up directly by `slug`.
 
 #### Path Parameters
 
 | Param | Type | Description |
 | --- | --- | --- |
-| `productId` | string (UUID) | Product UUID (note: slug lookup is **not** currently supported by the endpoint) |
+| `slug` | string | Product URL slug or product UUID (UUID lookup falls back to slug) |
 
 #### Response (`200 OK`)
 
@@ -359,7 +363,7 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
 
 ### List Categories
 
-- **Endpoint**: `GET /api/v1/products/categories` (alias: `GET /api/v1/inventory/categories`)
+- **Endpoint**: `GET /api/v1/inventory/categories`
 - **Scope**: `category:read` (or `admin`)
 - **When to use**: Header navigation menus, homepage category showcase, category filter bars.
 - **What it does**: Returns all categories belonging to the store.
@@ -391,7 +395,7 @@ Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory r
 
 ### Get Product Reviews
 
-- **Endpoint**: `GET /api/v1/products/:productId/reviews`
+- **Endpoint**: `GET /api/v1/inventory/products/:productId/reviews`
 - **Scope**: `product:read` (or `admin`)
 - **When to use**: Displaying verified customer reviews and rating breakdown histogram on product detail pages.
 - **What it does**: Returns a rating `summary` plus paginated verified reviews for the specified product.
@@ -925,8 +929,7 @@ Same `OrderResponseDto` structure as `POST /api/v1/orders`.
 Do **NOT** invent or call endpoints for the following — they do not currently exist in `/api/v1/*`:
 
 - Store configuration/branding/settings endpoint (no `GET /api/v1/store/config`)
-- Product lookup by `slug` (only UUID `:productId` is supported)
-- Product list items do not include thumbnail `imageUrl`, `description`, or `variants` (must hydrate via `GET /api/v1/products/:productId`)
+- Product list items do not include `images`, `description`, or `variants` (only `thumbnailUrl` and calculated `price`; call `GET /api/v1/inventory/products/:slug` for full details)
 - Category metadata (`slug`, `description`, `imageUrl`, `productCount`)
 - Coupon pre-validation endpoint (coupons are only validated when calling `POST /api/v1/orders`)
 - Customer profile update / saved addresses CRUD

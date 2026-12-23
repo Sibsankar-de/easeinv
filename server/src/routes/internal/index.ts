@@ -1,6 +1,5 @@
 import { Router } from "express";
-import cors from "cors";
-import { env } from "../../configs/env";
+import { internalCorsMiddleware } from "../../middlewares/cors.middleware";
 import userRoutes from "./user.routes";
 import storeRoutes from "./store.routes";
 import productRoutes from "./product.routes";
@@ -15,7 +14,6 @@ import apiKeyRoutes from "./apiKey.routes";
 import notificationRoutes from "./notification.routes";
 import webhookRoutes from "./webhook.routes";
 import customerQueryRoutes from "./customerQuery.routes";
-import adminApiRoutes from "../admin/adminApi.routes";
 import couponRoutes from "./coupon.routes";
 import orderRoutes from "./order.routes";
 import shippingRoutes from "./shipping.routes";
@@ -23,13 +21,7 @@ import reviewRoutes from "./review.routes";
 
 const router = Router();
 
-const origins = env.CORS_ORIGIN.split(",");
-router.use(
-  cors({
-    origin: origins,
-    credentials: true,
-  }),
-);
+router.use(internalCorsMiddleware);
 
 router.use("/users", userRoutes);
 router.use("/stores", storeRoutes);
@@ -50,6 +42,5 @@ router.use("/notifications", notificationRoutes);
 router.use("/webhooks", webhookRoutes);
 router.use("/customer-queries", customerQueryRoutes);
 router.use("/contact", customerQueryRoutes);
-router.use("/admin", adminApiRoutes);
 
 export default router;

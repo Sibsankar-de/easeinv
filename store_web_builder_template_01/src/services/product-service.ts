@@ -32,6 +32,42 @@ function mapCategory(category: EaseinvCategoryDTO): ProductCategoryDTO {
   };
 }
 
+function mapProductSummary(product: EaseinvProductSummaryDTO): ProductDTO {
+  const compareAtPrice =
+    product.mrp && product.mrp > product.price ? product.mrp : null;
+
+  return {
+    id: product.id,
+    storeId: "",
+    title: product.name,
+    slug: product.slug || product.id,
+    description: product.shortDescription ?? "",
+    shortDescription: product.shortDescription ?? undefined,
+    price: product.price,
+    compareAtPrice,
+    sku: product.sku,
+    stockQuantity: Math.max(product.totalStock, 0),
+    isAvailable: product.stockStatus !== "OUT_OF_STOCK",
+    isFeatured: false,
+    categories: (product.categories ?? []).map(mapCategory),
+    tags: [],
+    images: [
+      {
+        id: `thumbnail-${product.id}`,
+        url: product.thumbnailUrl || "/file.svg",
+        altText: product.name,
+        isPrimary: true,
+        sortOrder: 1,
+      },
+    ],
+    variants: [],
+    averageRating: product.reviewCount > 0 ? product.averageRating : undefined,
+    totalReviews: product.reviewCount,
+    createdAt: product.createdAt,
+    updatedAt: product.createdAt,
+  };
+}
+
 function mapProductDetail(product: EaseinvProductDetailDTO): ProductDTO {
   const sellingPrice = resolveSellingPrice(product);
   const compareAtPrice =
@@ -121,7 +157,7 @@ export const getProductById = cache(
 
     try {
       const detail = await easeinvFetch<EaseinvProductDetailDTO>(
-        `/api/v1/products/${encodeURIComponent(productId)}`,
+        `/api/v1/inventory/products/${encodeURIComponent(productId)}`,
         { next: { revalidate: 60, tags: [`product-${productId}`] } }
       );
       return mapProductDetail(detail);
@@ -139,7 +175,7 @@ export const getRawProductById = cache(
 
     try {
       return await easeinvFetch<EaseinvProductDetailDTO>(
-        `/api/v1/products/${encodeURIComponent(productId)}`,
+        `/api/v1/inventory/products/${encodeURIComponent(productId)}`,
         { next: { revalidate: 60, tags: [`product-${productId}`] } }
       );
     } catch {
@@ -176,7 +212,7 @@ export const getProducts = cache(
 
     const paginated = await easeinvFetch<
       EaseinvPaginatedResult<EaseinvProductSummaryDTO>
-    >("/api/v1/products", {
+    >("/api/v1/inventory/products", {
       query: {
         page,
         limit,
@@ -188,13 +224,7 @@ export const getProducts = cache(
       next: { revalidate: 60, tags: ["products"] },
     });
 
-    // External list endpoint returns summaries without images/variants/description,
-    // so hydrate each item via GET /api/v1/products/:productId.
-    const hydrated = await Promise.all(
-      paginated.docs.map((summary) => getProductById(summary.id))
-    );
-
-    const items = hydrated.filter((item): item is ProductDTO => item !== null);
+    const items = paginated.docs.map(mapProductSummary);
 
     return {
       items,
@@ -213,44 +243,32 @@ export const searchProducts = cache(
     }
 
     const summaries = await easeinvFetch<EaseinvProductSummaryDTO[]>(
-      "/api/v1/products/search",
+      "/api/v1/inventory/products/search",
       {
         query: { query: query.trim() },
         cache: "no-store",
       }
     );
 
-    const hydrated = await Promise.all(
-      summaries.map((summary) => getProductById(summary.id))
-    );
-
-    return hydrated.filter((item): item is ProductDTO => item !== null);
+    return summaries.map(mapProductSummary);
   }
 );
 
 export const getProductBySlug = cache(
   async (slugOrId: string): Promise<ProductDTO | null> => {
-    if (!hasEaseinvConfig()) {
+    if (!hasEaseinvConfig() || !slugOrId.trim()) {
       return null;
     }
 
-    if (isUuid(slugOrId)) {
-      return getProductById(slugOrId);
-    }
-
-    const paginated = await easeinvFetch<
-      EaseinvPaginatedResult<EaseinvProductSummaryDTO>
-    >("/api/v1/products", {
-      query: { page: 1, limit: 100 },
-      next: { revalidate: 60, tags: ["products"] },
-    });
-
-    const match = paginated.docs.find((item) => item.slug === slugOrId);
-    if (!match) {
+    try {
+      const detail = await easeinvFetch<EaseinvProductDetailDTO>(
+        `/api/v1/inventory/products/${encodeURIComponent(slugOrId.trim())}`,
+        { next: { revalidate: 60, tags: [`product-${slugOrId.trim()}`] } }
+      );
+      return mapProductDetail(detail);
+    } catch {
       return null;
     }
-
-    return getProductById(match.id);
   }
 );
 
@@ -290,7 +308,7 @@ export const getCategories = cache(async (): Promise<ProductCategoryDTO[]> => {
 
   try {
     const categories = await easeinvFetch<EaseinvCategoryDTO[]>(
-      "/api/v1/products/categories",
+      "/api/v1/inventory/categories",
       { next: { revalidate: 300, tags: ["categories"] } }
     );
     return categories.map(mapCategory);
@@ -345,7 +363,7 @@ export const getProductReviews = cache(
 
     try {
       const response = await easeinvFetch<EaseinvProductReviewsResponseDTO>(
-        `/api/v1/products/${encodeURIComponent(productId)}/reviews`,
+        `/api/v1/inventory/products/${encodeURIComponent(productId)}/reviews`,
         {
           query: {
             page: options?.page ?? 1,

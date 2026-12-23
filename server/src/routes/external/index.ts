@@ -11,7 +11,6 @@ router.use(verifyApiKey);
 router.use(externalCorsMiddleware);
 
 router.use("/inventory", inventoryRoutes);
-router.use("/products", inventoryRoutes);
 router.use("/customers", customerRoutes);
 router.use("/orders", orderRoutes);
 

@@ -503,7 +503,7 @@ class TestGetApiDocsTool(unittest.IsolatedAsyncioTestCase):
     async def test_returns_full_doc(self) -> None:
         out = await self.tool()
         self.assertIsInstance(out.result, str)
-        self.assertIn("/api/v1/products", out.result)
+        self.assertIn("/api/v1/inventory/products", out.result)
         self.assertIn("/api/v1/customers/authenticate", out.result)
         self.assertIn("/api/v1/orders", out.result)
         self.assertIn("https://api.easeinv.app", out.result)

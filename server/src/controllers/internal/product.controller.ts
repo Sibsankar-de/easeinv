@@ -73,9 +73,15 @@ export const updateProduct = asyncHandler(
 
 export const getProductById = asyncHandler(
   async (req: Request, res: Response) => {
-    const { productId } = req.params as { productId: string };
+    const { storeId, productId } = req.params as {
+      storeId: string;
+      productId: string;
+    };
 
-    const product = await inventoryService.getPopulatedProductById(productId);
+    const product = await inventoryService.getPopulatedProductBySlugOrId(
+      productId,
+      storeId,
+    );
 
     return res
       .status(StatusCodes.OK)

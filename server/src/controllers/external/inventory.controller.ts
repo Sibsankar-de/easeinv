@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiResponse } from "../../utils/apiResponseHandler";
-import { ApiError } from "../../utils/apiErrorHandler";
 import { StatusCodes } from "http-status-codes";
 import * as inventoryService from "../../services/inventory.service";
 import * as categoryService from "../../services/category.service";
@@ -34,16 +33,15 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
     .json(new ApiResponse(StatusCodes.OK, productList, "Products fetched"));
 });
 
-export const getProductById = asyncHandler(
+export const getProductBySlug = asyncHandler(
   async (req: Request, res: Response) => {
     const storeId = req.store!.id;
-    const { productId } = req.params as { productId: string };
+    const { slug } = req.params as { slug: string };
 
-    const product = await inventoryService.getPopulatedProductById(productId);
-
-    if (product.storeId !== storeId) {
-      throw new ApiError(StatusCodes.NOT_FOUND, "Product not found");
-    }
+    const product = await inventoryService.getPopulatedProductBySlugOrId(
+      slug,
+      storeId,
+    );
 
     return res
       .status(StatusCodes.OK)
