@@ -96,6 +96,7 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 
 ### Prompt Assets (`src/prompt/`)
 - `agent-guidelines.md`: Shared behavioral guidelines injected into every agent node's context. Covers role boundaries, task completion criteria, output format constraints, error handling, and safety rules.
+- `api-docs.md`: External Easeinv storefront API usage guide (`/api/v1/*`) covering authentication, scopes, response envelopes, request/response DTOs, and BFF security rules. Loaded on demand via the `get_api_docs` tool instead of being injected into every system prompt.
 - `agent-instruction.md`: Common base instruction prompt for all node agent workers defining execution loop, scope adherence, context ingestion, assigned skill injection (`{skill_name}`, `{skill_instructions}`), and output contracts.
 - `agent-human.md`: Human message template for node agent workers specifying stage details, assigned work context, input contexts from prior stages, and overall store objective.
 - `planner-system.md`: Master workflow planner system prompt loaded via `PromptLoader`, embedding linear planning rules, skill assignment rules (`uiux_designer` vs `web_developer`), and store context sections (`design.md`, `changelog.md`, `architecture.md`, and `agent-guidelines.md`).
@@ -255,7 +256,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
 
 ### Tool Registry & Tool Abstraction Layer
 - **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager`, resolving `store_id` from bound instance state or the async `ContextVar` execution context (`set_current_store_id`/`store_execution_context`) so `store_id` is never exposed as an LLM tool parameter, and enforcing working-directory-relative path validation.
-- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`).
+- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`, `get_api_docs`).
 - **Registry:** `src/mcp/registry.py` defines `TOOLS_MAP` mapping each `ToolName` to its tool implementation, tool lookup utilities, and `register_tools(...)` to expose tools via FastMCP.
 - **Implementations:**
   - `src/tools/web_search.py`: `WebSearchTool` uses Exa API client to search the web.
@@ -270,6 +271,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
   - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
   - `src/tools/execute_python.py`: `ExecutePythonTool` executes inline Python 3.12 `code` directly inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/get_api_docs.py`: `GetApiDocsTool` returns the full `src/prompt/api-docs.md` on demand via `PromptLoader`.
   - `src/tools/git.py`: `GitTool` registers reusable git actions (`status`, `diff`, `collect_changes`, `add`, `commit`) for internal codebase orchestration (`VerificationManager`, `ResultManager`) without exposing git commit capabilities to agent workers via MCP.
 
 ---
@@ -334,6 +336,7 @@ web_builder/
 │   │   ├── agent-guidelines.md    # Common behavioral guidelines for all agent nodes
 │   │   ├── agent-human.md         # Stage human prompt template for node agent workers
 │   │   ├── agent-instruction.md   # Common base instruction prompt for node agent workers
+│   │   ├── api-docs.md            # External storefront API usage documentation (/api/v1/*)
 │   │   ├── loader.py              # PromptLoader utility
 │   │   ├── planner-human.md       # Human message template
 │   │   └── planner-system.md      # Planner system prompt
@@ -352,6 +355,7 @@ web_builder/
 │   │   ├── create_zip.py          # CreateZipTool zip compression implementation
 │   │   ├── enums.py               # ToolName Enum definition
 │   │   ├── execute_python.py      # ExecutePythonTool inline Python 3.12 execution
+│   │   ├── get_api_docs.py        # GetApiDocsTool on-demand external API docs reader
 │   │   ├── get_dir_tree.py        # GetDirTreeTool directory tree via tree command
 │   │   ├── read_file.py           # ReadFileTool file reading
 │   │   ├── remove_file.py         # RemoveFileTool file/directory removal

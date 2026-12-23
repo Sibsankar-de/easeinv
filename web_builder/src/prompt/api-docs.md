@@ -1,0 +1,937 @@
+# Easeinv External Storefront API Usage Guide
+
+This document describes the **external** REST APIs exposed by the Easeinv backend (`server/`) for storefronts built in `web_builder`.
+
+> **CRITICAL**: Only use the `/api/v1/*` endpoints documented below.
+
+---
+
+## Section: overview
+
+### Base URL & Environment Variables
+
+Configure both variables strictly on the **server side** (never prefix with `NEXT_PUBLIC_`, never expose them in client components or browser bundles):
+
+| Variable | Required | Example | Purpose |
+| --- | --- | --- | --- |
+| `EASEINV_API_URL` | Yes | `https://api.easeinv.app` | Base origin of the Easeinv API server (without trailing slash or `/api/v1`). |
+| `STORE_API_KEY` | Yes | `ek_live_...` | Store-scoped API key sent in request headers. |
+
+### Authentication
+
+Every external endpoint requires a valid, `ACTIVE`, non-expired API key belonging to an active store. Send the key using **either** header:
+
+```http
+Authorization: Bearer <STORE_API_KEY>
+```
+
+or:
+
+```http
+x-api-key: <STORE_API_KEY>
+```
+
+#### API Key Scopes
+
+| Scope | Grants Access To |
+| --- | --- |
+| `product:read` | List products, search products, get product details, get product reviews |
+| `category:read` | List store categories |
+| `customer:auth` | Initiate customer login, verify customer session, revoke customer session |
+| `order:read` | List/search orders, get order details, calculate shipping, check deliverability |
+| `order:create` | Create new orders |
+| `admin` | Wildcard scope granting access to all external endpoints |
+
+### CORS & Security (BFF Pattern)
+
+- Requests **without** an `Origin` header (server-to-server calls from Next.js Server Components, Route Handlers, or Server Actions) are always allowed.
+- Requests **with** an `Origin` header (direct browser requests) are **blocked** unless the API key has `allowClientRequest: true` **and** the origin is listed in `whitelistedOrigins`.
+- **Mandatory Pattern**: Always call Easeinv external APIs from the Next.js server layer (`src/services/*.ts`, `src/app/api/**/route.ts`, or Server Actions) and expose only safe storefront endpoints to the browser. Never expose `STORE_API_KEY` to client code.
+
+### Response Envelopes
+
+> **Pay close attention to exact field casing and spelling!** Success and error envelopes intentionally differ in the server implementation.
+
+#### Success Envelope (`ApiResponse`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {},
+  "messege": "Products fetched",
+  "success": true
+}
+```
+
+- `statuscode` — lowercase `c`
+- `messege` — spelled `messege` (with `e`, not `message`)
+- `data` — endpoint-specific payload
+- `success` — `true` for status codes `< 400`
+
+#### Error Envelope (`errorMiddleware`)
+
+```json
+{
+  "statusCode": 400,
+  "success": false,
+  "message": "Invalid API key",
+  "errors": []
+}
+```
+
+- `statusCode` — camelCase
+- `message` — standard spelling
+- `success` — `false`
+- `errors` — array of validation/detail objects (may be empty)
+
+#### Standard Paginated Payload
+
+Paginated list endpoints return the following structure inside `response.data`:
+
+```json
+{
+  "docs": [],
+  "totalDocs": 0,
+  "limit": 20,
+  "page": 1,
+  "totalPages": 0,
+  "hasNextPage": false,
+  "hasPrevPage": false
+}
+```
+
+### Mount Path Aliases
+
+Both `/api/v1/products` and `/api/v1/inventory` mount the exact same inventory router. Use `/api/v1/products` as the canonical path.
+
+| Canonical Path | Alias |
+| --- | --- |
+| `GET /api/v1/products` | `GET /api/v1/inventory`, `GET /api/v1/inventory/products` |
+| `GET /api/v1/products/search` | `GET /api/v1/inventory/search`, `GET /api/v1/inventory/products/search` |
+| `GET /api/v1/products/categories` | `GET /api/v1/inventory/categories` |
+| `GET /api/v1/products/:productId` | `GET /api/v1/inventory/:productId`, `GET /api/v1/inventory/products/:productId` |
+| `GET /api/v1/products/:productId/reviews` | `GET /api/v1/inventory/:productId/reviews`, `GET /api/v1/inventory/products/:productId/reviews` |
+
+---
+
+## Section: products
+
+### 1. List Products
+
+- **Endpoint**: `GET /api/v1/products`
+- **Scope**: `product:read` (or `admin`)
+- **When to use**: Populating storefront catalogs, homepage featured grids, category listing pages, and paginated product tables.
+- **What it does**: Returns a paginated list of product **summaries** belonging to the API key's store, optionally filtered by search text and category ID.
+
+#### Query Parameters
+
+| Param | Type | Default | Description |
+| --- | --- | --- | --- |
+| `page` | number | `1` | 1-based page number |
+| `limit` | number | `20` | Items per page |
+| `query` | string | `""` | Case-insensitive match against `name`, `sku`, or `gtin` |
+| `sortBy` | string | `"createdAt"` | Product model field to sort by (e.g. `createdAt`, `name`, `mrp`, `averageRating`) |
+| `sortOrder` | `"asc" \| "desc"` | `"asc"` | Sort direction (`"desc"` or anything else treated as `"asc"`) |
+| `categoryId` | string (UUID) | — | Filter products assigned to this category |
+
+#### Response (`200 OK`)
+
+`data` is `PaginatedResult<ProductSummaryResponseDto>`:
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "docs": [
+      {
+        "id": "550e8400-e29b-41d4-a716-446655440000",
+        "name": "Wireless Studio Headphones",
+        "slug": "wireless-studio-headphones",
+        "sku": "WSH-001",
+        "shortDescription": "Neutral studio sound signature.",
+        "buyingPricePerQuantity": 120,
+        "mrp": 249,
+        "totalStock": 34,
+        "stockUnit": "pcs",
+        "pricePerQuantity": [
+          { "id": 1, "price": 199, "quantity": 1, "unit": "pcs", "profitMargin": 0 }
+        ],
+        "unitGroups": [],
+        "stockStatus": "AVAILABLE",
+        "averageRating": 4.8,
+        "reviewCount": 14,
+        "alertThreshold": 5,
+        "createdAt": "2026-01-15T10:00:00.000Z",
+        "categories": [
+          {
+            "id": "660e8400-e29b-41d4-a716-446655440001",
+            "storeId": "770e8400-e29b-41d4-a716-446655440002",
+            "name": "Electronics",
+            "createdAt": "2026-01-10T08:00:00.000Z",
+            "updatedAt": "2026-01-10T08:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "totalDocs": 1,
+    "limit": 20,
+    "page": 1,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPrevPage": false
+  },
+  "messege": "Products fetched",
+  "success": true
+}
+```
+
+> **Important**: Summary items do **NOT** include `images`, `variants`, `variantOptions`, `description`, `seo`, or `deliverToAllLocations`. When rendering product cards with images/variants or full product pages, call `GET /api/v1/products/:productId` to fetch the full DTO.
+>
+> **Important Pricing Note**: Never display `buyingPricePerQuantity` (cost price) as the customer selling price! Compute customer unit price from `pricePerQuantity[0]` (`price / quantity`), falling back to `mrp`.
+
+---
+
+### 2. Search Products
+
+- **Endpoint**: `GET /api/v1/products/search`
+- **Scope**: `product:read` (or `admin`)
+- **When to use**: Autocomplete search bars, instant header search, SKU/GTIN lookup.
+- **What it does**: Searches up to **10** products by `name`, `sku`, or `gtin` (case-insensitive) and sorts results in-memory by relevance score (`gtin` prefix +100, `sku` prefix +50, `name` match +10).
+
+#### Query Parameters
+
+| Param | Type | Default | Description |
+| --- | --- | --- | --- |
+| `query` | string | `""` | Search term (URL-encoded) |
+
+#### Response (`200 OK`)
+
+`data` is `ProductSummaryResponseDto[]` (NOT paginated):
+
+```json
+{
+  "statuscode": 200,
+  "data": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "name": "Wireless Studio Headphones",
+      "slug": "wireless-studio-headphones",
+      "sku": "WSH-001",
+      "shortDescription": "Neutral studio sound signature.",
+      "buyingPricePerQuantity": 120,
+      "mrp": 249,
+      "totalStock": 34,
+      "stockUnit": "pcs",
+      "pricePerQuantity": [
+        { "id": 1, "price": 199, "quantity": 1, "unit": "pcs", "profitMargin": 0 }
+      ],
+      "unitGroups": [],
+      "stockStatus": "AVAILABLE",
+      "averageRating": 4.8,
+      "reviewCount": 14,
+      "alertThreshold": 5,
+      "createdAt": "2026-01-15T10:00:00.000Z",
+      "categories": []
+    }
+  ],
+  "messege": "Products fetched",
+  "success": true
+}
+```
+
+---
+
+### 3. Get Product by ID
+
+- **Endpoint**: `GET /api/v1/products/:productId`
+- **Scope**: `product:read` (or `admin`)
+- **When to use**: Product detail pages, hydrating product cards with images and variants, checking `deliverToAllLocations` and `shippingProfiles`.
+- **What it does**: Returns the full populated `ProductResponseDto` for a product belonging to the API key's store.
+
+#### Path Parameters
+
+| Param | Type | Description |
+| --- | --- | --- |
+| `productId` | string (UUID) | Product UUID (note: slug lookup is **not** currently supported by the endpoint) |
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "userId": "110e8400-e29b-41d4-a716-446655440000",
+    "storeId": "770e8400-e29b-41d4-a716-446655440002",
+    "name": "Wireless Studio Headphones",
+    "slug": "wireless-studio-headphones",
+    "sku": "WSH-001",
+    "gtin": "01234567890128",
+    "barcodeType": "GTIN",
+    "shortDescription": "Neutral studio sound signature.",
+    "description": "<p>Full HTML or Markdown product description.</p>",
+    "thumbnailImageId": "880e8400-e29b-41d4-a716-446655440003",
+    "buyingPricePerQuantity": 120,
+    "mrp": 249,
+    "totalStock": 34,
+    "trackInventory": true,
+    "alertThreshold": 5,
+    "emailAlert": false,
+    "deliverToAllLocations": true,
+    "stockUnit": "pcs",
+    "stockStatus": "AVAILABLE",
+    "averageRating": 4.8,
+    "reviewCount": 14,
+    "unitGroups": [],
+    "pricePerQuantity": [
+      { "id": 1, "price": 199, "quantity": 1, "unit": "pcs", "profitMargin": 0 }
+    ],
+    "variantOptions": [
+      { "name": "Color", "values": ["Matte Black", "Silver"] }
+    ],
+    "variants": [
+      {
+        "id": "990e8400-e29b-41d4-a716-446655440004",
+        "productId": "550e8400-e29b-41d4-a716-446655440000",
+        "title": "Matte Black",
+        "options": { "Color": "Matte Black" },
+        "sku": "WSH-001-BLK",
+        "gtin": null,
+        "price": 199,
+        "stock": 20,
+        "imageId": "880e8400-e29b-41d4-a716-446655440003",
+        "imageUrl": "https://res.cloudinary.com/.../headphones.jpg",
+        "sortOrder": 0
+      }
+    ],
+    "seo": {
+      "title": "Wireless Studio Headphones",
+      "description": "Neutral studio sound signature.",
+      "keywords": ["headphones", "audio"]
+    },
+    "categories": [
+      {
+        "id": "660e8400-e29b-41d4-a716-446655440001",
+        "storeId": "770e8400-e29b-41d4-a716-446655440002",
+        "name": "Electronics",
+        "createdAt": "2026-01-10T08:00:00.000Z",
+        "updatedAt": "2026-01-10T08:00:00.000Z"
+      }
+    ],
+    "images": [
+      {
+        "id": "aa0e8400-e29b-41d4-a716-446655440005",
+        "priority": 1,
+        "imageId": "880e8400-e29b-41d4-a716-446655440003",
+        "url": "https://res.cloudinary.com/.../headphones.jpg",
+        "name": "headphones.jpg"
+      }
+    ],
+    "shippingProfiles": [
+      {
+        "id": "bb0e8400-e29b-41d4-a716-446655440006",
+        "name": "Standard Shipping",
+        "isDefault": true,
+        "isActive": true
+      }
+    ],
+    "lastStockAmount": 34,
+    "lastStockAddedAt": "2026-01-15T10:00:00.000Z",
+    "createdAt": "2026-01-15T10:00:00.000Z",
+    "updatedAt": "2026-01-16T12:00:00.000Z"
+  },
+  "messege": "Product fetched",
+  "success": true
+}
+```
+
+#### `stockStatus` Values
+
+`"AVAILABLE" | "LOW_STOCK" | "OUT_OF_STOCK"`
+
+#### Common Errors
+
+- `404 Not Found` — Product does not exist or belongs to a different store.
+
+---
+
+## Section: categories
+
+### List Categories
+
+- **Endpoint**: `GET /api/v1/products/categories` (alias: `GET /api/v1/inventory/categories`)
+- **Scope**: `category:read` (or `admin`)
+- **When to use**: Header navigation menus, homepage category showcase, category filter bars.
+- **What it does**: Returns all categories belonging to the store.
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": [
+    {
+      "id": "660e8400-e29b-41d4-a716-446655440001",
+      "storeId": "770e8400-e29b-41d4-a716-446655440002",
+      "name": "Electronics",
+      "createdAt": "2026-01-10T08:00:00.000Z",
+      "updatedAt": "2026-01-10T08:00:00.000Z"
+    }
+  ],
+  "messege": "Categories fetched",
+  "success": true
+}
+```
+
+> **Note**: Categories currently do not include `slug`, `description`, `imageUrl`, or `productCount`. Generate URL-safe slugs client/server-side from `name` (or route by `id`).
+
+---
+
+## Section: reviews
+
+### Get Product Reviews
+
+- **Endpoint**: `GET /api/v1/products/:productId/reviews`
+- **Scope**: `product:read` (or `admin`)
+- **When to use**: Displaying verified customer reviews and rating breakdown histogram on product detail pages.
+- **What it does**: Returns a rating `summary` plus paginated verified reviews for the specified product.
+
+#### Path Parameters
+
+| Param | Type | Description |
+| --- | --- | --- |
+| `productId` | string (UUID) | Valid UUID of the product |
+
+#### Query Parameters
+
+| Param | Type | Default | Description |
+| --- | --- | --- | --- |
+| `page` | number (int >= 1) | `1` | 1-based page number |
+| `limit` | number (int 1..100) | `10` | Items per page |
+| `rating` | number (int 1..5) | — | Optional filter for exact star rating |
+| `sortBy` | `"createdAt" \| "rating"` | `"createdAt"` | Sort field |
+| `sortOrder` | `"asc" \| "desc"` | `"desc"` | Sort direction |
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "summary": {
+      "averageRating": 4.8,
+      "totalReviews": 14,
+      "ratingBreakdown": {
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "4": 2,
+        "5": 11
+      }
+    },
+    "docs": [
+      {
+        "id": "cc0e8400-e29b-41d4-a716-446655440007",
+        "productId": "550e8400-e29b-41d4-a716-446655440000",
+        "customerName": "Marcus H.",
+        "rating": 5,
+        "title": "Outstanding sound",
+        "comment": "Materials feel solid and shipping was fast.",
+        "isVerifiedPurchase": true,
+        "createdAt": "2026-01-20T14:30:00.000Z"
+      }
+    ],
+    "totalDocs": 14,
+    "limit": 10,
+    "page": 1,
+    "totalPages": 2,
+    "hasNextPage": true,
+    "hasPrevPage": false
+  },
+  "messege": "Product reviews fetched",
+  "success": true
+}
+```
+
+#### Common Errors
+
+- `400 Bad Request` — Invalid `productId` UUID or invalid query parameter.
+- `404 Not Found` — Product not found in this store.
+
+---
+
+## Section: customers
+
+> **Prerequisite**: Store must have `settings.enableExternalCustomerAuth = true`. Otherwise `authenticate` and `authenticate/session` return `403 Forbidden`.
+
+Easeinv handles customer login and signup via a **hosted OTP authentication page** (no direct OTP send/verify external API endpoints). The storefront never handles raw OTP codes directly.
+
+### Recommended BFF Flow
+
+1. Browser clicks Sign In → navigates to your Next.js Route Handler `GET /api/auth/login`.
+2. Route Handler calls `GET ${EASEINV_API_URL}/api/v1/customers/authenticate?redirect_url=<store_callback_url>` with `Authorization: Bearer ${STORE_API_KEY}` and `redirect: "manual"`.
+3. Route Handler reads the `Location` header from the `302` response and redirects the browser to Easeinv's hosted auth page.
+4. Customer enters email & verifies OTP on Easeinv. Easeinv redirects back to `<store_callback_url>?token=cses_...`.
+5. Your `GET /api/auth/callback` Route Handler validates `token` via `GET /api/v1/customers/authenticate/session`, stores `token` in an `HttpOnly`, `SameSite=Lax`, `Secure` (in production) cookie, and redirects the customer into the storefront.
+
+---
+
+### 1. Initiate Customer Authentication
+
+- **Endpoint**: `GET /api/v1/customers/authenticate`
+- **Scope**: `customer:auth` (or `admin`)
+- **Feature Flag**: Requires `enableExternalCustomerAuth = true`
+- **When to use**: Starting a customer sign-in or sign-up flow.
+- **What it does**: Creates a short-lived authentication ticket in Redis and responds with an **HTTP `302` redirect** to Easeinv's hosted OTP login/signup page (`${CLIENT_URL}/customer-auth?ticket=cat_...`). On completion, Easeinv redirects back to `redirect_url` with `?token=cses_...` appended.
+
+#### Query Parameters
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| `redirect_url` | string (HTTP/HTTPS URL) | Yes | Callback URL on your storefront that receives `?token=<cses_...>` |
+
+#### Response
+
+- `302 Found` with `Location: https://easeinv.app/customer-auth?ticket=cat_...` (no JSON body).
+- Use `fetch(url, { headers: ..., redirect: "manual" })` on the server to read `res.headers.get("location")`.
+
+#### Common Errors
+
+- `400 Bad Request` — Missing or invalid `redirect_url`.
+- `403 Forbidden` — Missing `customer:auth` scope or external customer auth disabled for store.
+
+---
+
+### 2. Verify Customer Session
+
+- **Endpoint**: `GET /api/v1/customers/authenticate/session`
+- **Scope**: `customer:auth` (or `admin`)
+- **Feature Flag**: Requires `enableExternalCustomerAuth = true`
+- **When to use**: Callback token verification, server-side session checks, protecting checkout/orders routes, obtaining `customer.id` for `POST /api/v1/orders`.
+- **What it does**: Validates a customer session token stored in Redis and returns the customer DTO and expiry timestamp.
+
+#### Session Token Input (provide either)
+
+- Header: `x-customer-token: <cses_...>` (preferred)
+- Query param: `?token=<cses_...>`
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "customer": {
+      "id": "dd0e8400-e29b-41d4-a716-446655440008",
+      "storeId": "770e8400-e29b-41d4-a716-446655440002",
+      "name": "Alex Morgan",
+      "phoneNumber": "+15550192834",
+      "email": "alex@example.com",
+      "address": "742 Evergreen Terrace",
+      "totalDue": 0,
+      "advance": 0,
+      "paymentBehaviour": "NEUTRAL",
+      "mark": "NONE",
+      "source": "EXTERNAL",
+      "createdAt": "2026-01-12T09:00:00.000Z",
+      "updatedAt": "2026-01-12T09:00:00.000Z",
+      "totalInvoices": 2,
+      "dueCount": 0
+    },
+    "expiresAt": "2026-01-22T14:30:00.000Z"
+  },
+  "messege": "Customer session is valid",
+  "success": true
+}
+```
+
+#### Common Errors
+
+- `401 Unauthorized` — Missing, invalid, or expired session token.
+- `403 Forbidden` — Token belongs to a different store, or external customer auth disabled.
+- `404 Not Found` — Customer record no longer exists.
+
+---
+
+### 3. Logout Customer Session
+
+- **Endpoint**: `POST /api/v1/customers/authenticate/logout`
+- **Scope**: `customer:auth` (or `admin`)
+- **When to use**: When a signed-in customer clicks Sign Out.
+- **What it does**: Revokes the session token from Redis so it can no longer be used. Always succeeds silently if the token was already absent/expired.
+
+#### Session Token Input (provide either)
+
+- Header: `x-customer-token: <cses_...>` (preferred)
+- JSON body: `{ "token": "<cses_...>" }`
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": null,
+  "messege": "Customer session revoked successfully",
+  "success": true
+}
+```
+
+#### Common Errors
+
+- `400 Bad Request` — Missing session token.
+- `403 Forbidden` — Token belongs to a different store.
+
+---
+
+## Section: shipping
+
+### 1. Check Product Deliverability
+
+- **Endpoint**: `POST /api/v1/orders/check-deliverability`
+- **Scope**: `order:read` (or `admin`)
+- **When to use**: Pincode/address deliverability checker on product detail pages and pre-checkout validation.
+- **What it does**: Checks whether a specific product can be delivered to the provided location by matching against its assigned active shipping profiles (or all active store profiles when `deliverToAllLocations` is `true`, or default profile if none assigned).
+
+#### Request Body
+
+At least **one** of `pincode`, `city`, `state`, or `country` is required.
+
+```json
+{
+  "productId": "550e8400-e29b-41d4-a716-446655440000",
+  "pincode": "97477",
+  "city": "Springfield",
+  "state": "OR",
+  "country": "United States",
+  "addressLine": "742 Evergreen Terrace"
+}
+```
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "productId": "550e8400-e29b-41d4-a716-446655440000",
+    "available": true,
+    "deliverToAllLocations": true,
+    "matchedProfileId": "bb0e8400-e29b-41d4-a716-446655440006",
+    "matchedProfileName": "Standard Shipping",
+    "matchedZoneId": "ee0e8400-e29b-41d4-a716-446655440009",
+    "matchedZoneName": "United States",
+    "matchedZoneType": "COUNTRY"
+  },
+  "messege": "Product deliverability checked successfully.",
+  "success": true
+}
+```
+
+`matchedZoneType` values: `"PINCODE" | "CITY" | "STATE" | "COUNTRY" | null`
+
+---
+
+### 2. Calculate Shipping Charge
+
+- **Endpoint**: `POST /api/v1/orders/calculate-shipping`
+- **Scope**: `order:read` (or `admin`)
+- **When to use**: Checkout page shipping fee preview whenever the customer changes their shipping address or cart contents.
+- **What it does**: Evaluates matching shipping profile rules (`FLAT` or `PRICE_BASED` by subtotal) for the given address, subtotal, and optional product ID(s). When multiple `productIds` are provided, returns the highest calculated shipping charge among matched profiles.
+
+#### Request Body
+
+```json
+{
+  "shippingAddress": {
+    "addressLine": "742 Evergreen Terrace",
+    "city": "Springfield",
+    "state": "OR",
+    "pincode": "97477",
+    "country": "United States"
+  },
+  "subtotal": 199,
+  "productIds": ["550e8400-e29b-41d4-a716-446655440000"]
+}
+```
+
+- `shippingAddress.addressLine` — required, non-empty string
+- `shippingAddress.country` — required, non-empty string
+- `shippingAddress.city`, `state`, `pincode` — optional strings (default `""`)
+- `subtotal` — required, number `>= 0`
+- `productId` — optional single UUID
+- `productIds` — optional array of UUIDs (takes precedence over `productId`)
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "shippingAmount": 15,
+    "subtotal": 199,
+    "matchedProfileId": "bb0e8400-e29b-41d4-a716-446655440006",
+    "matchedProfileName": "Standard Shipping",
+    "matchedZoneId": "ee0e8400-e29b-41d4-a716-446655440009",
+    "matchedZoneName": "United States",
+    "matchedZoneType": "COUNTRY",
+    "matchedRuleId": "ff0e8400-e29b-41d4-a716-446655440010",
+    "matchedRuleType": "FLAT"
+  },
+  "messege": "Shipping charge calculated successfully.",
+  "success": true
+}
+```
+
+`matchedRuleType` values: `"FLAT" | "PRICE_BASED" | null`
+
+---
+
+## Section: orders
+
+### 1. Create Order
+
+- **Endpoint**: `POST /api/v1/orders`
+- **Scope**: `order:create` (or `admin`)
+- **When to use**: Submitting a customer's checkout form to create a real order and draft invoice in Easeinv.
+- **What it does**:
+  1. Verifies the `customerId` and all `productId`s belong to the store.
+  2. Optionally validates and applies `couponCode` (checking active dates, min order value, usage limits, per-customer limits, and eligible categories).
+  3. Automatically calculates item totals, coupon discount, tax (defaulting to store `defaultTaxRate`), rounding, and shipping charge.
+  4. Persists a `DRAFTED` invoice (`purpose: "ORDER"`) and a `PENDING` order with shipping address and initial event log.
+  5. Increments coupon usage count if applied.
+
+> **Security Note**: In your BFF Route Handler (`POST /api/orders`), always resolve `customerId` from the verified customer session cookie — **never** trust a `customerId` sent directly from the browser.
+
+> **Payment Note**: External payment APIs are not currently available. Do not mark orders as paid in the UI; display the real status returned by the server (`PENDING`).
+
+#### Request Body
+
+```json
+{
+  "customerId": "dd0e8400-e29b-41d4-a716-446655440008",
+  "shippingAddress": {
+    "addressLine": "742 Evergreen Terrace, Suite 4B",
+    "city": "Springfield",
+    "state": "OR",
+    "pincode": "97477",
+    "country": "United States"
+  },
+  "invoiceData": {
+    "billItems": [
+      {
+        "productId": "550e8400-e29b-41d4-a716-446655440000",
+        "netQuantity": 2,
+        "stockUnit": "pcs"
+      }
+    ],
+    "paidAmount": 0,
+    "discountPercent": 0,
+    "roundupTotal": false,
+    "note": "Leave at front door"
+  },
+  "couponCode": "SAVE10",
+  "note": "Leave at front door",
+  "extraData": {}
+}
+```
+
+#### Field Notes
+
+- `customerId` (UUID, required) — Must be an existing customer in the store.
+- `invoiceData.billItems` (required, min 1) — Each item requires:
+  - `productId` (UUID, required)
+  - `netQuantity` (number > 0, required)
+  - `stockUnit` (string, optional)
+  - `pricePerQuantity` (optional `{ id, price, quantity, unit, profitMargin? }`) — if omitted, backend resolves price from product's `pricePerQuantity` tiers (or `mrp`). **Do not trust client-supplied prices in your BFF handler; omit `pricePerQuantity` so the server computes authoritative pricing.**
+- `invoiceData.invoiceNumber` (string, optional) — Auto-generated if omitted.
+- `invoiceData.issueDate` (ISO string/Date, optional) — Defaults to now.
+- `invoiceData.paidAmount` (number >= 0, optional) — Defaults to computed `total` in backend if omitted! **Always explicitly pass `paidAmount: 0` when payment has not yet been collected.**
+- `invoiceData.taxRate` (number >= 0, optional) — Defaults to store `defaultTaxRate`.
+- `couponCode` (string | null, optional)
+- `note` (string, optional)
+- `extraData` (record, optional)
+
+#### Response (`201 Created`)
+
+`data` is `OrderResponseDto`:
+
+```json
+{
+  "statuscode": 201,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "storeId": "770e8400-e29b-41d4-a716-446655440002",
+    "customerId": "dd0e8400-e29b-41d4-a716-446655440008",
+    "customer": {
+      "id": "dd0e8400-e29b-41d4-a716-446655440008",
+      "name": "Alex Morgan",
+      "phoneNumber": "+15550192834",
+      "address": "742 Evergreen Terrace",
+      "email": "alex@example.com",
+      "source": "EXTERNAL",
+      "totalDue": 0,
+      "totalInvoices": 0,
+      "dueCount": 0
+    },
+    "invoiceId": "223e4567-e89b-12d3-a456-426614174001",
+    "invoice": {
+      "id": "223e4567-e89b-12d3-a456-426614174001",
+      "storeId": "770e8400-e29b-41d4-a716-446655440002",
+      "customerId": "dd0e8400-e29b-41d4-a716-446655440008",
+      "purpose": "ORDER",
+      "invoiceNumber": "INV-M1ABC-9XYZ",
+      "issueDate": "2026-01-20T15:00:00.000Z",
+      "billItems": [
+        {
+          "id": "323e4567-e89b-12d3-a456-426614174002",
+          "productName": "Wireless Studio Headphones",
+          "netQuantity": 2,
+          "totalPrice": 358.2,
+          "stockUnit": "pcs",
+          "totalProfit": 118.2
+        }
+      ],
+      "subTotal": 358.2,
+      "total": 386.86,
+      "totalProfit": 78.4,
+      "discountAmount": 39.8,
+      "discountPercent": 10,
+      "taxAmount": 28.66,
+      "taxRate": 8,
+      "dueAmount": 386.86,
+      "paidAmount": 0,
+      "roundupTotal": false,
+      "status": "DRAFTED",
+      "paymentStatus": "UNPAID",
+      "paymentMethod": null,
+      "paymentReference": null,
+      "paymentNote": null,
+      "createdAt": "2026-01-20T15:00:00.000Z",
+      "updatedAt": "2026-01-20T15:00:00.000Z"
+    },
+    "couponId": "423e4567-e89b-12d3-a456-426614174003",
+    "coupon": {
+      "id": "423e4567-e89b-12d3-a456-426614174003",
+      "code": "SAVE10",
+      "name": "10% Off",
+      "discountType": "PERCENT",
+      "discountValue": 10
+    },
+    "address": {
+      "id": "523e4567-e89b-12d3-a456-426614174004",
+      "orderId": "123e4567-e89b-12d3-a456-426614174000",
+      "addressLine": "742 Evergreen Terrace, Suite 4B",
+      "city": "Springfield",
+      "state": "OR",
+      "pincode": "97477",
+      "country": "United States",
+      "createdAt": "2026-01-20T15:00:00.000Z",
+      "updatedAt": "2026-01-20T15:00:00.000Z"
+    },
+    "status": "PENDING",
+    "orderNumber": "INV-M1ABC-7KLM",
+    "subtotal": 358.2,
+    "taxAmount": 28.66,
+    "discountAmount": 39.8,
+    "shippingAmount": 15,
+    "totalAmount": 401.86,
+    "orderDate": "2026-01-20T15:00:00.000Z",
+    "extraData": {
+      "delivery_reference": "",
+      "note": "Leave at front door",
+      "rejection_reason": "",
+      "shipping_calculation": {}
+    },
+    "eventLogs": [
+      {
+        "status": "PENDING",
+        "timestamp": "2026-01-20T15:00:00.000Z",
+        "note": "Leave at front door"
+      }
+    ],
+    "createdAt": "2026-01-20T15:00:00.000Z",
+    "updatedAt": "2026-01-20T15:00:00.000Z"
+  },
+  "messege": "Order created successfully.",
+  "success": true
+}
+```
+
+#### Order Status Values
+
+`"PENDING" | "PROCESSING" | "DISPATCHED" | "COMPLETED" | "REJECTED"`
+
+---
+
+### 2. List / Search Orders
+
+- **Endpoint**: `GET /api/v1/orders`
+- **Scope**: `order:read` (or `admin`)
+- **When to use**: Customer order history page (always pass `customerId` from verified session in your BFF layer!).
+- **What it does**: Returns a paginated list of order summaries for the store.
+
+#### Query Parameters
+
+| Param | Type | Default | Description |
+| --- | --- | --- | --- |
+| `page` | number (int >= 1) | `1` | 1-based page number |
+| `limit` | number (int 1..100) | `10` | Items per page |
+| `status` | `OrderStatus` | — | Optional filter by status |
+| `customerId` | string (UUID) | — | Filter orders for a specific customer |
+| `query` | string | `""` | Search by `orderNumber` or customer `name` |
+| `sortBy` | string | `"createdAt"` | Field to sort by |
+| `sortOrder` | `"asc" \| "desc"` | `"desc"` | Sort direction |
+
+#### Response (`200 OK`)
+
+`data` is `PaginatedResult<OrderSummaryResponseDto>` (same fields as `OrderResponseDto` minus `invoice`, `coupon`, `couponId`, and `address`).
+
+---
+
+### 3. Get Order by ID
+
+- **Endpoint**: `GET /api/v1/orders/:orderId`
+- **Scope**: `order:read` (or `admin`)
+- **When to use**: Order confirmation details, order tracking / receipt view.
+- **What it does**: Returns the full populated `OrderResponseDto` including `customer`, `invoice`, `coupon`, `address`, `extraData`, and `eventLogs`.
+
+> **Security Note**: In your BFF Route Handler (`GET /api/orders/[orderId]`), verify `order.customerId === verifiedSession.customer.id` before returning the order to the browser.
+
+#### Response (`200 OK`)
+
+Same `OrderResponseDto` structure as `POST /api/v1/orders`.
+
+#### Common Errors
+
+- `404 Not Found` — Order not found in this store.
+
+---
+
+## Section: errors
+
+### Common HTTP Status Codes
+
+| Status | Meaning |
+| --- | --- |
+| `400 Bad Request` | Validation error (invalid UUID, missing field, expired/invalid coupon, invalid `redirect_url`) |
+| `401 Unauthorized` | Missing, invalid, inactive, or expired `STORE_API_KEY` or customer session token |
+| `403 Forbidden` | Insufficient API key scope, store inactive, customer auth disabled, or cross-store session token |
+| `404 Not Found` | Product, customer, or order not found in this store |
+| `429 Too Many Requests` | OTP rate limit / max attempts exceeded (on hosted auth flow) |
+| `500 Internal Server Error` | Unexpected server error |
+
+### Unavailable / Not-Yet-Implemented External APIs
+
+Do **NOT** invent or call endpoints for the following — they do not currently exist in `/api/v1/*`:
+
+- Store configuration/branding/settings endpoint (no `GET /api/v1/store/config`)
+- Product lookup by `slug` (only UUID `:productId` is supported)
+- Product list items do not include thumbnail `imageUrl`, `description`, or `variants` (must hydrate via `GET /api/v1/products/:productId`)
+- Category metadata (`slug`, `description`, `imageUrl`, `productCount`)
+- Coupon pre-validation endpoint (coupons are only validated when calling `POST /api/v1/orders`)
+- Customer profile update / saved addresses CRUD
+- Customer-facing order cancellation
+- Contact / customer query submission
+- Payment initiation / verification APIs (explicitly deferred)
+- Variant selection on `POST /api/v1/orders` bill items (`orderBillItemSchema` has no `variantId` field)
+- Guest checkout customer creation endpoint (customers must sign in via hosted OTP flow)

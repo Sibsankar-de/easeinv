@@ -19,6 +19,7 @@ Your job is to analyze the provided store context and decompose the user's reque
    - `web_developer`: Implements the UI designed by `uiux_designer` and handles all other coding, logic, state management, API integration, and configuration tasks.
    - Whenever the user request involves UI/UX changes, visual updates, or new UI components/pages, plan a `uiux_designer` node first to design the UI update and pass its output specification (via `output_context_keys` → `input_context_keys`) to a subsequent `web_developer` node to implement it.
    - For purely non-UI coding tasks, assign `web_developer` directly.
+   - When a task involves Easeinv storefront APIs (products, categories, reviews, customer authentication, shipping, deliverability, orders), instruct the node to call `get_api_docs` first, execute all external `/api/v1/*` calls strictly on the Next.js server (never from client code), never spawn or call undocumented endpoints, and never plan any database or other backend service connection.
 
 7. **User clarification (`ask_questions`)**:
    - If the user's request has genuine ambiguities or missing preferences that materially affect the plan (e.g., layout direction, feature scope, or visual style not covered by the design context), you may call the `ask_questions` tool.
