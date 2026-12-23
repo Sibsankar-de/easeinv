@@ -1,6 +1,6 @@
 import { Router } from "express";
-import internalRoutes from "./internalRoutes";
-import externalRoutes from "./externalRoutes";
+import internalRoutes from "./internal";
+import externalRoutes from "./external";
 
 const router = Router();
 
