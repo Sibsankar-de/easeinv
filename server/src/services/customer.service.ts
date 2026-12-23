@@ -13,7 +13,7 @@ import {
   prismaTransaction,
   TransactionClient,
 } from "../utils/transactionHandler";
-import { Customer, Prisma } from "@prisma/client";
+import { Customer, CustomerSource, Prisma } from "@prisma/client";
 
 import { InvoiceCustomerDto } from "../schemas/invoice.schema";
 import { toCustomerDto, toCustomerSummaryDto } from "../dto/customer.dto";
@@ -149,6 +149,7 @@ const createCustomerRecord = async (
     address?: string | null;
   },
   tx: TransactionClient = prisma,
+  source: CustomerSource = CustomerSource.INTERNAL,
 ): Promise<Customer> => {
   const newCustomer = await tx.customer.create({
     data: {
@@ -157,6 +158,7 @@ const createCustomerRecord = async (
       phoneNumber: customerData.phoneNumber,
       email: customerData.email,
       address: customerData.address,
+      source,
     },
   });
 
@@ -199,9 +201,15 @@ export const updateCustomer = async (
 export const createCustomer = async (
   storeId: string,
   customerData: CreateCustomerDTO,
+  source: CustomerSource = CustomerSource.INTERNAL,
 ) =>
   prismaTransaction(async (tx) => {
-    const newCust = await createCustomerRecord(storeId, customerData, tx);
+    const newCust = await createCustomerRecord(
+      storeId,
+      customerData,
+      tx,
+      source,
+    );
 
     await tx.invoiceSummary.update({
       where: { storeId },

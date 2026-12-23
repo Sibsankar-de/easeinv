@@ -5,11 +5,6 @@ import type { User, Store, Product } from "@prisma/client";
 
 const log = createModuleLogger(import.meta.url);
 
-/**
- * Internal helper: wraps publishNotificationJob with an error boundary.
- * All public functions in this module are fire-and-forget — they never
- * throw and never block the caller.
- */
 async function dispatch(
   job: Parameters<typeof publishNotificationJob>[0],
 ): Promise<void> {
@@ -140,4 +135,26 @@ export const notifyPasswordChanged = (user: User) =>
     message:
       "Your account password has been changed. If this wasn't you, contact support immediately.",
     metadata: {},
+  });
+
+export const notifyReviewSubmitted = (params: {
+  ownerUserId: string;
+  storeId: string;
+  storeName: string;
+  orderId: string;
+  orderNumber: string;
+  customerName: string;
+  reviewCount: number;
+}) =>
+  dispatch({
+    userId: params.ownerUserId,
+    type: NotificationType.GENERAL,
+    title: "New Review Submitted",
+    message: `${params.customerName} submitted ${params.reviewCount} ${params.reviewCount === 1 ? "review" : "reviews"} for order #${params.orderNumber} in "${params.storeName}".`,
+    metadata: {
+      storeId: params.storeId,
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      reviewCount: params.reviewCount,
+    },
   });

@@ -17,6 +17,7 @@ This document defines the mandatory engineering rules, code quality standards, U
 
 Maintaining clean, production-grade code quality is mandatory for every change:
 
+- **Zero unnecessary code:** Never write unused exports, types, props, Redux state, actions, parameters, or speculative helpers/wrappers that no caller uses. Keep every implementation minimal and directly tied to current requirements.
 - **Zero duplicated logic:** Never duplicate UI blocks, form flows, validation, or state helpers. Extract reusable components/hooks so shared flows (such as create and update paths) use a single source of truth.
 - **Small, single-purpose units:** Keep components and functions concise with shallow nesting and early returns. Handle variants uniformly via mappings or shared helpers instead of ad-hoc branching.
 - **Follow existing `client/` layer boundaries:**
@@ -57,6 +58,9 @@ All documentation under `src/components/doc-markdowns/`, `src/app/(pages)/(publi
 
 - **Document only public APIs and workflows:** Never document internal routes (such as `/backend/api/v1/...`), internal service boundaries, or endpoints meant only for EaseInv's own UI.
 - **Never expose internal implementation details:** Do not mention internal infrastructure or storage (Redis, PostgreSQL, Prisma, Elasticsearch, RabbitMQ), internal key formats or prefixes, hashing/crypto algorithms, internal token prefixes, internal payload fields, or server environment variable names.
+- **Separate User guides from API reference (MANDATORY):** Before updating docs, decide which section each piece belongs to:
+  - **User guides** (`src/components/doc-markdowns/*.mdx`, listed under *User guides* in `src/constants/docs-nav.ts`): document dashboard workflows, UI controls, settings, and customer-facing behavior only. **Never** add API endpoints, HTTP methods, scopes, parameters, or request/response schemas inside user guides — link to `/docs/api-reference/<resource>` or `/docs/api` when referencing integration.
+  - **API reference & Developer reference** (`src/lib/api-explorer/endpoints.ts`, `/docs/api-reference/[resource]`, and *Developer reference* pages): document all public API endpoints, scopes, parameters, request bodies, and response shapes here.
 - **Write from the integrator/user perspective:** Describe what the user calls, what they receive, the public limits/errors they can handle, and recommended security practices.
 - **Check docs impact & ask before editing:** After any change that affects user-facing behavior, APIs, settings, scopes, routes, or workflows, check whether docs pages (`src/components/doc-markdowns/`, `src/app/(pages)/(public)/(docs)/`, `src/constants/docs-nav.ts`, `src/lib/api-explorer/`) need to be added or updated. Always ask the user for permission before modifying docs unless they explicitly requested the docs update.
 

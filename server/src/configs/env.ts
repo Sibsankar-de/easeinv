@@ -88,4 +88,6 @@ export const env = {
   CUSTOMER_AUTH_TICKET_EXPIRY: Number(
     process.env.CUSTOMER_AUTH_TICKET_EXPIRY || 900,
   ), // 15 minutes in seconds
+
+  REVIEW_TOKEN_EXPIRY_DAYS: Number(process.env.REVIEW_TOKEN_EXPIRY_DAYS || 90),
 } as const;

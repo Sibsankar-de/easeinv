@@ -150,6 +150,7 @@ export const sendOrderCompletedEmail = async (
   store: Store,
   order: Order,
   invoiceNumber: string,
+  reviewLink?: string,
 ) => {
   if (!customer.email) return;
   try {
@@ -158,6 +159,7 @@ export const sendOrderCompletedEmail = async (
       store,
       order,
       invoiceNumber,
+      reviewLink,
     );
     await publishEmailJob(emailJob);
   } catch (error) {

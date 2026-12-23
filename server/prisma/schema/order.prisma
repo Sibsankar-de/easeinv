@@ -26,11 +26,13 @@ model Order {
   updatedAt      DateTime    @updatedAt
 
   // Relations
-  store    Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  invoice  Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  coupon   Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  address  OrderAddress?
+  store        Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer     Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoice      Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  coupon       Coupon?         @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  address      OrderAddress?
+  reviews      ProductReview[]
+  reviewTokens ReviewToken[]
 
   @@unique([storeId, orderNumber])
   @@index([storeId])

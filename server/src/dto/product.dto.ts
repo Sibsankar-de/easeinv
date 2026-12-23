@@ -81,6 +81,8 @@ export interface ProductResponseDto {
   deliverToAllLocations: boolean;
   stockUnit: string;
   stockStatus: ProductStockStatus;
+  averageRating: number;
+  reviewCount: number;
   unitGroups: UnitGroupDto[];
   pricePerQuantity: PricePerQuantityDto[];
   variantOptions: VariantOptionDto[];
@@ -108,6 +110,8 @@ export interface ProductSummaryResponseDto {
   pricePerQuantity: PricePerQuantityDto[];
   unitGroups: UnitGroupDto[];
   stockStatus: ProductStockStatus;
+  averageRating: number;
+  reviewCount: number;
   alertThreshold: number;
   createdAt: Date;
   categories: CategoryDto[];
@@ -143,6 +147,8 @@ export const toProductDto = (
     emailAlert: product.emailAlert,
     deliverToAllLocations: product.deliverToAllLocations,
     stockStatus: product.stockStatus,
+    averageRating: product.averageRating,
+    reviewCount: product.reviewCount,
     stockUnit: product.stockUnit,
     unitGroups: (product.unitGroups as UnitGroupDto[]) ?? [],
     pricePerQuantity: (product.pricePerQuantity as PricePerQuantityDto[]) ?? [],
@@ -200,6 +206,8 @@ export const toProductSummaryDto = (
     pricePerQuantity: (product.pricePerQuantity as PricePerQuantityDto[]) ?? [],
     unitGroups: (product.unitGroups as UnitGroupDto[]) ?? [],
     stockStatus: product.stockStatus,
+    averageRating: product.averageRating,
+    reviewCount: product.reviewCount,
     alertThreshold: product.alertThreshold,
     createdAt: product.createdAt,
     categories: product.categories

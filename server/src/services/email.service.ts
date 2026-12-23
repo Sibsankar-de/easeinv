@@ -326,6 +326,7 @@ export const getOrderCompletedEmail = async (
   store: Store,
   order: Order,
   invoiceNumber: string,
+  reviewLink?: string,
 ): Promise<EmailJob> => {
   const data = {
     customerName: customer.name,
@@ -338,6 +339,8 @@ export const getOrderCompletedEmail = async (
     shippingAmount: order.shippingAmount > 0 ? order.shippingAmount.toFixed(2) : "",
     totalAmount: order.totalAmount.toFixed(2),
     storeContact: store.contactEmail || store.contactNo || "",
+    reviewLink: reviewLink || "",
+    reviewExpiryDays: env.REVIEW_TOKEN_EXPIRY_DAYS,
   };
 
   const body = await renderEmail({

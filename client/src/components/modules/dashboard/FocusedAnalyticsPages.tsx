@@ -13,8 +13,10 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useStoreNavigation } from "@/hooks/store-navigation";
 
 import { ChartCard } from "@/components/charts/DashboardChartCard";
 import { DashboardPageHeader } from "./DashboardPageHeader";
@@ -457,6 +459,7 @@ export const BillingAnalyticsPageContent = () => {
 
 // ─── PRODUCT ANALYTICS PAGE ───────────────────────────────────────────────────
 export const ProductAnalyticsPageContent = () => {
+  const { storeId } = useStoreNavigation();
   const { data, filter, isLoading, setFilter, refetch } = useProductAnalytics();
   const {
     data: { currentStore },
@@ -609,7 +612,14 @@ export const ProductAnalyticsPageContent = () => {
                     {topProducts.map((p, i) => (
                       <tr key={p.productId} className="border-b border-border/50 last:border-0 hover:bg-accent/20 transition-colors">
                         <td className="py-3 pr-4 text-muted-foreground">{i + 1}</td>
-                        <td className="py-3 pr-4 font-medium text-foreground">{p.productName}</td>
+                        <td className="py-3 pr-4 font-medium text-foreground">
+                          <Link
+                            href={`/stores/${storeId}/inventory/product/${p.productId}/edit`}
+                            className="text-primary underline-offset-4 hover:underline"
+                          >
+                            {p.productName}
+                          </Link>
+                        </td>
                         <td className="py-3 pr-4 text-muted-foreground font-mono text-xs">{p.productSku || "—"}</td>
                         <td className="py-3 pr-4 text-right tabular-nums">{formatNumber(p.quantitySold)}</td>
                         <td className="py-3 pr-4 text-right tabular-nums font-medium">{formatCurrency(p.revenue, currencyCode)}</td>

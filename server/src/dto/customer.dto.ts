@@ -1,4 +1,4 @@
-import { Customer } from "@prisma/client";
+import { Customer, CustomerSource } from "@prisma/client";
 
 export interface CustomerResponseDto {
   id: string;
@@ -11,6 +11,7 @@ export interface CustomerResponseDto {
   advance: number;
   paymentBehaviour: string;
   mark: string;
+  source: CustomerSource;
   createdAt: Date;
   updatedAt: Date;
   totalInvoices: number;
@@ -33,6 +34,7 @@ export const toCustomerDto = (
     advance: customer.advance,
     paymentBehaviour: customer.paymentBehaviour,
     mark: customer.mark,
+    source: customer.source,
     createdAt: customer.createdAt,
     updatedAt: customer.updatedAt,
     totalInvoices,
@@ -46,6 +48,7 @@ export interface CustomerSummaryResponseDto {
   phoneNumber: string;
   address: string;
   email: string;
+  source: CustomerSource;
   totalDue: number;
   totalInvoices: number;
   dueCount: number;
@@ -62,6 +65,7 @@ export const toCustomerSummaryDto = (
     phoneNumber: customer.phoneNumber ?? "",
     address: customer.address ?? "",
     email: customer.email ?? "",
+    source: customer.source,
     totalDue: customer.totalDue,
     totalInvoices,
     dueCount,

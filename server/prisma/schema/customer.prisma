@@ -10,6 +10,11 @@ enum CustomerMark {
   INACTIVE
 }
 
+enum CustomerSource {
+  INTERNAL
+  EXTERNAL
+}
+
 model Customer {
   id               String           @id @default(uuid()) @db.Uuid
   storeId          String           @db.Uuid
@@ -21,6 +26,7 @@ model Customer {
   advance          Float            @default(0)
   paymentBehaviour PaymentBehaviour @default(NEUTRAL)
   mark             CustomerMark     @default(REGULAR)
+  source           CustomerSource   @default(INTERNAL)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -29,6 +35,8 @@ model Customer {
   invoices           Invoice[]
   orders             Order[]
   customerDailyStats CustomerDailyStat[]
+  reviews            ProductReview[]
+  reviewTokens       ReviewToken[]
 
   @@index([storeId])
   @@index([storeId, name])

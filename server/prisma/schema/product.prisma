@@ -48,6 +48,8 @@ model Product {
   emailAlert             Boolean            @default(false)
   deliverToAllLocations  Boolean            @default(false)
   stockStatus            ProductStockStatus @default(AVAILABLE)
+  averageRating          Float              @default(0)
+  reviewCount            Int                @default(0)
   stockUnit              String
   unitGroups             Json               @default("[]") // {id, name, unit, multiplier}
   pricePerQuantity       Json               @default("[]") // {id, price, quantity, profitMargin}
@@ -67,6 +69,7 @@ model Product {
   shippingProfiles  ShippingProduct[]
   invoiceItems      InvoiceItem[]
   productDailyStats ProductDailyStat[]
+  reviews           ProductReview[]
 
   @@unique([storeId, slug])
   @@index([storeId])

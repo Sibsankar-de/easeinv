@@ -57,6 +57,8 @@ model Store {
   invoiceDailyStats  InvoiceDailyStat[]
   productDailyStats  ProductDailyStat[]
   customerDailyStats CustomerDailyStat[]
+  productReviews     ProductReview[]
+  reviewTokens       ReviewToken[]
 
   @@index([ownerId])
   @@map("stores")
