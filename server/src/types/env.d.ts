@@ -15,10 +15,13 @@ declare namespace NodeJS {
     ACCESS_TOKEN_EXPIRY: any;
     REFRESH_TOKEN_EXPIRY: any;
     PASSWORD_RESET_TOKEN_SECRET: string;
-    CLOUDINARY_CLOUD_NAME: string;
-    CLOUDINARY_API_SECRET: string;
-    CLOUDINARY_API_KEY: string;
-    CLOUDINARY_FOLDER: string;
+    S3_ENDPOINT: string;
+    S3_REGION: string;
+    S3_ACCESS_KEY_ID: string;
+    S3_SECRET_ACCESS_KEY: string;
+    S3_BUCKET: string;
+    S3_PUBLIC_URL?: string;
+    S3_FORCE_PATH_STYLE?: string;
     GOOGLE_CALLBACK_URL: string;
     GOOGLE_CLIENT_ID: string;
     GOOGLE_CLIENT_SECRET: string;

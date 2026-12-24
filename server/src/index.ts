@@ -8,6 +8,7 @@ import { startNotificationWorker } from "./services/notificationPublisher.servic
 import { startElasticsearchWorker } from "./services/elasticsearchWorker.service";
 import { connectElasticsearch } from "./lib/elasticsearch";
 import { connectRedis } from "./lib/redis";
+import { connectS3 } from "./lib/s3";
 import { startCronJobs } from "./cron/index";
 import { createModuleLogger } from "./utils/logger";
 
@@ -36,6 +37,10 @@ connectDB().then(() => {
   // connect to Redis for customer auth sessions & OTPs
   connectRedis().catch((err) => {
     log.warn("Redis unavailable at startup: " + err);
+  });
+
+  connectS3().catch((err) => {
+    log.warn("S3 storage unavailable at startup: " + err);
   });
 
   // connect to Elasticsearch and start the indexing worker

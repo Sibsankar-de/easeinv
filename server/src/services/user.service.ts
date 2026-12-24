@@ -1,8 +1,8 @@
 import { prisma } from "../lib/prisma";
 import { toUserDto } from "../dto/user.dto";
 import { User } from "@prisma/client";
-import { deleteFromCloudinary, uploadToCloudinary } from "./cloudinary.service";
-import { cloudinaryFolders } from "../constants/cloudinary.constant";
+import { deleteFromS3, uploadToS3 } from "./s3.service";
+import { storageFolders } from "../constants/storage.constant";
 import { ApiError } from "../utils/apiErrorHandler";
 import { StatusCodes } from "http-status-codes";
 import type { UpdateUserDTO, UpdatePasswordDTO } from "../schemas/user.schema";
@@ -63,10 +63,11 @@ export const updateAvatar = async (
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new ApiError(StatusCodes.NOT_FOUND, "User not found");
 
-  const uploadData = await uploadToCloudinary(
+  const uploadData = await uploadToS3(
     file.buffer,
     file.originalname,
-    cloudinaryFolders.USER_AVATAR,
+    storageFolders.USER_AVATAR,
+    file.mimetype,
   );
   if (!uploadData) {
     throw new ApiError(
@@ -76,7 +77,7 @@ export const updateAvatar = async (
   }
 
   if (user.avatar) {
-    await deleteFromCloudinary(user.avatar);
+    await deleteFromS3(user.avatar);
   }
 
   const userWithNewAvatar = await prisma.user.update({

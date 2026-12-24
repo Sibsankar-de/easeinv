@@ -17,7 +17,7 @@ This document defines the system architecture, layered structure, infrastructure
 - **Search Engine:** Elasticsearch (`@elastic/elasticsearch`) for full-text product and customer search with Prisma fallback.
 - **Real-Time Transport:** Socket.IO (`socket.io`) attached to the HTTP server.
 - **Email & Scheduling:** Nodemailer + MJML + Handlebars templates, plus `node-cron` scheduled jobs.
-- **Media Storage:** Cloudinary (`cloudinary`) for image uploads and gallery assets.
+- **Media Storage:** S3-compatible object storage (`@aws-sdk/client-s3`) backed by SeaweedFS for image uploads and gallery assets.
 
 ---
 
@@ -30,6 +30,7 @@ This document defines the system architecture, layered structure, infrastructure
 4. Starts HTTP + WebSocket listening on `env.PORT`.
 5. Starts background consumers, ephemeral store checks, and scheduled tasks:
    - Redis connection & health check (`connectRedis` in `src/lib/redis.ts`), logging a warning if unavailable at startup
+   - S3 / SeaweedFS bucket check & creation (`connectS3` in `src/lib/s3.ts`), logging a warning if unavailable at startup
    - RabbitMQ Email worker (`startWorker`)
    - RabbitMQ Notification worker (`startNotificationWorker`)
    - Elasticsearch connection + indexing worker (`connectElasticsearch` → `startElasticsearchWorker`), gracefully degrading to Prisma search if Elasticsearch is unavailable
@@ -56,9 +57,9 @@ Each module follows strict separation across layers:
 | **Controllers** | `src/controllers/` | Thin `asyncHandler` handlers grouped into `internal/`, `external/`, and `admin/` subfolders that validate inputs, invoke services, and return `ApiResponse` |
 | **Services** | `src/services/` | Transactional business logic, Prisma queries, external integrations, and queue publishers |
 | **Converters & DTOs** | `src/converters/`, `src/dto/` | Typed parsers for Prisma `Json` columns and response DTO mappers |
-| **Infrastructure Libs** | `src/lib/` | Singleton clients for Prisma (`prisma.ts`), Redis (`redis.ts`), RabbitMQ (`rabbit.ts`), Elasticsearch (`elasticsearch.ts`), Socket.IO (`socket.ts`), and Nodemailer (`mailer.ts`) |
+| **Infrastructure Libs** | `src/lib/` | Singleton clients for Prisma (`prisma.ts`), Redis (`redis.ts`), S3 (`s3.ts`), RabbitMQ (`rabbit.ts`), Elasticsearch (`elasticsearch.ts`), Socket.IO (`socket.ts`), and Nodemailer (`mailer.ts`) |
 | **Cron Jobs** | `src/cron/` | Scheduled background tasks (`dailyStatCompute.cron.ts`, `storeCleanup.cron.ts`) |
-| **Types & Utils** | `src/types/`, `src/utils/` | Express request augmentation, model types, error/response wrappers, pagination, hashing (`timingSafeHashEqual`), token & OTP generation (`token-generator.ts`), HTTP URL validation (`url-utils.ts`), invoice math, Winston logger |
+| **Types & Utils** | `src/types/`, `src/utils/` | Express request augmentation, model types, error/response wrappers, pagination, retry helper (`retry.ts`), hashing (`timingSafeHashEqual`), token & OTP generation (`token-generator.ts`), HTTP URL validation (`url-utils.ts`), invoice math, Winston logger |
 | **Scripts** | `scripts/` | Operational maintenance and backfill scripts (e.g. `backfill_invoice_summary.sql`, `backfill_product_slugs.ts`) |
 
 ---
@@ -92,7 +93,7 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 - **Catalog & Media:**
   - `product.prisma`: `Product` (including optional `shortDescription`, `barcodeType` enum `GTIN | UPC | EAN | BARCODE`, nullable unique-per-store `slug`, `averageRating`, `reviewCount`, `variantOptions` JSON, `seo` JSON, `deliverToAllLocations`, pricing tiers, unit groups, stock status), `ProductVariant` (options map, SKU, GTIN, price, stock, optional image, sort order), `Category`, `ProductCategory`, `ProductImage`.
   - `review.prisma`: `ProductReview` (store/product/customer/order-linked verified customer ratings and comments, unique on `[orderId, productId]`) and `ReviewToken` (SHA-256 hashed single-use review sharing tokens with long expiry and `usedAt` timestamp).
-  - `gallery.prisma`: `GalleryImage` (Cloudinary-backed image metadata linked to products and variants).
+  - `gallery.prisma`: `GalleryImage` (S3-backed image metadata linked to products and variants; `publicId` stores the object key).
 - **Sales & Customers:** `customer.prisma` (indexed on `[storeId, email]` for store-scoped OTP lookups; `source` enum `INTERNAL | EXTERNAL` distinguishing dashboard/billing-created customers from external storefront signups), `customerQuery.prisma`, `coupon.prisma`, `invoice.prisma`, `order.prisma`.
 - **Shipping & Fulfillment:**
   - `shipping.prisma`: `ShippingProfile` (store-scoped default/active profiles and fallback rate), `ShippingZone` (`PINCODE`, `CITY`, `STATE`, `COUNTRY`), `ShippingRule` (`FLAT`, `PRICE_BASED`, `WEIGHT_BASED`), and `ShippingProduct` (`shipping_products` join table linking products to specific shipping profiles).
@@ -102,7 +103,7 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 
 ## 6. Infrastructure, Messaging & Background Jobs
 
-Local infrastructure dependencies are defined in `docker-compose.yml` (PostgreSQL 16, RabbitMQ 3 with management plugin, Elasticsearch 8.13, Redis 7).
+Local infrastructure dependencies are defined in `docker-compose.yml` (PostgreSQL 16, RabbitMQ 3 with management plugin, Elasticsearch 8.13, Redis 7, SeaweedFS S3 with `seaweedfs/s3.json`).
 
 ### Redis Key Spaces (`src/lib/redis.ts`, `src/constants/redis.constants.ts`)
 - `customer_auth:ticket:<ticket>` — Short-lived auth handoff ticket (`cat_*`, TTL `env.CUSTOMER_AUTH_TICKET_EXPIRY`, default 15 min) mapping to `{ storeId, redirectUrl }`.

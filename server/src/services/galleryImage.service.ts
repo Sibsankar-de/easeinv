@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { prisma } from "../lib/prisma";
-import { uploadToCloudinary } from "./cloudinary.service";
-import { cloudinaryFolders } from "../constants/cloudinary.constant";
+import { uploadToS3 } from "./s3.service";
+import { storageFolders } from "../constants/storage.constant";
 import { uploadSizeLimits } from "../constants/limits.constants";
 import { ApiError } from "../utils/apiErrorHandler";
 import { StatusCodes } from "http-status-codes";
@@ -35,10 +35,11 @@ export const uploadGalleryImage = async (params: {
     throw new ApiError(StatusCodes.BAD_REQUEST, "Image already uploaded.");
   }
 
-  const uploadData = await uploadToCloudinary(
+  const uploadData = await uploadToS3(
     file.buffer,
     file.originalname,
-    cloudinaryFolders.GALLERY_IMAGES,
+    storageFolders.GALLERY_IMAGES,
+    file.mimetype,
   );
   if (!uploadData) {
     throw new ApiError(
@@ -52,7 +53,7 @@ export const uploadGalleryImage = async (params: {
       storeId,
       userId,
       url: uploadData.url,
-      publicId: uploadData.public_id,
+      publicId: uploadData.key,
       hash,
       name: file.originalname,
     },
