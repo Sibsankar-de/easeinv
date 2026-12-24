@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getStoreConfig, getProducts, getCollections } from "@/services";
 import { ProductCard } from "@/components/common/product-card";
+import { Price } from "@/components/common/price";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowRight, Sparkles } from "lucide-react";
@@ -118,7 +119,7 @@ export default async function HomePage() {
                         {flagshipProduct.title}
                       </h3>
                       <p className="text-sm font-bold text-foreground mt-1">
-                        {store.currencySymbol}{flagshipProduct.price.toFixed(2)}
+                        <Price amount={flagshipProduct.price} />
                       </p>
                     </div>
                     <Link

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Star, ShoppingBag, Check } from "lucide-react";
 import { useCart } from "@/context/cart-context";
+import { useCurrency } from "@/context/currency-context";
 import * as React from "react";
 
 interface ProductCardProps {
@@ -15,8 +16,9 @@ interface ProductCardProps {
   currencySymbol?: string;
 }
 
-export function ProductCard({ product, currencySymbol = "$" }: ProductCardProps) {
+export function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCart();
+  const { format } = useCurrency();
   const [justAdded, setJustAdded] = React.useState(false);
 
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -100,13 +102,11 @@ export function ProductCard({ product, currencySymbol = "$" }: ProductCardProps)
         <div className="flex flex-col">
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-bold tracking-tight text-foreground">
-              {currencySymbol}
-              {product.price.toFixed(2)}
+              {format(product.price)}
             </span>
             {product.compareAtPrice && (
               <span className="text-xs text-muted-foreground line-through">
-                {currencySymbol}
-                {product.compareAtPrice.toFixed(2)}
+                {format(product.compareAtPrice)}
               </span>
             )}
           </div>

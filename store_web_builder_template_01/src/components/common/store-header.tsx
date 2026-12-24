@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { CountrySelector } from "@/components/common/country-selector";
 import { ShoppingBag, User, Menu, ArrowRight, LogOut } from "lucide-react";
 
 interface StoreHeaderProps {
@@ -106,7 +107,8 @@ export function StoreHeader({
                     <ArrowRight className="size-4 opacity-50" />
                   </Link>
                 ))}
-                <div className="pt-4 mt-4 border-t border-border">
+                <div className="pt-4 mt-4 border-t border-border space-y-3">
+                  <CountrySelector fullWidth />
                   {customerName ? (
                     <button
                       type="button"
@@ -158,7 +160,10 @@ export function StoreHeader({
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden sm:block">
+            <CountrySelector />
+          </div>
           {customerName ? (
             <button
               type="button"

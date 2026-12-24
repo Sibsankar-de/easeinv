@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/context/cart-context";
+import { useCurrency } from "@/context/currency-context";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -17,6 +18,7 @@ export default function CartPage() {
     itemCount,
     subtotal,
   } = useCart();
+  const { format } = useCurrency();
 
   const freeShippingThreshold = 100;
   const amountToFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
@@ -72,7 +74,7 @@ export default function CartPage() {
           <div className="mb-8 rounded-xl border border-border/70 bg-muted/20 p-4 text-xs">
             <div className="flex items-center justify-between mb-2">
               <span className="font-medium text-foreground">
-                Add <span className="font-mono font-bold">${amountToFreeShipping.toFixed(2)}</span> more to unlock Free Express Shipping
+                Add <span className="font-mono font-bold">{format(amountToFreeShipping)}</span> more to unlock Free Express Shipping
               </span>
               <Truck className="size-4 text-muted-foreground" />
             </div>
@@ -125,7 +127,7 @@ export default function CartPage() {
                           </p>
                         )}
                         <p className="text-xs text-muted-foreground font-mono">
-                          Unit: ${itemPrice.toFixed(2)}
+                          Unit: {format(itemPrice)}
                         </p>
                       </div>
                     </div>
@@ -157,7 +159,7 @@ export default function CartPage() {
 
                       {/* Total for this item */}
                       <span className="text-sm font-bold font-mono text-foreground w-20 text-right">
-                        ${itemTotal.toFixed(2)}
+                        {format(itemTotal)}
                       </span>
 
                       {/* Remove Button */}
@@ -195,7 +197,7 @@ export default function CartPage() {
               <CardContent className="space-y-3 pt-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Subtotal ({itemCount} items)</span>
-                  <span className="font-mono font-semibold text-foreground">${subtotal.toFixed(2)}</span>
+                  <span className="font-mono font-semibold text-foreground">{format(subtotal)}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Estimated Shipping</span>
@@ -214,7 +216,7 @@ export default function CartPage() {
 
                 <div className="flex items-center justify-between text-sm font-bold text-foreground pt-1">
                   <span>Subtotal</span>
-                  <span className="text-lg font-mono">${subtotal.toFixed(2)}</span>
+                  <span className="text-lg font-mono">{format(subtotal)}</span>
                 </div>
               </CardContent>
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/context/cart-context";
+import { useCurrency } from "@/context/currency-context";
 import type {
   EaseinvCalculateShippingResponseDTO,
   EaseinvDeliverabilityResponseDTO,
@@ -44,6 +45,8 @@ interface SessionState {
 
 export default function CheckoutPage() {
   const { items, itemCount, subtotal, clearCart } = useCart();
+  const { format, formatStoreAmount, isConverted, storeCurrency } =
+    useCurrency();
 
   const [session, setSession] = React.useState<SessionState>({
     loading: true,
@@ -173,7 +176,7 @@ export default function CheckoutPage() {
       setAppliedCoupon(verified);
       setFormData((prev) => ({ ...prev, couponCode: verified.coupon.code }));
       toast.success(`Coupon ${verified.coupon.code} applied.`, {
-        description: `You save $${verified.discountAmount.toFixed(2)}.`,
+        description: `You save ${format(verified.discountAmount)}.`,
       });
     } catch (error) {
       const message =
@@ -384,34 +387,34 @@ export default function CheckoutPage() {
             <div className="flex justify-between">
               <span className="text-muted-foreground">Subtotal:</span>
               <span className="text-foreground">
-                ${createdOrder.subtotal.toFixed(2)}
+                {format(createdOrder.subtotal)}
               </span>
             </div>
             {createdOrder.discountAmount > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Discount:</span>
                 <span className="text-emerald-600">
-                  -${createdOrder.discountAmount.toFixed(2)}
+                  -{format(createdOrder.discountAmount)}
                 </span>
               </div>
             )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">Shipping:</span>
               <span className="text-foreground">
-                ${createdOrder.shippingAmount.toFixed(2)}
+                {format(createdOrder.shippingAmount)}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Tax:</span>
               <span className="text-foreground">
-                ${createdOrder.taxAmount.toFixed(2)}
+                {format(createdOrder.taxAmount)}
               </span>
             </div>
             <Separator />
             <div className="flex justify-between pt-1">
               <span className="text-muted-foreground">Total Amount:</span>
               <span className="font-bold text-foreground">
-                ${createdOrder.totalAmount.toFixed(2)}
+                {format(createdOrder.totalAmount)}
               </span>
             </div>
           </div>
@@ -590,7 +593,7 @@ export default function CheckoutPage() {
                   <span className="font-mono font-bold">
                     {shippingResult.shippingAmount === 0
                       ? "FREE"
-                      : `$${shippingResult.shippingAmount.toFixed(2)}`}
+                      : format(shippingResult.shippingAmount)}
                   </span>
                 </div>
               )}
@@ -641,7 +644,7 @@ export default function CheckoutPage() {
                             : ""}{" "}
                           (save{" "}
                           <span className="font-mono font-semibold">
-                            ${appliedCoupon.discountAmount.toFixed(2)}
+                            {format(appliedCoupon.discountAmount)}
                           </span>
                           )
                         </span>
@@ -725,7 +728,7 @@ export default function CheckoutPage() {
                           </div>
                         </div>
                         <span className="font-mono font-semibold">
-                          ${(price * item.quantity).toFixed(2)}
+                          {format(price * item.quantity)}
                         </span>
                       </div>
                     );
@@ -738,7 +741,7 @@ export default function CheckoutPage() {
                   <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal</span>
                     <span className="font-mono text-foreground">
-                      ${subtotal.toFixed(2)}
+                      {format(subtotal)}
                     </span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
@@ -748,14 +751,14 @@ export default function CheckoutPage() {
                         ? "Calculate above"
                         : displayedShipping === 0
                           ? "FREE"
-                          : `$${displayedShipping.toFixed(2)}`}
+                          : format(displayedShipping)}
                     </span>
                   </div>
                   {displayedDiscount > 0 && appliedCoupon && (
                     <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                       <span>Discount ({appliedCoupon.coupon.code})</span>
                       <span className="font-mono">
-                        -${displayedDiscount.toFixed(2)}
+                        -{format(displayedDiscount)}
                       </span>
                     </div>
                   )}
@@ -772,9 +775,15 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-sm font-bold text-foreground pt-1">
                   <span>Estimated Total</span>
                   <span className="text-xl font-mono">
-                    ${displayedTotal.toFixed(2)}
+                    {format(displayedTotal)}
                   </span>
                 </div>
+                {isConverted && (
+                  <p className="text-[11px] text-muted-foreground text-right">
+                    Converted estimate. Order is billed in {storeCurrency} (
+                    {formatStoreAmount(displayedTotal)}).
+                  </p>
+                )}
               </CardContent>
 
               <CardFooter className="pt-2">

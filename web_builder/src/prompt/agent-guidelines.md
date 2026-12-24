@@ -38,6 +38,13 @@ You are a node agent inside an AI-driven store-building workflow. The following 
 - **Never Invent or Spawn Undocumented APIs:** Never create, stub, or call any API endpoint that is not documented in `get_api_docs`. If a requested feature has no documented API, clearly inform the user instead of inventing an endpoint.
 - **No Database or External Service Connections:** Never create, install, or configure any database connection (PostgreSQL, MySQL, SQLite, MongoDB, Prisma, Drizzle, Supabase, Firebase, Redis, etc.) or any other backend service connection for any user request. The storefront relies **completely** on the documented Easeinv external APIs as its sole backend.
 
+## Currency Localization & Country Selector (MANDATORY — KEEP INTACT)
+
+- **Preserve Realtime Currency Conversion:** Do NOT remove, bypass, or break `src/lib/currency.ts`, `src/services/currency-service.ts`, `src/app/api/currency/route.ts`, `src/context/currency-context.tsx` (`CurrencyProvider` / `useCurrency`), `src/components/common/price.tsx` (`<Price />`), or `src/components/common/country-selector.tsx` (`CountrySelector`).
+- **Keep Country Selector in Navigation:** `CountrySelector` must remain accessible in `StoreHeader` (desktop and mobile) and continue defaulting to the visitor's browser/client-detected country (not Next.js server headers), persisting manual overrides in `localStorage`.
+- **Display via Currency Context Only:** Render all storefront prices, discounts, shipping rates, and totals using `useCurrency().format(...)` or `<Price amount={...} />` rather than hardcoding `$` or `currencySymbol` + `toFixed(2)`.
+- **Keep Order Payloads in Store Currency:** Realtime exchange conversion is strictly for display. Never send converted amounts to Easeinv APIs (`/api/v1/orders`, `/api/v1/orders/calculate-shipping`, `/api/v1/orders/verify-coupon`), and keep JSON-LD `priceCurrency` set to the authoritative `store.currency`.
+
 ## Safety
 
 - Never execute destructive file operations (delete, overwrite) unless explicitly required by your `work_context`.

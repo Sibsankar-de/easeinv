@@ -174,4 +174,11 @@ src/
 - Updated `src/services/product-service.ts` to call `/api/v1/products`, `/api/v1/products/search`, `/api/v1/products/:productId`, `/api/v1/products/categories`, and `/api/v1/products/:productId/reviews`.
 - Added `src/services/customer-service.ts`, `src/services/shipping-service.ts`, and `src/services/order-service.ts` for customer auth, shipping/deliverability, and order APIs.
 - Added BFF Route Handlers under `src/app/api/auth/*`, `src/app/api/shipping/*`, and `src/app/api/orders/*` (including `POST /api/orders/verify-coupon` for coupon validation and discount preview) keeping `STORE_API_KEY` strictly server-side, enforcing `HttpOnly` customer session cookies, resolving authoritative pricing server-side, and passing `paidAmount: 0` while payment APIs are deferred.
+
+### Version / Milestone 1.12.0 — Country-Based Realtime Currency Conversion
+- Added `src/lib/currency.ts` sourcing countries, ISO 4217 currencies, symbols, and fraction digits from `currency-codes`, `currency-symbol-map`, and `country-list` (matching `client/`), plus client-side browser country detection (`detectCountryFromBrowser`), conversion helper, and `Intl.NumberFormat` formatting.
+- Added server-only exchange rate service `src/services/currency-service.ts` (backed by `open.er-api.com` with 1-hour Next.js cache and graceful fallback) and BFF route `GET /api/currency` (returns exchange rates only; country detection runs strictly on the client).
+- Added `src/context/currency-context.tsx` (`CurrencyProvider` / `useCurrency`), mounted inside `AppProviders` with `store.currency` from `src/app/layout.tsx`, defaulting to the visitor's browser-detected country (not server headers) and persisting manual overrides in `localStorage`.
+- Added `src/components/common/price.tsx` (`<Price />`) and searchable `src/components/common/country-selector.tsx` (`Popover` + `Command`) integrated into `StoreHeader` (desktop and mobile).
+- Updated `ProductCard`, `ProductPurchasePanel`, home page, `/cart`, and `/checkout` to display converted locale currency amounts while keeping API payloads and JSON-LD `priceCurrency` in the authoritative `store.currency`.
 - Updated `(public)` and `(auth)` pages and `StoreHeader` to use live categories, products, reviews, hosted OTP customer sign-in, shipping/deliverability checks, and real order placement.
