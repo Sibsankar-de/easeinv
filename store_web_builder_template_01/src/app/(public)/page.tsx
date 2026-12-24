@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { getStoreConfig, getProducts, getCategories } from "@/services";
+import { getStoreConfig, getProducts, getCollections } from "@/services";
 import { ProductCard } from "@/components/common/product-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,14 +23,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const store = await getStoreConfig();
-  const [{ items: products }, categories] = await Promise.all([
+  const [{ items: products }, { items: collections }] = await Promise.all([
     getProducts({ limit: 12 }),
-    getCategories(),
+    getCollections({ limit: 12 }),
   ]);
 
   const flagshipProduct = products[0];
-  const primaryCategory = categories[0];
-  const featuredCategories = categories.slice(0, 3);
+  const primaryCollection = collections[0];
+  const featuredCollections = collections.slice(0, 3);
 
   return (
     <div className="flex flex-col">
@@ -61,12 +61,12 @@ export default async function HomePage() {
                   <span>Explore Collection</span>
                   <ArrowRight className="size-4 ml-1.5" />
                 </a>
-                {primaryCategory && (
+                {primaryCollection && (
                   <Link
-                    href={`/category/${primaryCategory.slug}`}
+                    href={`/collection/${primaryCollection.slug}`}
                     className={buttonVariants({ size: "lg", variant: "outline" })}
                   >
-                    View {primaryCategory.name}
+                    View {primaryCollection.name}
                   </Link>
                 )}
               </div>
@@ -109,9 +109,9 @@ export default async function HomePage() {
                   </div>
                   <div className="p-5 flex items-center justify-between">
                     <div>
-                      {flagshipProduct.categories[0] && (
+                      {flagshipProduct.collections[0] && (
                         <p className="text-xs uppercase tracking-wider text-muted-foreground font-mono">
-                          {flagshipProduct.categories[0].name}
+                          {flagshipProduct.collections[0].name}
                         </p>
                       )}
                       <h3 className="font-semibold text-base text-foreground mt-0.5">
@@ -136,39 +136,51 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 2. BENTO GRID MARKETING & CATEGORY HIGHLIGHTS */}
-      {featuredCategories.length > 0 && (
-        <section className="py-16 sm:py-24 border-b border-border/60">
+      {/* 2. BENTO GRID MARKETING & COLLECTION HIGHLIGHTS */}
+      {featuredCollections.length > 0 && (
+        <section id="collections" className="py-16 sm:py-24 border-b border-border/60">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 max-w-2xl">
               <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
                 Curated Index
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-                Browse by Category
+                Browse by Collection
               </h2>
               <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                Explore our core collections directly from the store catalog.
+                Explore our curated collections directly from the store catalog.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 auto-rows-[220px]">
-              {featuredCategories.map((category, index) => (
+              {featuredCollections.map((collection, index) => (
                 <Link
-                  key={category.id}
-                  href={`/category/${category.slug}`}
+                  key={collection.id}
+                  href={`/collection/${collection.slug}`}
                   className={`group relative rounded-xl border border-border/80 bg-card overflow-hidden p-6 sm:p-8 flex flex-col justify-between transition-all hover:border-foreground/40 hover:shadow-md ${
                     index === 0 ? "md:col-span-2" : ""
                   }`}
                 >
-                  <div>
+                  {collection.thumbnailUrl && (
+                    <>
+                      <Image
+                        src={collection.thumbnailUrl}
+                        alt={collection.name}
+                        fill
+                        unoptimized
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/50 to-background/20" />
+                    </>
+                  )}
+                  <div className="relative z-10">
                     <Badge variant="secondary" className="text-xs font-mono">
-                      0{index + 1} / Category
+                      0{index + 1} / Collection
                     </Badge>
                   </div>
-                  <div>
+                  <div className="relative z-10">
                     <h3 className="text-xl font-bold text-foreground">
-                      {category.name}
+                      {collection.name}
                     </h3>
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground mt-3 group-hover:translate-x-1 transition-transform">
                       Browse Collection <ArrowRight className="size-3" />
@@ -228,14 +240,14 @@ export default async function HomePage() {
             </div>
 
             <div className="flex items-center gap-2">
-              {categories.slice(0, 4).map((cat) => (
+              {collections.slice(0, 4).map((collection) => (
                 <Link
-                  key={cat.id}
-                  href={`/category/${cat.slug}`}
+                  key={collection.id}
+                  href={`/collection/${collection.slug}`}
                   className="hidden md:inline-flex"
                 >
                   <Button variant="ghost" size="sm" className="text-xs">
-                    {cat.name}
+                    {collection.name}
                   </Button>
                 </Link>
               ))}

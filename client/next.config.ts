@@ -5,10 +5,15 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
   images: {
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
     remotePatterns: [
       {
         protocol: "https",
         hostname: "**", // allow all hosts
+      },
+      {
+        protocol: "http",
+        hostname: "localhost",
       },
     ],
   },

@@ -62,7 +62,7 @@ async function ProductDetailContent({ params }: ProductPageProps) {
     getProductReviews(product.id, { page: 1, limit: 10 }),
   ]);
 
-  const primaryCategory = product.categories[0];
+  const primaryCollection = product.collections[0];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -106,11 +106,11 @@ async function ProductDetailContent({ params }: ProductPageProps) {
                 <BreadcrumbLink href="/">Home</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
-              {primaryCategory && (
+              {primaryCollection && (
                 <>
                   <BreadcrumbItem>
-                    <BreadcrumbLink href={`/category/${primaryCategory.slug}`}>
-                      {primaryCategory.name}
+                    <BreadcrumbLink href={`/collection/${primaryCollection.slug}`}>
+                      {primaryCollection.name}
                     </BreadcrumbLink>
                   </BreadcrumbItem>
                   <BreadcrumbSeparator />
@@ -132,12 +132,12 @@ async function ProductDetailContent({ params }: ProductPageProps) {
 
           <div className="lg:col-span-5 flex flex-col justify-start space-y-4">
             <div className="space-y-1.5">
-              {primaryCategory && (
+              {primaryCollection && (
                 <Link
-                  href={`/category/${primaryCategory.slug}`}
+                  href={`/collection/${primaryCollection.slug}`}
                   className="text-xs font-mono uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors font-medium"
                 >
-                  {primaryCategory.name}
+                  {primaryCollection.name}
                 </Link>
               )}
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-tight">
@@ -316,9 +316,9 @@ async function ProductDetailContent({ params }: ProductPageProps) {
                   Complementary Objects & Recommendations
                 </h2>
               </div>
-              {primaryCategory && (
+              {primaryCollection && (
                 <Link
-                  href={`/category/${primaryCategory.slug}`}
+                  href={`/collection/${primaryCollection.slug}`}
                   className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Browse Collection →

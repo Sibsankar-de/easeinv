@@ -1,4 +1,5 @@
 import { CategoryDto } from "./categoryDto";
+import { CollectionRefDto } from "./collectionDto";
 
 export enum ProductStockStatus {
   AVAILABLE = "AVAILABLE",
@@ -81,6 +82,8 @@ export type ProductDto = {
   thumbnailUrl?: string | null;
   price?: number;
   categories?: CategoryDto[];
+  collections?: CollectionRefDto[];
+  collectionIds?: string[];
   buyingPricePerQuantity: number;
   mrp?: number | null;
   totalStock?: number;

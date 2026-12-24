@@ -5,6 +5,9 @@ import {
   updateProduct,
   deleteProduct,
   getProductById,
+  syncProductCategories,
+  syncProductCollections,
+  syncProductImages,
   rearrangeProductImages,
   exportProducts,
 } from "../../controllers/internal/product.controller";
@@ -24,6 +27,21 @@ router.post("/:storeId", verifyManagerLevelAccess, createProduct);
 
 router.get("/:storeId/:productId", verifyManagerLevelAccess, getProductById);
 router.patch("/:storeId/:productId", verifyManagerLevelAccess, updateProduct);
+router.patch(
+  "/:storeId/:productId/categories",
+  verifyManagerLevelAccess,
+  syncProductCategories,
+);
+router.patch(
+  "/:storeId/:productId/collections",
+  verifyManagerLevelAccess,
+  syncProductCollections,
+);
+router.patch(
+  "/:storeId/:productId/images",
+  verifyManagerLevelAccess,
+  syncProductImages,
+);
 router.patch(
   "/:storeId/:productId/rearrange-images",
   verifyManagerLevelAccess,

@@ -22,12 +22,25 @@ export interface EaseinvPaginatedResult<T> {
   hasPrevPage: boolean;
 }
 
-export interface EaseinvCategoryDTO {
+export interface EaseinvCollectionRefDTO {
   id: string;
-  storeId?: string;
   name: string;
-  createdAt?: string;
-  updatedAt?: string;
+  slug: string;
+  thumbnailUrl: string | null;
+}
+
+export interface EaseinvCollectionDTO {
+  id: string;
+  storeId: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  thumbnailImageId: string | null;
+  thumbnailUrl: string | null;
+  thumbnailName: string | null;
+  productCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface EaseinvPricePerQuantityDTO {
@@ -106,7 +119,7 @@ export interface EaseinvProductSummaryDTO {
   reviewCount: number;
   alertThreshold: number;
   createdAt: string;
-  categories: EaseinvCategoryDTO[];
+  collections: EaseinvCollectionRefDTO[];
 }
 
 export interface EaseinvProductDetailDTO {
@@ -137,7 +150,7 @@ export interface EaseinvProductDetailDTO {
   variantOptions: EaseinvVariantOptionDTO[];
   variants: EaseinvProductVariantDTO[];
   seo: EaseinvProductSeoDTO;
-  categories: EaseinvCategoryDTO[];
+  collections: EaseinvCollectionRefDTO[];
   images: EaseinvProductImageDTO[];
   shippingProfiles: EaseinvProductShippingProfileDTO[];
   lastStockAmount: number;

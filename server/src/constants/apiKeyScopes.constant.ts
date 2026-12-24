@@ -10,6 +10,11 @@ export const CATEGORY_READ_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.CATEGORY_READ,
 ];
 
+export const COLLECTION_READ_SCOPES: ApiKeyScope[] = [
+  ApiKeyScope.ADMIN,
+  ApiKeyScope.COLLECTION_READ,
+];
+
 export const CUSTOMER_AUTH_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.ADMIN,
   ApiKeyScope.CUSTOMER_AUTH,

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getCategories, getStoreConfig } from "@/services";
+import { getCollections, getStoreConfig } from "@/services";
 import { StoreHeader } from "@/components/common/store-header";
 import { StoreFooter } from "@/components/common/store-footer";
 
@@ -8,9 +8,9 @@ export default async function PublicLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [store, categories] = await Promise.all([
+  const [store, { items: collections }] = await Promise.all([
     getStoreConfig(),
-    getCategories(),
+    getCollections({ limit: 12 }),
   ]);
 
   return (
@@ -23,7 +23,7 @@ export default async function PublicLayout({
         <StoreHeader
           storeName={store.name}
           announcementText={store.announcementText}
-          categories={categories}
+          collections={collections}
         />
       </Suspense>
       <main className="flex-1">{children}</main>
@@ -31,6 +31,7 @@ export default async function PublicLayout({
         storeName={store.name}
         contactEmail={store.contact.email}
         supportPhone={store.contact.phone}
+        collections={collections}
       />
     </div>
   );

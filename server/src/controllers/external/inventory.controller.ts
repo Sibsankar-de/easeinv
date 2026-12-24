@@ -4,8 +4,10 @@ import { ApiResponse } from "../../utils/apiResponseHandler";
 import { StatusCodes } from "http-status-codes";
 import * as inventoryService from "../../services/inventory.service";
 import * as categoryService from "../../services/category.service";
+import * as collectionService from "../../services/collection.service";
 import * as reviewService from "../../services/review.service";
 import { uuidSchema } from "../../schemas/base.schema";
+import { collectionListQuerySchema } from "../../schemas/collection.schema";
 import { externalReviewQuerySchema } from "../../schemas/review.schema";
 import { validateBody } from "../../utils/validate.utils";
 
@@ -17,6 +19,7 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
   const sortBy = (req.query.sortBy as string) || "createdAt";
   const sortOrder = req.query.sortOrder === "desc" ? "desc" : "asc";
   const categoryId = (req.query.categoryId as string) || undefined;
+  const collectionId = (req.query.collectionId as string) || undefined;
 
   const productList = await inventoryService.getProducts({
     storeId,
@@ -26,6 +29,7 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
     sortBy,
     sortOrder,
     categoryId,
+    collectionId,
   });
 
   return res
@@ -71,6 +75,37 @@ export const getCategories = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(new ApiResponse(StatusCodes.OK, categories, "Categories fetched"));
+  },
+);
+
+export const getCollections = asyncHandler(
+  async (req: Request, res: Response) => {
+    const storeId = req.store!.id;
+    const params = validateBody(collectionListQuerySchema, req.query);
+
+    const collections = await collectionService.getCollections(storeId, params);
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(StatusCodes.OK, collections, "Collections fetched"),
+      );
+  },
+);
+
+export const getCollection = asyncHandler(
+  async (req: Request, res: Response) => {
+    const storeId = req.store!.id;
+    const { identifier } = req.params as { identifier: string };
+
+    const collection = await collectionService.getCollectionByIdOrSlug(
+      storeId,
+      identifier,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(new ApiResponse(StatusCodes.OK, collection, "Collection fetched"));
   },
 );
 

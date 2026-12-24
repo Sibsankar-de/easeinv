@@ -8,6 +8,9 @@ import {
   productCreateUpdateSchema,
   productExportQuerySchema,
   rearrangeImagesSchema,
+  syncProductCategoriesSchema,
+  syncProductCollectionsSchema,
+  syncProductImagesSchema,
 } from "../../schemas/product.schema";
 import { searchProductsInElasticsearch } from "../../services/elasticsearch.service";
 
@@ -19,6 +22,7 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
   const sortBy = (req.query.sortBy as string) || "createdAt";
   const sortOrder = req.query.sortOrder === "desc" ? "desc" : "asc";
   const categoryId = (req.query.categoryId as string) || undefined;
+  const collectionId = (req.query.collectionId as string) || undefined;
 
   const productList = await inventoryService.getProducts({
     storeId,
@@ -28,6 +32,7 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
     sortBy,
     sortOrder,
     categoryId,
+    collectionId,
   });
 
   return res
@@ -98,6 +103,84 @@ export const deleteProduct = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(new ApiResponse(StatusCodes.OK, result, "Product deleted"));
+  },
+);
+
+export const syncProductCategories = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { storeId, productId } = req.params as {
+      storeId: string;
+      productId: string;
+    };
+    const validatedBody = validateBody(syncProductCategoriesSchema, req.body);
+
+    const categories = await inventoryService.syncProductCategories(
+      storeId,
+      productId,
+      validatedBody.categoryIds,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          categories,
+          "Product categories updated",
+        ),
+      );
+  },
+);
+
+export const syncProductCollections = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { storeId, productId } = req.params as {
+      storeId: string;
+      productId: string;
+    };
+    const validatedBody = validateBody(syncProductCollectionsSchema, req.body);
+
+    const collections = await inventoryService.syncProductCollections(
+      storeId,
+      productId,
+      validatedBody.collectionIds,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          collections,
+          "Product collections updated",
+        ),
+      );
+  },
+);
+
+export const syncProductImages = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { storeId, productId } = req.params as {
+      storeId: string;
+      productId: string;
+    };
+    const validatedBody = validateBody(syncProductImagesSchema, req.body);
+
+    const productImages = await inventoryService.syncProductImages(
+      storeId,
+      productId,
+      validatedBody.imageIds,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          productImages,
+          "Product images updated",
+        ),
+      );
   },
 );
 

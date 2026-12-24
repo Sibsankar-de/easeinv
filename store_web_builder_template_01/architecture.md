@@ -10,7 +10,7 @@ The Easeinv Store Web Builder Template is a starter codebase designed to be clon
 
 ### Core Objectives
 1. **High Clonability**: A fresh store instance can be initialized with minimal code modification, driven purely by configuration models and store settings DTOs.
-2. **Seamless External API Integration**: Product catalog, categories, reviews, customer authentication, shipping calculations, deliverability checks, and order placement call Easeinv's external `/api/v1/*` APIs via server-side services and BFF Route Handlers using `EASEINV_API_URL` and `STORE_API_KEY`. Storefront branding/metadata remains placeholder-driven until an external store config endpoint is exposed.
+2. **Seamless External API Integration**: Product catalog, collections, reviews, customer authentication, shipping calculations, deliverability checks, and order placement call Easeinv's external `/api/v1/*` APIs via server-side services and BFF Route Handlers using `EASEINV_API_URL` and `STORE_API_KEY`. Storefront branding/metadata remains placeholder-driven until an external store config endpoint is exposed.
 3. **Server-Side Security & BFF Pattern**: The template acts as a secure Backend-For-Frontend (BFF). Browser clients never directly access private microservice endpoints, API secrets, or billing tokens. All interactions route through Server Components and Server Services.
 4. **Superior SEO & SSR Performance**: All public store pages (home, category catalog, product details, static informational pages) are pre-rendered or rendered on the server with automated metadata, JSON-LD schemas, and OpenGraph assets.
 5. **Partial Prerendering (PPR) & Cache Components**: Configured with Next.js 16 cache components and PPR, delivering static shell instant loads while streaming dynamic search params and recommendations safely via `<Suspense>`.
@@ -52,8 +52,8 @@ src/
 
 - **`(public)`**:
   - `(public)/layout.tsx`: Renders the universal storefront navigation (`StoreHeader`), main view container, and editorial footer (`StoreFooter`).
-  - `(public)/page.tsx` (`/`): Home page featuring the Editorial Hero, Bento Grid category/marketing highlights, Featured Product Catalog, and Manifesto statement.
-  - `(public)/category/[slug]/page.tsx` (`/category/[slug]`): Dynamic category catalog with breadcrumbs, category switcher, and Suspense-wrapped sorting.
+  - `(public)/page.tsx` (`/`): Home page featuring the Editorial Hero, Bento Grid collection/marketing highlights, Featured Product Catalog, and Manifesto statement.
+  - `(public)/collection/[slug]/page.tsx` (`/collection/[slug]`): Dynamic collection catalog with optional collection banner image, breadcrumbs, collection switcher, and Suspense-wrapped sorting.
   - `(public)/product/[slug]/page.tsx` (`/product/[slug]`): Complete product detail page with image gallery, interactive purchase panel (with variant selectors and quantity controls), unconstrained rich HTML/Markdown description block (supporting embedded tables and markdown formats), verified customer reviews linked directly from star ratings, and related recommendations.
   - `(public)/cart/page.tsx` (`/cart`): Interactive shopping bag with quantity steppers, item totals, free shipping progress bar, and order summary.
   - `(public)/checkout/page.tsx` (`/checkout`): Two-column checkout flow with contact details, shipping destination form, shipping method toggles, and direct order placement CTA.
@@ -69,7 +69,7 @@ src/
 - All public store pages run as React Server Components (RSC) on the server.
 - The `generateMetadata()` function dynamically reads store configuration and product DTOs to generate page titles, meta descriptions, OpenGraph images, and canonical URLs.
 - In `src/app/(public)/product/[slug]/page.tsx`, schema.org JSON-LD structured data is injected into the HTML stream for direct indexing of product name, image URLs, SKU, availability, price currency, and star ratings.
-- Search queries and sorting parameters in `src/app/(public)/category/[slug]/page.tsx` are wrapped inside `<Suspense>` boundaries, enabling static shell pre-rendering alongside dynamic streaming for search/filter operations.
+- Search queries and sorting parameters in `src/app/(public)/collection/[slug]/page.tsx` are wrapped inside `<Suspense>` boundaries, enabling static shell pre-rendering alongside dynamic streaming for search/filter operations.
 
 ### 3.2 Client State & Cart Isolation
 - Cart state (`src/context/cart-context.tsx`) is isolated to a clean React context provider that synchronizes with `localStorage` safely without causing SSR hydration mismatches.

@@ -37,6 +37,7 @@ x-api-key: <STORE_API_KEY>
 | --- | --- |
 | `product:read` | List products, search products, get product details, get product reviews |
 | `category:read` | List store categories |
+| `collection:read` | List store collections (paginated) and fetch a single collection by slug or ID |
 | `customer:auth` | Initiate customer login, verify customer session, revoke customer session |
 | `order:read` | List/search orders, get order details, calculate shipping, check deliverability |
 | `order:create` | Create new orders |
@@ -111,6 +112,8 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
 | `GET /api/v1/inventory/products/:slug` | Get full product details by slug or UUID |
 | `GET /api/v1/inventory/products/:productId/reviews` | Get paginated product reviews and summary |
 | `GET /api/v1/inventory/categories` | List store categories |
+| `GET /api/v1/inventory/collections` | List store collections (paginated) |
+| `GET /api/v1/inventory/collections/:identifier` | Get collection details by slug or UUID |
 
 ---
 
@@ -133,6 +136,7 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
 | `sortBy` | string | `"createdAt"` | Product model field to sort by (e.g. `createdAt`, `name`, `mrp`, `averageRating`) |
 | `sortOrder` | `"asc" \| "desc"` | `"asc"` | Sort direction (`"desc"` or anything else treated as `"asc"`) |
 | `categoryId` | string (UUID) | — | Filter products assigned to this category |
+| `collectionId` | string (UUID) | — | Filter products assigned to this collection |
 
 #### Response (`200 OK`)
 
@@ -171,6 +175,14 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
             "name": "Electronics",
             "createdAt": "2026-01-10T08:00:00.000Z",
             "updatedAt": "2026-01-10T08:00:00.000Z"
+          }
+        ],
+        "collections": [
+          {
+            "id": "770e8400-e29b-41d4-a716-446655440011",
+            "name": "Featured Audio",
+            "slug": "featured-audio",
+            "thumbnailUrl": "https://cdn.example.com/gallery_images/audio.jpg"
           }
         ]
       }
@@ -235,7 +247,8 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
       "reviewCount": 14,
       "alertThreshold": 5,
       "createdAt": "2026-01-15T10:00:00.000Z",
-      "categories": []
+      "categories": [],
+      "collections": []
     }
   ],
   "messege": "Products fetched",
@@ -322,6 +335,14 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
         "updatedAt": "2026-01-10T08:00:00.000Z"
       }
     ],
+    "collections": [
+      {
+        "id": "770e8400-e29b-41d4-a716-446655440011",
+        "name": "Featured Audio",
+        "slug": "featured-audio",
+        "thumbnailUrl": "https://cdn.example.com/gallery_images/audio.jpg"
+      }
+    ],
     "images": [
       {
         "id": "aa0e8400-e29b-41d4-a716-446655440005",
@@ -387,7 +408,84 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
 }
 ```
 
-> **Note**: Categories currently do not include `slug`, `description`, `imageUrl`, or `productCount`. Generate URL-safe slugs client/server-side from `name` (or route by `id`).
+> **Note**: Categories currently do not include `slug`, `description`, `imageUrl`, or `productCount`. Use **Collections** (`/api/v1/inventory/collections`) for storefront navigation, featured showcases, and collection landing pages.
+
+---
+
+## Section: collections
+
+### 1. List Collections
+
+- **Endpoint**: `GET /api/v1/inventory/collections`
+- **Scope**: `collection:read` (or `admin`)
+- **When to use**: Storefront navigation menus, homepage curated collection grids, and collection directories.
+- **What it does**: Returns a paginated list of collections belonging to the store, including `slug`, `description`, `thumbnailUrl`, and `productCount`.
+
+#### Query Parameters
+
+| Param | Type | Default | Description |
+| --- | --- | --- | --- |
+| `page` | number (int >= 1) | `1` | 1-based page number |
+| `limit` | number (int 1..100) | `20` | Items per page |
+| `query` | string | `""` | Case-insensitive match against `name` or `slug` |
+| `sortBy` | `"name" \| "createdAt" \| "updatedAt"` | `"createdAt"` | Sort field |
+| `sortOrder` | `"asc" \| "desc"` | `"desc"` | Sort direction |
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "docs": [
+      {
+        "id": "770e8400-e29b-41d4-a716-446655440011",
+        "storeId": "770e8400-e29b-41d4-a716-446655440002",
+        "name": "Featured Audio",
+        "slug": "featured-audio",
+        "description": "Studio headphones and acoustic essentials.",
+        "thumbnailImageId": "880e8400-e29b-41d4-a716-446655440003",
+        "thumbnailUrl": "https://cdn.example.com/gallery_images/audio.jpg",
+        "thumbnailName": "audio.jpg",
+        "productCount": 6,
+        "createdAt": "2026-01-12T08:00:00.000Z",
+        "updatedAt": "2026-01-14T09:30:00.000Z"
+      }
+    ],
+    "totalDocs": 1,
+    "limit": 20,
+    "page": 1,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPrevPage": false
+  },
+  "messege": "Collections fetched",
+  "success": true
+}
+```
+
+---
+
+### 2. Get Collection by Slug or ID
+
+- **Endpoint**: `GET /api/v1/inventory/collections/:identifier`
+- **Scope**: `collection:read` (or `admin`)
+- **When to use**: Collection landing pages (`/collection/[slug]`) to render the collection title, description, cover image, and SEO metadata. Fetch products in the collection separately via `GET /api/v1/inventory/products?collectionId=<id>`.
+- **What it does**: Looks up by `id` first when `:identifier` is a valid UUID (falling back to `slug`); otherwise looks up directly by `slug`.
+
+#### Path Parameters
+
+| Param | Type | Description |
+| --- | --- | --- |
+| `identifier` | string | Collection URL slug or collection UUID |
+
+#### Response (`200 OK`)
+
+`data` is a single collection object matching an item in `GET /api/v1/inventory/collections`.
+
+#### Common Errors
+
+- `404 Not Found` — Collection does not exist or belongs to a different store.
 
 ---
 

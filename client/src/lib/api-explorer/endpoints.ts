@@ -5,7 +5,12 @@
  */
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
-export type ApiCollection = "products" | "categories" | "customers" | "orders";
+export type ApiCollection =
+  | "products"
+  | "categories"
+  | "collections"
+  | "customers"
+  | "orders";
 
 export interface ApiParam {
   name: string;
@@ -55,6 +60,8 @@ const PRODUCT_READ_SCOPES = ["admin", "product:read"];
 
 const CATEGORY_READ_SCOPES = ["admin", "category:read"];
 
+const COLLECTION_READ_SCOPES = ["admin", "collection:read"];
+
 const CUSTOMER_AUTH_SCOPES = ["admin", "customer:auth"];
 
 const ORDER_READ_SCOPES = ["admin", "order:read"];
@@ -69,7 +76,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/api/v1/inventory/products",
     name: "List Products",
     description:
-      "Retrieve a paginated list of product summaries in your store's inventory, including thumbnailUrl, calculated single-qty base-unit price, averageRating, and reviewCount. Supports pagination, sorting, and optional filtering by category.",
+      "Retrieve a paginated list of product summaries in your store's inventory, including thumbnailUrl, calculated single-qty base-unit price, averageRating, reviewCount, and assigned collections. Supports pagination, sorting, and optional filtering by category or collection.",
     collection: "products",
     scopes: PRODUCT_READ_SCOPES,
     params: [
@@ -113,6 +120,13 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         type: "string",
         required: false,
         desc: "Filter products by category ID.",
+        in: "query",
+      },
+      {
+        name: "collectionId",
+        type: "string",
+        required: false,
+        desc: "Filter products by collection ID.",
         in: "query",
       },
     ],
@@ -261,6 +275,132 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     description: "Retrieve all product categories for your store.",
     collection: "categories",
     scopes: CATEGORY_READ_SCOPES,
+  },
+
+  // Collections
+  {
+    id: "list-collections",
+    method: "GET",
+    path: "/api/v1/inventory/collections",
+    name: "List Collections",
+    description:
+      "Retrieve a paginated list of curated product collections for your store, including slug, description, thumbnail URL, and product count.",
+    collection: "collections",
+    scopes: COLLECTION_READ_SCOPES,
+    params: [
+      {
+        name: "page",
+        type: "integer",
+        required: false,
+        desc: "Page number (default: 1).",
+        in: "query",
+      },
+      {
+        name: "limit",
+        type: "integer",
+        required: false,
+        desc: "Items per page (default: 20, max: 100).",
+        in: "query",
+      },
+      {
+        name: "query",
+        type: "string",
+        required: false,
+        desc: "Search collections by name or slug.",
+        in: "query",
+      },
+      {
+        name: "sortBy",
+        type: "string",
+        required: false,
+        desc: "Field to sort by: name, createdAt, or updatedAt (default: createdAt).",
+        in: "query",
+      },
+      {
+        name: "sortOrder",
+        type: "string",
+        required: false,
+        desc: "Sort direction: asc or desc (default: desc).",
+        in: "query",
+      },
+    ],
+    responses: [
+      {
+        status: 200,
+        description: "Paginated collections fetched.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: {
+            docs: [
+              {
+                id: "string (uuid)",
+                storeId: "string (uuid)",
+                name: "string",
+                slug: "string",
+                description: "string | null",
+                thumbnailImageId: "string (uuid) | null",
+                thumbnailUrl: "string | null",
+                thumbnailName: "string | null",
+                productCount: "number",
+                createdAt: "string (ISO date)",
+                updatedAt: "string (ISO date)",
+              },
+            ],
+            totalDocs: "number",
+            limit: "number",
+            page: "number",
+            totalPages: "number",
+            hasNextPage: "boolean",
+            hasPrevPage: "boolean",
+          },
+        },
+      },
+    ],
+  },
+  {
+    id: "get-collection",
+    method: "GET",
+    path: "/api/v1/inventory/collections/:identifier",
+    name: "Get Collection",
+    description:
+      "Retrieve details for a single collection by its URL slug or UUID. If the parameter is a valid UUID, it looks up by ID first (falling back to slug); otherwise it looks up by slug.",
+    collection: "collections",
+    scopes: COLLECTION_READ_SCOPES,
+    params: [
+      {
+        name: "identifier",
+        type: "string",
+        required: true,
+        desc: "The collection slug or unique UUID.",
+        in: "path",
+      },
+    ],
+    responses: [
+      {
+        status: 200,
+        description: "Collection details fetched.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: {
+            id: "string (uuid)",
+            storeId: "string (uuid)",
+            name: "string",
+            slug: "string",
+            description: "string | null",
+            thumbnailImageId: "string (uuid) | null",
+            thumbnailUrl: "string | null",
+            thumbnailName: "string | null",
+            productCount: "number",
+            createdAt: "string (ISO date)",
+            updatedAt: "string (ISO date)",
+          },
+        },
+      },
+    ],
   },
 
   // Customers
@@ -623,6 +763,7 @@ export const ENDPOINT_COLLECTIONS: {
 }[] = [
   { key: "products", title: "Products" },
   { key: "categories", title: "Categories" },
+  { key: "collections", title: "Collections" },
   { key: "customers", title: "Customers" },
   { key: "orders", title: "Orders" },
 ];

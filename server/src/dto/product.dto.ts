@@ -23,6 +23,12 @@ import {
 } from "../converters/product.converter";
 
 import { CategoryDto, toCategoryDto } from "./category.dto";
+import {
+  CollectionRefDto,
+  CollectionRefInput,
+  collectionRefSelect,
+  toCollectionRefDto,
+} from "./collection.dto";
 import { calculatePrice } from "../utils/price-calculator";
 
 export interface ProductImageDto {
@@ -37,8 +43,18 @@ export interface ProductImageWithImage {
   id: string;
   priority: number;
   imageId: string;
-  image: GalleryImage;
+  image: Pick<GalleryImage, "url" | "name">;
 }
+
+export const toProductImageDto = (
+  img: ProductImageWithImage,
+): ProductImageDto => ({
+  id: img.id,
+  priority: img.priority,
+  imageId: img.imageId,
+  url: img.image.url,
+  name: img.image.name,
+});
 
 export interface ProductVariantResponseDto {
   id: string;
@@ -90,6 +106,7 @@ export interface ProductResponseDto {
   variants: ProductVariantResponseDto[];
   seo: ProductSeoDto;
   categories: CategoryDto[];
+  collections: CollectionRefDto[];
   images: ProductImageDto[];
   shippingProfiles: ProductShippingProfileDto[];
   lastStockAmount: number;
@@ -101,6 +118,13 @@ export interface ProductResponseDto {
 export const productSummaryInclude = {
   categories: {
     include: { category: true },
+  },
+  collections: {
+    select: {
+      collection: {
+        select: collectionRefSelect,
+      },
+    },
   },
   thumbnailImage: {
     select: { url: true },
@@ -127,6 +151,7 @@ export interface ProductSummaryResponseDto {
   alertThreshold: number;
   createdAt: Date;
   categories: CategoryDto[];
+  collections: CollectionRefDto[];
 }
 
 export const toProductDto = (
@@ -137,6 +162,7 @@ export const toProductDto = (
   shippingProfiles: (ShippingProduct & {
     shippingProfile: ShippingProfile;
   })[] = [],
+  collections: CollectionRefInput[] = [],
 ): ProductResponseDto => {
   const extraData = productExtraDataConverter(product.extraData);
   return {
@@ -180,13 +206,8 @@ export const toProductDto = (
       sortOrder: v.sortOrder,
     })),
     categories: categories.map(toCategoryDto),
-    images: images.map((img) => ({
-      id: img.id,
-      priority: img.priority,
-      imageId: img.imageId,
-      url: img.image.url,
-      name: img.image.name,
-    })),
+    collections: collections.map(toCollectionRefDto),
+    images: images.map(toProductImageDto),
     shippingProfiles: shippingProfiles.map((sp) => ({
       id: sp.shippingProfile.id,
       name: sp.shippingProfile.name,
@@ -202,6 +223,7 @@ export const toProductDto = (
 
 type ProductSummaryInput = Product & {
   categories?: (ProductCategory & { category: Category })[];
+  collections?: { collection: CollectionRefInput }[];
   thumbnailImage?: Pick<GalleryImage, "url"> | null;
 };
 
@@ -237,6 +259,9 @@ export const toProductSummaryDto = (
     createdAt: product.createdAt,
     categories: product.categories
       ? product.categories.map((pc) => toCategoryDto(pc.category))
+      : [],
+    collections: product.collections
+      ? product.collections.map((pc) => toCollectionRefDto(pc.collection))
       : [],
   };
 };

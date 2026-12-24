@@ -18,12 +18,14 @@ import { useStoreNavigation } from "@/hooks/store-navigation";
 export interface CategoryDeleteModalProps {
   openState: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
   category: CategoryDto | null;
 }
 
 export function CategoryDeleteModal({
   openState,
   onClose,
+  onSuccess,
   category,
 }: CategoryDeleteModalProps) {
   const { storeId } = useStoreNavigation();
@@ -46,6 +48,7 @@ export function CategoryDeleteModal({
       .then(() => {
         toast.success("Category deleted successfully!");
         setConfInput("");
+        onSuccess?.();
         onClose();
       });
   };

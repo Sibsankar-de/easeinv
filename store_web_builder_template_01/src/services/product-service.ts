@@ -1,12 +1,13 @@
 import { cache } from "react";
-import { easeinvFetch, hasEaseinvConfig, isUuid, toSlug } from "@/lib/easeinv-api";
+import { easeinvFetch, hasEaseinvConfig, isUuid } from "@/lib/easeinv-api";
 import type {
-  EaseinvCategoryDTO,
+  EaseinvCollectionDTO,
+  EaseinvCollectionRefDTO,
   EaseinvPaginatedResult,
   EaseinvProductDetailDTO,
   EaseinvProductReviewsResponseDTO,
   EaseinvProductSummaryDTO,
-  ProductCategoryDTO,
+  ProductCollectionDTO,
   ProductDTO,
   ProductListResponseDTO,
   ProductReviewDTO,
@@ -24,11 +25,25 @@ function resolveSellingPrice(
   return product.mrp ?? 0;
 }
 
-function mapCategory(category: EaseinvCategoryDTO): ProductCategoryDTO {
+function mapCollectionRef(
+  collection: EaseinvCollectionRefDTO
+): ProductCollectionDTO {
   return {
-    id: category.id,
-    name: category.name,
-    slug: toSlug(category.name) || category.id,
+    id: collection.id,
+    name: collection.name,
+    slug: collection.slug,
+    thumbnailUrl: collection.thumbnailUrl,
+  };
+}
+
+function mapCollection(collection: EaseinvCollectionDTO): ProductCollectionDTO {
+  return {
+    id: collection.id,
+    name: collection.name,
+    slug: collection.slug,
+    description: collection.description,
+    thumbnailUrl: collection.thumbnailUrl,
+    productCount: collection.productCount,
   };
 }
 
@@ -49,7 +64,7 @@ function mapProductSummary(product: EaseinvProductSummaryDTO): ProductDTO {
     stockQuantity: Math.max(product.totalStock, 0),
     isAvailable: product.stockStatus !== "OUT_OF_STOCK",
     isFeatured: false,
-    categories: (product.categories ?? []).map(mapCategory),
+    collections: (product.collections ?? []).map(mapCollectionRef),
     tags: [],
     images: [
       {
@@ -90,7 +105,7 @@ function mapProductDetail(product: EaseinvProductDetailDTO): ProductDTO {
     stockQuantity: product.trackInventory ? product.totalStock : Math.max(product.totalStock, 0),
     isAvailable: product.stockStatus !== "OUT_OF_STOCK",
     isFeatured: false,
-    categories: (product.categories ?? []).map(mapCategory),
+    collections: (product.collections ?? []).map(mapCollectionRef),
     tags: product.seo?.keywords ?? [],
     images:
       sortedImages.length > 0
@@ -186,8 +201,8 @@ export const getRawProductById = cache(
 
 export const getProducts = cache(
   async (options?: {
-    categoryId?: string;
-    categorySlug?: string;
+    collectionId?: string;
+    collectionSlug?: string;
     sort?: "price-asc" | "price-desc" | "rating" | "latest";
     search?: string;
     page?: number;
@@ -197,13 +212,13 @@ export const getProducts = cache(
       return { items: [], total: 0, page: 1, pageSize: 20, totalPages: 0 };
     }
 
-    let resolvedCategoryId = options?.categoryId;
-    if (!resolvedCategoryId && options?.categorySlug) {
-      const category = await getCategoryBySlug(options.categorySlug);
-      if (!category) {
+    let resolvedCollectionId = options?.collectionId;
+    if (!resolvedCollectionId && options?.collectionSlug) {
+      const collection = await getCollectionBySlug(options.collectionSlug);
+      if (!collection) {
         return { items: [], total: 0, page: 1, pageSize: 20, totalPages: 0 };
       }
-      resolvedCategoryId = category.id;
+      resolvedCollectionId = collection.id;
     }
 
     const { sortBy, sortOrder } = mapSortParams(options?.sort);
@@ -217,7 +232,7 @@ export const getProducts = cache(
         page,
         limit,
         query: options?.search,
-        categoryId: resolvedCategoryId,
+        collectionId: resolvedCollectionId,
         sortBy,
         sortOrder,
       },
@@ -279,15 +294,15 @@ export const getRelatedProducts = cache(
     }
 
     const current = await getProductById(productId);
-    const categoryId = current?.categories[0]?.id;
+    const collectionId = current?.collections[0]?.id;
 
     const { items } = await getProducts({
-      categoryId,
+      collectionId,
       limit: limit + 1,
     });
 
     const filtered = items.filter((item) => item.id !== productId);
-    if (filtered.length >= limit || !categoryId) {
+    if (filtered.length >= limit || !collectionId) {
       return filtered.slice(0, limit);
     }
 
@@ -301,30 +316,76 @@ export const getRelatedProducts = cache(
   }
 );
 
-export const getCategories = cache(async (): Promise<ProductCategoryDTO[]> => {
-  if (!hasEaseinvConfig()) {
-    return [];
-  }
+export interface CollectionListResponseDTO {
+  items: ProductCollectionDTO[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
 
-  try {
-    const categories = await easeinvFetch<EaseinvCategoryDTO[]>(
-      "/api/v1/inventory/categories",
-      { next: { revalidate: 300, tags: ["categories"] } }
-    );
-    return categories.map(mapCategory);
-  } catch {
-    return [];
-  }
-});
+export const getCollections = cache(
+  async (options?: {
+    page?: number;
+    limit?: number;
+    query?: string;
+    sortBy?: "name" | "createdAt" | "updatedAt";
+    sortOrder?: "asc" | "desc";
+  }): Promise<CollectionListResponseDTO> => {
+    const empty: CollectionListResponseDTO = {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: options?.limit ?? 20,
+      totalPages: 0,
+    };
 
-export const getCategoryBySlug = cache(
-  async (slugOrId: string): Promise<ProductCategoryDTO | null> => {
-    const categories = await getCategories();
-    return (
-      categories.find(
-        (category) => category.slug === slugOrId || category.id === slugOrId
-      ) ?? null
-    );
+    if (!hasEaseinvConfig()) {
+      return empty;
+    }
+
+    try {
+      const paginated = await easeinvFetch<
+        EaseinvPaginatedResult<EaseinvCollectionDTO>
+      >("/api/v1/inventory/collections", {
+        query: {
+          page: options?.page ?? 1,
+          limit: options?.limit ?? 20,
+          query: options?.query,
+          sortBy: options?.sortBy ?? "createdAt",
+          sortOrder: options?.sortOrder ?? "desc",
+        },
+        next: { revalidate: 300, tags: ["collections"] },
+      });
+
+      return {
+        items: paginated.docs.map(mapCollection),
+        total: paginated.totalDocs,
+        page: paginated.page,
+        pageSize: paginated.limit,
+        totalPages: paginated.totalPages,
+      };
+    } catch {
+      return empty;
+    }
+  }
+);
+
+export const getCollectionBySlug = cache(
+  async (slugOrId: string): Promise<ProductCollectionDTO | null> => {
+    if (!hasEaseinvConfig() || !slugOrId.trim()) {
+      return null;
+    }
+
+    try {
+      const collection = await easeinvFetch<EaseinvCollectionDTO>(
+        `/api/v1/inventory/collections/${encodeURIComponent(slugOrId.trim())}`,
+        { next: { revalidate: 300, tags: [`collection-${slugOrId.trim()}`] } }
+      );
+      return mapCollection(collection);
+    } catch {
+      return null;
+    }
   }
 );
 

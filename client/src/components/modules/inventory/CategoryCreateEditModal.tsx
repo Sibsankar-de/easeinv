@@ -19,6 +19,7 @@ import {
 export interface CategoryCreateEditModalProps {
   openState: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
   category?: CategoryDto | null;
   mode?: "create" | "edit";
 }
@@ -26,6 +27,7 @@ export interface CategoryCreateEditModalProps {
 export function CategoryCreateEditModal({
   openState,
   onClose,
+  onSuccess,
   category,
   mode = "create",
 }: CategoryCreateEditModalProps) {
@@ -59,6 +61,7 @@ export function CategoryCreateEditModal({
         .unwrap()
         .then(() => {
           toast.success("Category created successfully!");
+          onSuccess?.();
           onClose();
         });
     } else if (mode === "edit" && category) {
@@ -72,6 +75,7 @@ export function CategoryCreateEditModal({
         .unwrap()
         .then(() => {
           toast.success("Category updated successfully!");
+          onSuccess?.();
           onClose();
         });
     }

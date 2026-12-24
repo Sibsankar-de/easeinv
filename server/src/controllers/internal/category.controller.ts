@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { validateBody } from "../../utils/validate.utils";
 import {
+  categoryListQuerySchema,
   createCategorySchema,
   updateCategorySchema,
 } from "../../schemas/category.schema";
@@ -23,6 +24,19 @@ export const createCategory = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(new ApiResponse(StatusCodes.OK, category, "Category created"));
+  },
+);
+
+export const getCategories = asyncHandler(
+  async (req: Request, res: Response) => {
+    const storeId = req.params.storeId as string;
+    const params = validateBody(categoryListQuerySchema, req.query);
+
+    const categories = await categoryService.getCategories(storeId, params);
+
+    return res
+      .status(StatusCodes.OK)
+      .json(new ApiResponse(StatusCodes.OK, categories, "Categories fetched"));
   },
 );
 

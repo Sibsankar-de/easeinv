@@ -46,6 +46,7 @@ model Store {
   products           Product[]
   customers          Customer[]
   categories         Category[]
+  collections        Collection[]
   galleryImages      GalleryImage[]
   apiKeys            ApiKey[]
   invoices           Invoice[]

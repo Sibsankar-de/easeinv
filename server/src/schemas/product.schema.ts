@@ -70,11 +70,7 @@ export const productCreateUpdateSchema = z
     buyingPricePerQuantity: z
       .number()
       .min(0, "Buying price must be non-negative"),
-    mrp: z
-      .number()
-      .min(0, "MRP must be non-negative")
-      .optional()
-      .nullable(),
+    mrp: z.number().min(0, "MRP must be non-negative").optional().nullable(),
     trackInventory: z.boolean().optional().default(false),
     totalStock: z.number().optional().default(0),
     alertThreshold: z
@@ -100,6 +96,7 @@ export const productCreateUpdateSchema = z
     variants: z.array(productVariantSchema).default([]).optional(),
     seo: productSeoSchema.optional(),
     categoryIds: z.array(z.uuid()).default([]).optional(),
+    collectionIds: z.array(z.uuid()).optional(),
     imageIds: z.array(z.uuid()).default([]).optional(),
     shippingProfileIds: z.array(z.uuid()).optional(),
   })
@@ -147,7 +144,8 @@ export const productCreateUpdateSchema = z
     if (options.length > 0 && variants.length === 0) {
       ctx.addIssue({
         code: "custom",
-        message: "At least one product variant is required when options are defined",
+        message:
+          "At least one product variant is required when options are defined",
         path: ["variants"],
       });
     }
@@ -163,6 +161,23 @@ export const productCreateUpdateSchema = z
 
 export const rearrangeImagesSchema = z.object({
   imagePriorities: z.record(z.string(), z.number()),
+});
+
+export const syncProductImagesSchema = z.object({
+  imageIds: z
+    .array(z.uuid("Invalid image ID"))
+    .max(
+      productLimits.MAX_IMAGES,
+      `You can add maximum ${productLimits.MAX_IMAGES} images to a product.`,
+    ),
+});
+
+export const syncProductCategoriesSchema = z.object({
+  categoryIds: z.array(z.uuid("Invalid category ID")),
+});
+
+export const syncProductCollectionsSchema = z.object({
+  collectionIds: z.array(z.uuid("Invalid collection ID")),
 });
 
 export const productExtraDataSchema = z.object({
@@ -190,4 +205,3 @@ export const productExportQuerySchema = z.object({
 });
 
 export type ProductExportQueryDTO = z.infer<typeof productExportQuerySchema>;
-

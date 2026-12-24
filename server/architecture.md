@@ -59,7 +59,7 @@ Each module follows strict separation across layers:
 | **Converters & DTOs** | `src/converters/`, `src/dto/` | Typed parsers for Prisma `Json` columns and response DTO mappers |
 | **Infrastructure Libs** | `src/lib/` | Singleton clients for Prisma (`prisma.ts`), Redis (`redis.ts`), S3 (`s3.ts`), RabbitMQ (`rabbit.ts`), Elasticsearch (`elasticsearch.ts`), Socket.IO (`socket.ts`), and Nodemailer (`mailer.ts`) |
 | **Cron Jobs** | `src/cron/` | Scheduled background tasks (`dailyStatCompute.cron.ts`, `storeCleanup.cron.ts`) |
-| **Types & Utils** | `src/types/`, `src/utils/` | Express request augmentation, model types, error/response wrappers, pagination, retry helper (`retry.ts`), hashing (`timingSafeHashEqual`), token & OTP generation (`token-generator.ts`), HTTP URL validation (`url-utils.ts`), invoice math, Winston logger |
+| **Types & Utils** | `src/types/`, `src/utils/` | Express request augmentation, model types, error/response wrappers, pagination, retry helper (`retry.ts`), slug generator (`slug-utils.ts`), hashing (`timingSafeHashEqual`), token & OTP generation (`token-generator.ts`), HTTP URL validation (`url-utils.ts`), invoice math, Winston logger |
 | **Scripts** | `scripts/` | Operational maintenance and backfill scripts (e.g. `backfill_invoice_summary.sql`, `backfill_product_slugs.ts`) |
 
 ---
@@ -70,7 +70,7 @@ Root routing (`src/routes/index.ts`) exposes two distinct API surfaces:
 
 ### Internal Application API (`/backend/api/v1`)
 Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed CORS (`env.CORS_ORIGIN`).
-- **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`.
+- **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/collections`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`.
 - **Admin routes (`src/routes/admin/adminApi.routes.ts`):** Mounted directly at `/backend/api/v1/admin` in `src/routes/index.ts`, sharing `internalCorsMiddleware`.
 - **Authentication (`verifyAuth`):** Supports Bearer auth tokens (stored in `auth_tokens`) and signed/cookie-based JWT access & refresh tokens (`verifyAccessToken`).
 - **Store RBAC (`verifyStoreAccess`):** Requires verified email, loads and validates the active store via `getActiveStoreById` (`src/services/store.service.ts`), verifies membership in `store_users`, and enforces role access (`Owner`, `Manager`, `Employee` role groups in `src/constants/userStoreRoles.ts`).
@@ -79,8 +79,8 @@ Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed C
 
 ### External Storefront API (`/api/v1`)
 Mounted via `src/routes/external/index.ts` with `verifyApiKey` and `externalCorsMiddleware` (strictly storefront-facing endpoints):
-- **Mounted endpoints:** `/inventory` (read-only products, search, product reviews, and categories), `/customers` (customer OTP auth, session verification, and logout), `/orders` (deliverability check, shipping calculation, order placement, and order reads) (`src/routes/external/*`).
-- **API Key Verification (`verifyApiKey`):** Extracts API key from `Authorization: Bearer <key>` or `x-api-key`, loads `store.settings` and `user`, verifies key `ACTIVE` status and expiration, validates store status via `assertStoreActive`, attaches `req.store`, `req.user`, and `req.apiKey`, and enforces storefront endpoint scopes (`product:read`, `category:read`, `customer:auth`, `order:read`, `order:create`, `admin` in `src/enums/apiKey.enum.ts`).
+- **Mounted endpoints:** `/inventory` (read-only products, search, product reviews, categories, and collections), `/customers` (customer OTP auth, session verification, and logout), `/orders` (deliverability check, shipping calculation, order placement, and order reads) (`src/routes/external/*`).
+- **API Key Verification (`verifyApiKey`):** Extracts API key from `Authorization: Bearer <key>` or `x-api-key`, loads `store.settings` and `user`, verifies key `ACTIVE` status and expiration, validates store status via `assertStoreActive`, attaches `req.store`, `req.user`, and `req.apiKey`, and enforces storefront endpoint scopes (`product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `admin` in `src/enums/apiKey.enum.ts`).
 - **External Customer Auth Guard (`verifyExternalCustomerAuthEnabled`):** Enforces `StoreSettings.enableExternalCustomerAuth` alongside `CUSTOMER_AUTH_SCOPES` (`customer:auth`, `admin`) on `/customers/authenticate` and `/customers/authenticate/session` (while `/customers/authenticate/logout` checks `CUSTOMER_AUTH_SCOPES` only so active sessions remain revocable).
 
 ---
@@ -91,7 +91,7 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 
 - **Identity & Tenancy:** `user.prisma`, `store.prisma` (including `StoreSettings.enableExternalCustomerAuth`), `storeUser.prisma`, `authToken.prisma`, `refreshToken.prisma`, `verificationToken.prisma`, `apiKey.prisma`.
 - **Catalog & Media:**
-  - `product.prisma`: `Product` (including optional `shortDescription`, `barcodeType` enum `GTIN | UPC | EAN | BARCODE`, nullable unique-per-store `slug`, `averageRating`, `reviewCount`, `variantOptions` JSON, `seo` JSON, `deliverToAllLocations`, pricing tiers, unit groups, stock status), `ProductVariant` (options map, SKU, GTIN, price, stock, optional image, sort order), `Category`, `ProductCategory`, `ProductImage`.
+  - `product.prisma`: `Product` (including optional `shortDescription`, `barcodeType` enum `GTIN | UPC | EAN | BARCODE`, nullable unique-per-store `slug`, `averageRating`, `reviewCount`, `variantOptions` JSON, `seo` JSON, `deliverToAllLocations`, pricing tiers, unit groups, stock status), `ProductVariant` (options map, SKU, GTIN, price, stock, optional image, sort order), `Category`, `ProductCategory`, `Collection` (store-scoped name, unique-per-store `slug`, optional `description`, optional `thumbnailImageId` referencing `GalleryImage`), `ProductCollection`, `ProductImage`.
   - `review.prisma`: `ProductReview` (store/product/customer/order-linked verified customer ratings and comments, unique on `[orderId, productId]`) and `ReviewToken` (SHA-256 hashed single-use review sharing tokens with long expiry and `usedAt` timestamp).
   - `gallery.prisma`: `GalleryImage` (S3-backed image metadata linked to products and variants; `publicId` stores the object key).
 - **Sales & Customers:** `customer.prisma` (indexed on `[storeId, email]` for store-scoped OTP lookups; `source` enum `INTERNAL | EXTERNAL` distinguishing dashboard/billing-created customers from external storefront signups), `customerQuery.prisma`, `coupon.prisma`, `invoice.prisma`, `order.prisma`.

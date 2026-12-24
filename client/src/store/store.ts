@@ -20,6 +20,7 @@ import couponReducer from "./features/couponSlice";
 import orderReducer from "./features/orderSlice";
 import shippingProfileReducer from "./features/shippingProfileSlice";
 import reviewReducer from "./features/reviewSlice";
+import collectionReducer from "./features/collectionSlice";
 
 export function makeStore() {
   return configureStore({
@@ -35,6 +36,7 @@ export function makeStore() {
       order: orderReducer,
       shippingProfile: shippingProfileReducer,
       review: reviewReducer,
+      collections: collectionReducer,
       globalError: globalErrorReducer,
       gallery: galleryReducer,
       apiKey: apikeyReducer,

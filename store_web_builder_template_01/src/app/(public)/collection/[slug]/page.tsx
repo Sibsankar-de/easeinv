@@ -1,66 +1,86 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
-import { getStoreConfig, getCategoryBySlug, getProducts, getCategories } from "@/services";
+import {
+  getStoreConfig,
+  getCollectionBySlug,
+  getProducts,
+  getCollections,
+} from "@/services";
 import { ProductCard } from "@/components/common/product-card";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 
-interface CategoryPageProps {
+interface CollectionPageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ sort?: "price-asc" | "price-desc" | "rating" | "latest" }>;
+  searchParams: Promise<{
+    sort?: "price-asc" | "price-desc" | "rating" | "latest";
+  }>;
 }
 
-export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: CollectionPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const category = await getCategoryBySlug(slug);
+  const collection = await getCollectionBySlug(slug);
   const store = await getStoreConfig();
 
-  if (!category) {
-    return { title: "Category Not Found" };
+  if (!collection) {
+    return { title: "Collection Not Found" };
   }
 
   return {
-    title: `${category.name} | ${store.name}`,
-    description: category.description ?? `Explore ${category.name} at ${store.name}`,
+    title: `${collection.name} | ${store.name}`,
+    description:
+      collection.description ?? `Explore ${collection.name} at ${store.name}`,
     openGraph: {
-      title: `${category.name} | ${store.name}`,
-      description: category.description,
+      title: `${collection.name} | ${store.name}`,
+      description: collection.description ?? undefined,
+      images: collection.thumbnailUrl ? [{ url: collection.thumbnailUrl }] : undefined,
     },
   };
 }
 
-async function CategoryProductsList({
+async function CollectionProductsList({
   slug,
-  categoryId,
+  collectionId,
   searchParams,
   currencySymbol,
 }: {
   slug: string;
-  categoryId: string;
-  searchParams: Promise<{ sort?: "price-asc" | "price-desc" | "rating" | "latest" }>;
+  collectionId: string;
+  searchParams: Promise<{
+    sort?: "price-asc" | "price-desc" | "rating" | "latest";
+  }>;
   currencySymbol: string;
 }) {
   const { sort } = await searchParams;
   const { items: products } = await getProducts({
-    categoryId,
+    collectionId,
     sort,
   });
 
   return (
     <>
-      {/* Sorting & Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-border/40 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="size-3.5" />
           <span>Sort By:</span>
           <div className="flex items-center gap-1.5 font-medium">
             <Link
-              href={`/category/${slug}?sort=latest`}
+              href={`/collection/${slug}?sort=latest`}
               className={`px-2 py-1 rounded transition-colors ${
                 sort === "latest" || !sort
                   ? "bg-foreground/10 text-foreground font-semibold"
@@ -70,7 +90,7 @@ async function CategoryProductsList({
               Latest
             </Link>
             <Link
-              href={`/category/${slug}?sort=price-asc`}
+              href={`/collection/${slug}?sort=price-asc`}
               className={`px-2 py-1 rounded transition-colors ${
                 sort === "price-asc"
                   ? "bg-foreground/10 text-foreground font-semibold"
@@ -80,7 +100,7 @@ async function CategoryProductsList({
               Price: Low to High
             </Link>
             <Link
-              href={`/category/${slug}?sort=price-desc`}
+              href={`/collection/${slug}?sort=price-desc`}
               className={`px-2 py-1 rounded transition-colors ${
                 sort === "price-desc"
                   ? "bg-foreground/10 text-foreground font-semibold"
@@ -90,7 +110,7 @@ async function CategoryProductsList({
               Price: High to Low
             </Link>
             <Link
-              href={`/category/${slug}?sort=rating`}
+              href={`/collection/${slug}?sort=rating`}
               className={`px-2 py-1 rounded transition-colors ${
                 sort === "rating"
                   ? "bg-foreground/10 text-foreground font-semibold"
@@ -107,7 +127,6 @@ async function CategoryProductsList({
         </div>
       </div>
 
-      {/* Product Grid */}
       {products.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {products.map((product) => (
@@ -120,8 +139,12 @@ async function CategoryProductsList({
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-border p-12 text-center max-w-md mx-auto space-y-4">
-          <p className="text-sm font-medium text-foreground">No products available in this category.</p>
-          <p className="text-xs text-muted-foreground">Check back soon or explore our other collections.</p>
+          <p className="text-sm font-medium text-foreground">
+            No products available in this collection.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Check back soon or explore our other collections.
+          </p>
           <Link href="/" className="inline-flex">
             <Button size="sm" variant="outline" className="gap-1.5 text-xs">
               <ArrowLeft className="size-3.5" />
@@ -138,7 +161,10 @@ function ProductGridSkeleton() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 pt-6">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="space-y-3 rounded-xl border border-border/60 p-4">
+        <div
+          key={i}
+          className="space-y-3 rounded-xl border border-border/60 p-4"
+        >
           <Skeleton className="aspect-[4/3] w-full rounded-lg" />
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
@@ -149,21 +175,23 @@ function ProductGridSkeleton() {
   );
 }
 
-async function CategoryContent({ params, searchParams }: CategoryPageProps) {
+async function CollectionContent({
+  params,
+  searchParams,
+}: CollectionPageProps) {
   const { slug } = await params;
-  const [category, store, allCategories] = await Promise.all([
-    getCategoryBySlug(slug),
+  const [collection, store, { items: allCollections }] = await Promise.all([
+    getCollectionBySlug(slug),
     getStoreConfig(),
-    getCategories(),
+    getCollections({ limit: 20 }),
   ]);
 
-  if (!category) {
+  if (!collection) {
     notFound();
   }
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      {/* Breadcrumb Navigation */}
       <div className="mb-6">
         <Breadcrumb>
           <BreadcrumbList className="text-xs">
@@ -172,40 +200,54 @@ async function CategoryContent({ params, searchParams }: CategoryPageProps) {
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbLink href="/#featured">Categories</BreadcrumbLink>
+              <BreadcrumbLink href="/#collections">Collections</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage>{category.name}</BreadcrumbPage>
+              <BreadcrumbPage>{collection.name}</BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
       </div>
 
-      {/* Category Header Banner */}
+      {collection.thumbnailUrl && (
+        <div className="relative mb-8 h-52 sm:h-64 w-full overflow-hidden rounded-2xl border border-border/70 bg-muted/40">
+          <Image
+            src={collection.thumbnailUrl}
+            alt={collection.name}
+            fill
+            priority
+            unoptimized
+            className="object-cover"
+          />
+        </div>
+      )}
+
       <div className="border-b border-border/70 pb-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div className="max-w-2xl space-y-2">
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-xs font-mono uppercase tracking-widest">
-              Category
+            <Badge
+              variant="outline"
+              className="text-xs font-mono uppercase tracking-widest"
+            >
+              Collection
             </Badge>
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-            {category.name}
+            {collection.name}
           </h1>
-          {category.description && (
+          {collection.description && (
             <p className="text-sm text-muted-foreground leading-relaxed">
-              {category.description}
+              {collection.description}
             </p>
           )}
         </div>
 
-        {/* Quick Category Switcher Tabs */}
         <div className="flex flex-wrap items-center gap-2">
-          {allCategories.map((c) => {
+          {allCollections.map((c) => {
             const isActive = c.slug === slug;
             return (
-              <Link key={c.id} href={`/category/${c.slug}`}>
+              <Link key={c.id} href={`/collection/${c.slug}`}>
                 <Button
                   variant={isActive ? "default" : "outline"}
                   size="sm"
@@ -219,11 +261,10 @@ async function CategoryContent({ params, searchParams }: CategoryPageProps) {
         </div>
       </div>
 
-      {/* Suspense Wrapped Products List (handles dynamic searchParams safely with Partial Prefetching) */}
       <Suspense fallback={<ProductGridSkeleton />}>
-        <CategoryProductsList
+        <CollectionProductsList
           slug={slug}
-          categoryId={category.id}
+          collectionId={collection.id}
           searchParams={searchParams}
           currencySymbol={store.currencySymbol}
         />
@@ -232,7 +273,10 @@ async function CategoryContent({ params, searchParams }: CategoryPageProps) {
   );
 }
 
-export default function CategoryPage({ params, searchParams }: CategoryPageProps) {
+export default function CollectionPage({
+  params,
+  searchParams,
+}: CollectionPageProps) {
   return (
     <div className="py-10 sm:py-16">
       <Suspense
@@ -242,7 +286,7 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
           </div>
         }
       >
-        <CategoryContent params={params} searchParams={searchParams} />
+        <CollectionContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

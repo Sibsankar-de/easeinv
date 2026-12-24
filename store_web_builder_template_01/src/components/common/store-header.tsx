@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "@/context/cart-context";
-import type { ProductCategoryDTO } from "@/types";
+import type { ProductCollectionDTO } from "@/types";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,13 +14,13 @@ import { ShoppingBag, User, Menu, ArrowRight, LogOut } from "lucide-react";
 interface StoreHeaderProps {
   storeName?: string;
   announcementText?: string;
-  categories?: ProductCategoryDTO[];
+  collections?: ProductCollectionDTO[];
 }
 
 export function StoreHeader({
   storeName = "[STORE_NAME]",
   announcementText = "[STORE_ANNOUNCEMENT_TEXT]",
-  categories = [],
+  collections = [],
 }: StoreHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -56,9 +56,9 @@ export function StoreHeader({
 
   const navLinks = [
     { label: "All Catalog", href: "/" },
-    ...categories.slice(0, 4).map((category) => ({
-      label: category.name,
-      href: `/category/${category.slug}`,
+    ...collections.slice(0, 4).map((collection) => ({
+      label: collection.name,
+      href: `/collection/${collection.slug}`,
     })),
   ];
 

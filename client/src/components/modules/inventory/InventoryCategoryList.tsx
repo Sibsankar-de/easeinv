@@ -1,13 +1,14 @@
 "use client";
 
-import * as React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Edit2, Trash2, FolderTree } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { createColumnHelper, SortingState } from "@tanstack/react-table";
 import { CategoryDto } from "@/types/dto/categoryDto";
+import { AppDispatch } from "@/store/store";
 import {
-  fetchCategoriesThunk,
+  fetchCategoriesPagedThunk,
+  invalidateCategoryPages,
   selectInventoryState,
 } from "@/store/features/inventorySlice";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,7 @@ import { pageLimits } from "@/constants/pageLimits";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DataTable } from "@/components/ui/data-table";
 import { SearchInput } from "@/components/ui/search-input";
-import { paginate } from "@/utils/paginate";
-import { cn } from "@/utils/cn";
+import { getTableSearchDebounceTime } from "@/utils/get-debounce";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { useNavContext } from "@/contexts/NavContext";
 import { NavActionButton } from "../navbar/Navbar";
@@ -24,6 +24,12 @@ import { CategoryCreateEditModal } from "./CategoryCreateEditModal";
 import { CategoryDeleteModal } from "./CategoryDeleteModal";
 
 const columnHelper = createColumnHelper<CategoryDto>();
+
+const SORT_FIELD_MAP: Record<string, "name" | "createdAt" | "updatedAt"> = {
+  name: "name",
+  createdAt: "createdAt",
+  updatedAt: "updatedAt",
+};
 
 interface CategoryActionsProps {
   category: CategoryDto;
@@ -35,47 +41,46 @@ const CategoryActions = ({
   category,
   onEdit,
   onDelete,
-}: CategoryActionsProps) => {
-  return (
-    <div className={cn("flex items-center justify-end gap-2")}>
-      <Button
-        variant="outline"
-        className={cn("p-2 text-primary")}
-        tooltip="Edit category"
-        onClick={() => onEdit(category)}
-      >
-        <Edit2 className={cn("w-4 h-4")} />
-      </Button>
-      <Button
-        variant="danger"
-        className={cn("p-2")}
-        tooltip="Delete category"
-        onClick={() => onDelete(category)}
-      >
-        <Trash2 className={cn("w-4 h-4")} />
-      </Button>
-    </div>
-  );
-};
+}: CategoryActionsProps) => (
+  <div className="flex items-center justify-end gap-2">
+    <Button
+      variant="outline"
+      className="p-2 text-primary"
+      tooltip="Edit category"
+      onClick={() => onEdit(category)}
+    >
+      <Edit2 className="size-4" />
+    </Button>
+    <Button
+      variant="danger"
+      className="p-2"
+      tooltip="Delete category"
+      onClick={() => onDelete(category)}
+    >
+      <Trash2 className="size-4" />
+    </Button>
+  </div>
+);
 
 export const InventoryCategoryList = () => {
   const { storeId } = useStoreNavigation();
   const { setActionButtons } = useNavContext();
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
 
   const {
-    data: { categoryList },
-    categoryStatus,
+    data: { categoryPages },
+    categoryPagedStatus,
   } = useSelector(selectInventoryState);
 
   const [pagination, setPagination] = useState({
     pageIndex: 0,
-    pageSize: pageLimits.CATEGORY_LIST || 10,
+    pageSize: pageLimits.CATEGORY_LIST,
   });
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const debounceCtxRef = useRef({ lastInputAt: 0, lastValueLength: 0 });
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  // Modal states
   const [isCreateEditModalOpen, setIsCreateEditModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedCategory, setSelectedCategory] = useState<CategoryDto | null>(
@@ -86,28 +91,91 @@ export const InventoryCategoryList = () => {
     null,
   );
 
-  useEffect(() => {
-    if (storeId && categoryList.length === 0) {
-      dispatch(fetchCategoriesThunk(storeId));
-    }
-  }, [dispatch, storeId, categoryList.length]);
+  const activePage = pagination.pageIndex + 1;
+  const sortBy = sorting[0]?.id ? SORT_FIELD_MAP[sorting[0].id] : "createdAt";
+  const sortOrder = sorting[0]
+    ? sorting[0].desc
+      ? "desc"
+      : "asc"
+    : "desc";
 
-  const handleOpenCreate = () => {
+  const refreshCurrentList = useCallback(() => {
+    if (!storeId) return;
+    dispatch(invalidateCategoryPages());
+    void dispatch(
+      fetchCategoriesPagedThunk({
+        storeId,
+        page: activePage,
+        limit: pagination.pageSize,
+        query: debouncedQuery || undefined,
+        sortBy,
+        sortOrder,
+      }),
+    );
+  }, [
+    dispatch,
+    storeId,
+    activePage,
+    pagination.pageSize,
+    debouncedQuery,
+    sortBy,
+    sortOrder,
+  ]);
+
+  useEffect(() => {
+    if (searchTerm === debouncedQuery) return;
+    const delay = getTableSearchDebounceTime(
+      searchTerm,
+      debounceCtxRef.current,
+    );
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchTerm);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+      dispatch(invalidateCategoryPages());
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm, debouncedQuery, dispatch]);
+
+  useEffect(() => {
+    if (!storeId) return;
+    if (categoryPages.pages[activePage]) return;
+    void dispatch(
+      fetchCategoriesPagedThunk({
+        storeId,
+        page: activePage,
+        limit: pagination.pageSize,
+        query: debouncedQuery || undefined,
+        sortBy,
+        sortOrder,
+      }),
+    );
+  }, [
+    dispatch,
+    storeId,
+    activePage,
+    pagination.pageSize,
+    debouncedQuery,
+    sortBy,
+    sortOrder,
+    categoryPages.pages,
+  ]);
+
+  const handleOpenCreate = useCallback(() => {
     setModalMode("create");
     setSelectedCategory(null);
     setIsCreateEditModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenEdit = (category: CategoryDto) => {
+  const handleOpenEdit = useCallback((category: CategoryDto) => {
     setModalMode("edit");
     setSelectedCategory(category);
     setIsCreateEditModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenDelete = (category: CategoryDto) => {
+  const handleOpenDelete = useCallback((category: CategoryDto) => {
     setCategoryToDelete(category);
     setIsDeleteModalOpen(true);
-  };
+  }, []);
 
   useEffect(() => {
     setActionButtons(
@@ -116,37 +184,9 @@ export const InventoryCategoryList = () => {
         Add Category
       </NavActionButton>,
     );
-  }, [setActionButtons]);
+  }, [setActionButtons, handleOpenCreate]);
 
-  // Search filter
-  const filteredCategories = useMemo(() => {
-    let result = categoryList;
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      result = result.filter((cat) => cat.name.toLowerCase().includes(q));
-    }
-    if (sorting.length > 0) {
-      const sortField = sorting[0].id as keyof CategoryDto;
-      const isDesc = sorting[0].desc;
-      result = [...result].sort((a, b) => {
-        const valA = a[sortField] || "";
-        const valB = b[sortField] || "";
-        if (valA < valB) return isDesc ? 1 : -1;
-        if (valA > valB) return isDesc ? -1 : 1;
-        return 0;
-      });
-    }
-    return result;
-  }, [categoryList, searchTerm, sorting]);
-
-  // Paginate list using paginate.ts utility
-  const paginatedResult = useMemo(() => {
-    return paginate(
-      filteredCategories,
-      pagination.pageSize,
-      pagination.pageIndex + 1,
-    );
-  }, [filteredCategories, pagination.pageSize, pagination.pageIndex]);
+  const currentDocs = categoryPages.pages[activePage]?.docs ?? [];
 
   const columns = useMemo(
     () => [
@@ -155,7 +195,7 @@ export const InventoryCategoryList = () => {
         header: "Sno",
         enableSorting: false,
         cell: (info) => (
-          <span className={cn("text-primary")}>
+          <span className="text-primary">
             {pagination.pageIndex * pagination.pageSize + info.row.index + 1}
           </span>
         ),
@@ -164,9 +204,7 @@ export const InventoryCategoryList = () => {
       columnHelper.accessor("name", {
         header: "Category Name",
         cell: (info) => (
-          <span className={cn("text-foreground font-medium")}>
-            {info.getValue()}
-          </span>
+          <span className="font-medium text-foreground">{info.getValue()}</span>
         ),
         meta: { className: "text-left" },
       }),
@@ -184,25 +222,22 @@ export const InventoryCategoryList = () => {
         meta: { className: "text-right" },
       }),
     ],
-    [pagination.pageIndex, pagination.pageSize],
+    [pagination.pageIndex, pagination.pageSize, handleOpenEdit, handleOpenDelete],
   );
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+      <div className="flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:items-center">
         <div className="w-full lg:w-72 xl:w-80">
           <SearchInput
             placeholder="Search category by name..."
             value={searchTerm}
-            onValueChange={(val) => {
-              setSearchTerm(val);
-              setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-            }}
+            onValueChange={setSearchTerm}
             className="w-full"
           />
         </div>
 
-        <div className="flex items-center gap-2.5 justify-end">
+        <div className="flex items-center justify-end gap-2.5">
           <Button
             variant="primary"
             onClick={handleOpenCreate}
@@ -216,21 +251,31 @@ export const InventoryCategoryList = () => {
 
       <DataTable
         columns={columns}
-        data={paginatedResult.items || []}
-        isLoading={categoryStatus === "loading"}
-        pageCount={paginatedResult.totalPages}
+        data={currentDocs}
+        isLoading={categoryPagedStatus === "loading" && currentDocs.length === 0}
+        pageCount={categoryPages.totalPages}
         pagination={pagination}
-        onPaginationChange={setPagination}
+        onPaginationChange={(updater) => {
+          const next =
+            typeof updater === "function" ? updater(pagination) : updater;
+          if (next.pageSize !== pagination.pageSize) {
+            dispatch(invalidateCategoryPages());
+            setPagination({ pageIndex: 0, pageSize: next.pageSize });
+            return;
+          }
+          setPagination(next);
+        }}
         sorting={sorting}
         onSortingChange={(updater) => {
           const nextState =
             typeof updater === "function" ? updater(sorting) : updater;
           setSorting(nextState);
           setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+          dispatch(invalidateCategoryPages());
         }}
         emptyState={
           <EmptyState
-            icon={<FolderTree className={cn("w-8 h-8 text-muted-foreground/80")} />}
+            icon={<FolderTree className="size-8 text-muted-foreground/80" />}
             title="No categories found"
             description="Organize your product catalog by creating product categories."
             action={
@@ -246,6 +291,7 @@ export const InventoryCategoryList = () => {
       <CategoryCreateEditModal
         openState={isCreateEditModalOpen}
         onClose={() => setIsCreateEditModalOpen(false)}
+        onSuccess={refreshCurrentList}
         mode={modalMode}
         category={selectedCategory}
       />
@@ -253,6 +299,7 @@ export const InventoryCategoryList = () => {
       <CategoryDeleteModal
         openState={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
+        onSuccess={refreshCurrentList}
         category={categoryToDelete}
       />
     </div>
