@@ -41,6 +41,7 @@ x-api-key: <STORE_API_KEY>
 | `customer:auth` | Initiate customer login, verify customer session, revoke customer session |
 | `order:read` | List/search orders, get order details, calculate shipping, check deliverability |
 | `order:create` | Create new orders |
+| `coupon:validate` | Verify coupon codes and preview discount amounts |
 | `admin` | Wildcard scope granting access to all external endpoints |
 
 ### CORS & Security (BFF Pattern)
@@ -790,7 +791,78 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
 
 ## Section: orders
 
-### 1. Create Order
+### 1. Verify Coupon
+
+- **Endpoint**: `POST /api/v1/orders/verify-coupon`
+- **Scope**: `coupon:validate` (or `admin`)
+- **When to use**: Cart/checkout promo code validation and discount preview before creating an order. Does **not** create an order or increment coupon usage count.
+- **What it does**:
+  1. Loads products (and variants) for all submitted `items` and calculates authoritative line totals (using variant prices when matched).
+  2. Validates coupon existence, active flag, start/end dates, `minOrderValue`, global `usageLimit`, optional per-customer usage limit (when `customerId` is provided), and eligible categories.
+  3. Calculates and returns `subtotal`, `applicableSubtotal`, `discountAmount`, `discountedSubtotal`, `applicableProductIds`, and storefront-safe `coupon` details.
+
+> **Security Note**: In your BFF Route Handler (`POST /api/orders/verify-coupon`), attach `customerId` from the verified customer session cookie when signed in — **never** trust a `customerId` sent directly from the browser.
+
+#### Request Body
+
+```json
+{
+  "couponCode": "SAVE10",
+  "customerId": "dd0e8400-e29b-41d4-a716-446655440008",
+  "items": [
+    {
+      "productId": "550e8400-e29b-41d4-a716-446655440000",
+      "netQuantity": 2,
+      "stockUnit": "pcs",
+      "variantId": "990e8400-e29b-41d4-a716-446655440004"
+    }
+  ]
+}
+```
+
+- `couponCode` (string, required) — Case-insensitive coupon code.
+- `customerId` (UUID, optional) — Provide when a customer is signed in to enforce `perCustomerLimit`. Omit for guest cart previews.
+- `items` (array, required, min 1) — Same item shape as `invoiceData.billItems` in `POST /api/v1/orders`.
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "valid": true,
+    "coupon": {
+      "id": "423e4567-e89b-12d3-a456-426614174003",
+      "code": "SAVE10",
+      "name": "10% Off",
+      "description": "Save 10% on eligible items",
+      "discountType": "PERCENT",
+      "discountValue": 10,
+      "maxDiscount": 50,
+      "minOrderValue": 100,
+      "useAllCategories": true,
+      "startsAt": "2026-01-01T00:00:00.000Z",
+      "endsAt": "2026-12-31T23:59:59.000Z"
+    },
+    "subtotal": 398,
+    "applicableSubtotal": 398,
+    "discountAmount": 39.8,
+    "discountedSubtotal": 358.2,
+    "applicableProductIds": ["550e8400-e29b-41d4-a716-446655440000"]
+  },
+  "messege": "Coupon applied successfully.",
+  "success": true
+}
+```
+
+#### Common Errors
+
+- `400 Bad Request` — Invalid, inactive, not-yet-active, or expired coupon; minimum order value not met; usage limit reached; coupon not applicable to submitted items; missing/invalid product or variant.
+- `404 Not Found` — Provided `customerId` does not exist in this store.
+
+---
+
+### 2. Create Order
 
 - **Endpoint**: `POST /api/v1/orders`
 - **Scope**: `order:create` (or `admin`)
@@ -1033,8 +1105,7 @@ Do **NOT** invent or call endpoints for the following — they do not currently 
 
 - Store configuration/branding/settings endpoint (no `GET /api/v1/store/config`)
 - Product list items do not include `images`, `description`, or `variants` (only `thumbnailUrl` and calculated `price`; call `GET /api/v1/inventory/products/:slug` for full details)
-- Category metadata (`slug`, `description`, `imageUrl`, `productCount`)
-- Coupon pre-validation endpoint (coupons are only validated when calling `POST /api/v1/orders`)
+- Category metadata (`slug`, `description`, `imageUrl`, `productCount`) — use Collections instead
 - Customer profile update / saved addresses CRUD
 - Customer-facing order cancellation
 - Contact / customer query submission

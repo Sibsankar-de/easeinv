@@ -66,6 +66,7 @@ const CUSTOMER_AUTH_SCOPES = ["admin", "customer:auth"];
 
 const ORDER_READ_SCOPES = ["admin", "order:read"];
 const ORDER_CREATE_SCOPES = ["admin", "order:create"];
+const COUPON_VALIDATE_SCOPES = ["admin", "coupon:validate"];
 
 // Endpoint definitions
 export const API_ENDPOINTS: ApiEndpoint[] = [
@@ -565,6 +566,80 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       state: "West Bengal",
       country: "India",
     },
+  },
+  {
+    id: "verify-coupon",
+    method: "POST",
+    path: "/api/v1/orders/verify-coupon",
+    name: "Verify Coupon",
+    description:
+      "Validate a coupon code against cart/order items (without creating an order or incrementing usage count) and return coupon details with the calculated discount amount.",
+    collection: "orders",
+    scopes: COUPON_VALIDATE_SCOPES,
+    bodyFields: [
+      {
+        name: "couponCode",
+        type: "string",
+        required: true,
+        desc: "Coupon code to verify (case-insensitive).",
+      },
+      {
+        name: "customerId",
+        type: "string",
+        required: false,
+        desc: "Optional customer UUID to enforce per-customer usage limits.",
+      },
+      {
+        name: "items",
+        type: "array",
+        required: true,
+        desc: "Array of order items with productId, positive netQuantity, optional stockUnit, and variantId (required when the product has variants).",
+      },
+    ],
+    defaultBody: {
+      couponCode: "WELCOME10",
+      customerId: "YOUR_CUSTOMER_UUID",
+      items: [
+        {
+          productId: "YOUR_PRODUCT_UUID",
+          netQuantity: 2,
+          stockUnit: "pcs",
+          variantId: "YOUR_VARIANT_UUID",
+        },
+      ],
+    },
+    responses: [
+      {
+        status: 200,
+        description: "Coupon is valid and discount preview calculated.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: {
+            valid: "boolean",
+            coupon: {
+              id: "string (uuid)",
+              code: "string",
+              name: "string",
+              description: "string | null",
+              discountType: "PERCENT | FIXED",
+              discountValue: "number",
+              maxDiscount: "number | null",
+              minOrderValue: "number | null",
+              useAllCategories: "boolean",
+              startsAt: "string (ISO date) | null",
+              endsAt: "string (ISO date) | null",
+            },
+            subtotal: "number",
+            applicableSubtotal: "number",
+            discountAmount: "number",
+            discountedSubtotal: "number",
+            applicableProductIds: ["string (uuid)"],
+          },
+        },
+      },
+    ],
   },
   {
     id: "calculate-order-shipping",

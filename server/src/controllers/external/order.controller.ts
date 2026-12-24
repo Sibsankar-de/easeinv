@@ -8,6 +8,7 @@ import { validateBody } from "../../utils/validate.utils";
 import {
   orderCreateSchema,
   orderQuerySchema,
+  verifyCouponSchema,
 } from "../../schemas/order.schema";
 import {
   calculateShippingSchema,
@@ -117,6 +118,21 @@ export const checkProductDeliverability = asyncHandler(
           deliverability,
           "Product deliverability checked successfully.",
         ),
+      );
+  },
+);
+
+export const verifyCoupon = asyncHandler(
+  async (req: Request, res: Response) => {
+    const storeId = req.store!.id;
+    const validatedBody = validateBody(verifyCouponSchema, req.body);
+
+    const result = await orderService.verifyOrderCoupon(storeId, validatedBody);
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(StatusCodes.OK, result, "Coupon applied successfully."),
       );
   },
 );

@@ -16,6 +16,7 @@ export enum ApiKeyScope {
   CUSTOMER_AUTH = "customer:auth",
   ORDER_READ = "order:read",
   ORDER_CREATE = "order:create",
+  COUPON_VALIDATE = "coupon:validate",
   ADMIN = "admin",
 }
 

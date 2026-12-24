@@ -15,6 +15,7 @@ export const apiKeyScopeData = [
     subScopes: [
       { key: orderScope.ORDER_READ, isClientSideAllowed: true },
       { key: orderScope.ORDER_CREATE, isClientSideAllowed: true },
+      { key: orderScope.COUPON_VALIDATE, isClientSideAllowed: true },
     ],
   },
   {

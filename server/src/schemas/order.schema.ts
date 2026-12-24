@@ -36,6 +36,14 @@ export const orderCreateSchema = z.object({
   extraData: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
+export const verifyCouponSchema = z.object({
+  couponCode: z.string().trim().min(1, "Coupon code is required"),
+  customerId: z.uuid("Valid customer ID is required").optional(),
+  items: z
+    .array(orderBillItemSchema)
+    .min(1, "At least one item is required"),
+});
+
 export const updateOrderStatusSchema = z
   .object({
     status: z.enum(OrderStatus),
@@ -88,6 +96,7 @@ export const orderEventLogsSchema = z.array(orderEventLogSchema).default([]);
 export type OrderBillItemDto = z.infer<typeof orderBillItemSchema>;
 export type OrderInvoiceDataDto = z.infer<typeof orderInvoiceDataSchema>;
 export type OrderCreateDto = z.infer<typeof orderCreateSchema>;
+export type VerifyCouponDto = z.infer<typeof verifyCouponSchema>;
 export type UpdateOrderStatusDto = z.infer<typeof updateOrderStatusSchema>;
 export type OrderQueryDto = z.infer<typeof orderQuerySchema>;
 export type OrderExtraData = z.infer<typeof orderExtraDataSchema>;

@@ -30,3 +30,8 @@ export const ORDER_CREATE_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.ORDER_CREATE,
 ];
 
+export const COUPON_VALIDATE_SCOPES: ApiKeyScope[] = [
+  ApiKeyScope.ADMIN,
+  ApiKeyScope.COUPON_VALIDATE,
+];
+

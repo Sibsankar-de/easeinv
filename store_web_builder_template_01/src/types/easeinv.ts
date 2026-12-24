@@ -281,6 +281,36 @@ export interface EaseinvOrderBillItemRequestDTO {
   variantId?: string;
 }
 
+export interface EaseinvVerifyCouponRequestDTO {
+  couponCode: string;
+  customerId?: string;
+  items: EaseinvOrderBillItemRequestDTO[];
+}
+
+export interface EaseinvCouponPreviewDTO {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  discountType: "PERCENT" | "FIXED";
+  discountValue: number;
+  maxDiscount: number | null;
+  minOrderValue: number | null;
+  useAllCategories: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface EaseinvVerifyCouponResponseDTO {
+  valid: true;
+  coupon: EaseinvCouponPreviewDTO;
+  subtotal: number;
+  applicableSubtotal: number;
+  discountAmount: number;
+  discountedSubtotal: number;
+  applicableProductIds: string[];
+}
+
 export interface EaseinvCreateOrderRequestDTO {
   customerId: string;
   shippingAddress: EaseinvShippingAddressDTO;

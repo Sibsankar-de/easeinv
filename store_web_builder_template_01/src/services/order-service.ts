@@ -5,7 +5,22 @@ import type {
   EaseinvOrderStatus,
   EaseinvOrderSummaryDTO,
   EaseinvPaginatedResult,
+  EaseinvVerifyCouponRequestDTO,
+  EaseinvVerifyCouponResponseDTO,
 } from "@/types";
+
+export async function verifyCoupon(
+  payload: EaseinvVerifyCouponRequestDTO
+): Promise<EaseinvVerifyCouponResponseDTO> {
+  return easeinvFetch<EaseinvVerifyCouponResponseDTO>(
+    "/api/v1/orders/verify-coupon",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    }
+  );
+}
 
 export async function createOrder(
   payload: EaseinvCreateOrderRequestDTO

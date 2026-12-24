@@ -12,12 +12,14 @@ import {
   OrderInvoiceDataDto,
   UpdateOrderStatusDto,
   OrderQueryDto,
+  VerifyCouponDto,
 } from "../schemas/order.schema";
 import {
   toOrderDto,
   toOrderSummaryDto,
   OrderWithAllRelations,
 } from "../dto/order.dto";
+import { toCouponPreviewDto, VerifyCouponResponseDto } from "../dto/coupon.dto";
 import {
   orderExtraDataConverter,
   orderEventLogsConverter,
@@ -71,7 +73,7 @@ interface CouponValidationResult {
 const validateCoupon = async (
   storeId: string,
   couponCode: string,
-  customerId: string,
+  customerId: string | undefined,
   productIds: string[],
   initialTotal?: number,
   tx: TransactionClient = prisma,
@@ -124,7 +126,7 @@ const validateCoupon = async (
     );
   }
 
-  if (coupon.perCustomerLimit !== null) {
+  if (coupon.perCustomerLimit !== null && customerId) {
     const customerUsage = await tx.order.count({
       where: {
         storeId,
@@ -341,22 +343,50 @@ export const calculateOrderBillItems = (
   });
 };
 
+const computeApplicableSubTotal = (
+  billItems: ResolvedOrderBillItem[],
+  applicableProductIds: string[],
+): number =>
+  Number(
+    billItems
+      .filter((item) => applicableProductIds.includes(item.productId))
+      .reduce((sum, item) => sum + item.totalPrice, 0)
+      .toFixed(2),
+  );
+
+const computeCouponDiscountAmount = (
+  applicableSubTotal: number,
+  initialSubTotal: number,
+  coupon: Coupon,
+): number => {
+  if (coupon.discountType === DiscountType.PERCENT) {
+    const rawTotalDiscount = Number(
+      ((applicableSubTotal * coupon.discountValue) / 100).toFixed(2),
+    );
+    return coupon.maxDiscount !== null
+      ? Math.min(rawTotalDiscount, coupon.maxDiscount)
+      : rawTotalDiscount;
+  }
+
+  return Math.min(coupon.discountValue, initialSubTotal);
+};
+
 const applyPercentCoupon = (
   billItems: ResolvedOrderBillItem[],
   applicableProductIds: string[],
   coupon: Coupon,
 ): ResolvedOrderBillItem[] => {
-  const applicableSubTotal = billItems
-    .filter((item) => applicableProductIds.includes(item.productId))
-    .reduce((sum, item) => sum + item.totalPrice, 0);
-
-  const rawTotalDiscount = Number(
-    ((applicableSubTotal * coupon.discountValue) / 100).toFixed(2),
+  const applicableSubTotal = computeApplicableSubTotal(
+    billItems,
+    applicableProductIds,
   );
-  const totalDiscount =
-    coupon.maxDiscount !== null
-      ? Math.min(rawTotalDiscount, coupon.maxDiscount)
-      : rawTotalDiscount;
+  if (applicableSubTotal <= 0) return billItems;
+
+  const totalDiscount = computeCouponDiscountAmount(
+    applicableSubTotal,
+    applicableSubTotal,
+    coupon,
+  );
 
   return billItems.map((item) => {
     if (!applicableProductIds.includes(item.productId)) return item;
@@ -555,6 +585,87 @@ export const calculateOrderTotal = (
   return Number((taxableBase + taxAmount).toFixed(2));
 };
 
+const loadOrderProducts = async (
+  storeId: string,
+  items: OrderBillItemDto[],
+  tx: TransactionClient = prisma,
+): Promise<{ productIds: string[]; products: ProductWithVariants[] }> => {
+  const productIds = Array.from(new Set(items.map((item) => item.productId)));
+  const products = await tx.product.findMany({
+    where: { id: { in: productIds }, storeId },
+    include: { variants: true },
+  });
+
+  if (products.length !== productIds.length) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      "Some products in the order were not found in this store.",
+    );
+  }
+
+  return { productIds, products };
+};
+
+export const verifyOrderCoupon = async (
+  storeId: string,
+  data: VerifyCouponDto,
+): Promise<VerifyCouponResponseDto> => {
+  const { productIds, products } = await loadOrderProducts(storeId, data.items);
+
+  if (data.customerId) {
+    const customer = await prisma.customer.findFirst({
+      where: { id: data.customerId, storeId },
+      select: { id: true },
+    });
+    if (!customer) {
+      throw new ApiError(StatusCodes.NOT_FOUND, "Customer not found");
+    }
+  }
+
+  const resolvedItems = calculateOrderBillItems(data.items, products);
+  const subtotal = Number(
+    resolvedItems.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2),
+  );
+
+  const { coupon, applicableProductIds } = await validateCoupon(
+    storeId,
+    data.couponCode,
+    data.customerId,
+    productIds,
+    subtotal,
+  );
+
+  if (applicableProductIds.length === 0) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      `Coupon "${coupon.code}" is not applicable to any of the items in your order.`,
+    );
+  }
+
+  const applicableSubtotal = computeApplicableSubTotal(
+    resolvedItems,
+    applicableProductIds,
+  );
+  const discountAmount = computeCouponDiscountAmount(
+    applicableSubtotal,
+    subtotal,
+    coupon,
+  );
+  const discountedSubtotal = Number(
+    Math.max(subtotal - discountAmount, 0).toFixed(2),
+  );
+
+  return {
+    valid: true,
+    coupon: toCouponPreviewDto(coupon),
+    subtotal,
+    applicableSubtotal,
+    discountAmount,
+    discountedSubtotal,
+    applicableProductIds,
+  };
+};
+
 export const createOrder = async (
   userId: string,
   storeId: string,
@@ -582,21 +693,11 @@ export const createOrder = async (
 
     const storeSettings = store.settings;
 
-    // 3. Fetch products with variants (deduplicated so ordering multiple variants of the same product works)
-    const productIds = Array.from(
-      new Set(orderData.invoiceData.billItems.map((item) => item.productId)),
+    const { productIds, products } = await loadOrderProducts(
+      storeId,
+      orderData.invoiceData.billItems,
+      tx,
     );
-    const products = await tx.product.findMany({
-      where: { id: { in: productIds }, storeId },
-      include: { variants: true },
-    });
-
-    if (products.length !== productIds.length) {
-      throw new ApiError(
-        StatusCodes.BAD_REQUEST,
-        "Some products in the order were not found in this store.",
-      );
-    }
 
     // 4. Handle coupon validation if provided
     let appliedCoupon: Coupon | null = null;

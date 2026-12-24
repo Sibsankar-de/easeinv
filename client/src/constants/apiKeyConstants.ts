@@ -23,6 +23,7 @@ export const customerScope = {
 export const orderScope = {
   ORDER_READ: "order:read",
   ORDER_CREATE: "order:create",
+  COUPON_VALIDATE: "coupon:validate",
 };
 
 export const apiKeyScope = {

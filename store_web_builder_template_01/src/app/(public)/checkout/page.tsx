@@ -8,6 +8,7 @@ import type {
   EaseinvCalculateShippingResponseDTO,
   EaseinvDeliverabilityResponseDTO,
   EaseinvOrderResponseDTO,
+  EaseinvVerifyCouponResponseDTO,
 } from "@/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,9 @@ import {
   CheckCircle2,
   Truck,
   AlertCircle,
+  Tag,
   User,
+  X,
 } from "lucide-react";
 
 interface SessionState {
@@ -65,6 +68,10 @@ export default function CheckoutPage() {
   >([]);
   const [isCalculatingShipping, setIsCalculatingShipping] =
     React.useState(false);
+  const [appliedCoupon, setAppliedCoupon] =
+    React.useState<EaseinvVerifyCouponResponseDTO | null>(null);
+  const [couponError, setCouponError] = React.useState<string | null>(null);
+  const [isVerifyingCoupon, setIsVerifyingCoupon] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [orderError, setOrderError] = React.useState<string | null>(null);
   const [createdOrder, setCreatedOrder] =
@@ -109,10 +116,79 @@ export default function CheckoutPage() {
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (name !== "couponCode" && name !== "note") {
+    if (name === "couponCode") {
+      setCouponError(null);
+      if (
+        appliedCoupon &&
+        value.trim().toUpperCase() !== appliedCoupon.coupon.code.toUpperCase()
+      ) {
+        setAppliedCoupon(null);
+      }
+      return;
+    }
+    if (name !== "note") {
       setShippingResult(null);
       setDeliverabilityIssues([]);
     }
+  };
+
+  const handleApplyCoupon = async () => {
+    const code = formData.couponCode.trim();
+    if (!code) {
+      setCouponError("Please enter a coupon code.");
+      return;
+    }
+    if (items.length === 0) {
+      setCouponError("Your bag is empty.");
+      return;
+    }
+
+    setIsVerifyingCoupon(true);
+    setCouponError(null);
+
+    try {
+      const response = await fetch("/api/orders/verify-coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          couponCode: code,
+          items: items.map((item) => ({
+            productId: item.product.id,
+            netQuantity: item.quantity,
+            ...(item.variant ? { variantId: item.variant.id } : {}),
+          })),
+        }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        setAppliedCoupon(null);
+        throw new Error(
+          (payload as { message?: string } | null)?.message ??
+            "Invalid coupon code."
+        );
+      }
+
+      const verified = payload as EaseinvVerifyCouponResponseDTO;
+      setAppliedCoupon(verified);
+      setFormData((prev) => ({ ...prev, couponCode: verified.coupon.code }));
+      toast.success(`Coupon ${verified.coupon.code} applied.`, {
+        description: `You save $${verified.discountAmount.toFixed(2)}.`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to verify coupon.";
+      setCouponError(message);
+      toast.error(message);
+    } finally {
+      setIsVerifyingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+    setFormData((prev) => ({ ...prev, couponCode: "" }));
   };
 
   const handleCalculateShipping = async () => {
@@ -244,7 +320,8 @@ export default function CheckoutPage() {
             netQuantity: item.quantity,
             ...(item.variant ? { variantId: item.variant.id } : {}),
           })),
-          couponCode: formData.couponCode.trim() || null,
+          couponCode:
+            appliedCoupon?.coupon.code ?? (formData.couponCode.trim() || null),
           note: formData.note.trim() || undefined,
         }),
       });
@@ -348,8 +425,9 @@ export default function CheckoutPage() {
   }
 
   const displayedShipping = shippingResult?.shippingAmount ?? null;
+  const displayedDiscount = appliedCoupon?.discountAmount ?? 0;
   const displayedTotal =
-    displayedShipping !== null ? subtotal + displayedShipping : subtotal;
+    Math.max(subtotal - displayedDiscount, 0) + (displayedShipping ?? 0);
 
   return (
     <div className="py-10 sm:py-16">
@@ -526,13 +604,58 @@ export default function CheckoutPage() {
               <div className="space-y-4 text-xs">
                 <div className="space-y-1.5">
                   <Label htmlFor="couponCode">Coupon Code (Optional)</Label>
-                  <Input
-                    id="couponCode"
-                    name="couponCode"
-                    value={formData.couponCode}
-                    onChange={handleChange}
-                    placeholder="Enter coupon code"
-                  />
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="couponCode"
+                      name="couponCode"
+                      value={formData.couponCode}
+                      onChange={handleChange}
+                      placeholder="Enter coupon code"
+                      disabled={isVerifyingCoupon}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={
+                        isVerifyingCoupon ||
+                        items.length === 0 ||
+                        !formData.couponCode.trim()
+                      }
+                      onClick={handleApplyCoupon}
+                      className="shrink-0 text-xs"
+                    >
+                      {isVerifyingCoupon ? "Checking..." : "Apply"}
+                    </Button>
+                  </div>
+                  {couponError && (
+                    <p className="text-xs text-destructive">{couponError}</p>
+                  )}
+                  {appliedCoupon && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
+                      <div className="flex items-center gap-2">
+                        <Tag className="size-3.5 shrink-0" />
+                        <span>
+                          <strong>{appliedCoupon.coupon.code}</strong>
+                          {appliedCoupon.coupon.name
+                            ? ` — ${appliedCoupon.coupon.name}`
+                            : ""}{" "}
+                          (save{" "}
+                          <span className="font-mono font-semibold">
+                            ${appliedCoupon.discountAmount.toFixed(2)}
+                          </span>
+                          )
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        aria-label="Remove coupon"
+                        className="rounded p-0.5 hover:bg-emerald-500/20"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="note">Order Note (Optional)</Label>
@@ -628,8 +751,16 @@ export default function CheckoutPage() {
                           : `$${displayedShipping.toFixed(2)}`}
                     </span>
                   </div>
+                  {displayedDiscount > 0 && appliedCoupon && (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                      <span>Discount ({appliedCoupon.coupon.code})</span>
+                      <span className="font-mono">
+                        -${displayedDiscount.toFixed(2)}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Tax & Coupon</span>
+                    <span>Tax</span>
                     <span className="font-mono text-foreground">
                       Computed on order
                     </span>
