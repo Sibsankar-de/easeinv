@@ -13,6 +13,8 @@ export type {
   InvoiceItem,
   GalleryImage,
   ApiKey,
+  StoreKey,
+  StoreKeyEnvironment,
   AuthProvider,
   UserRole,
   StoreUserRole,

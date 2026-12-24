@@ -21,6 +21,9 @@ class Settings(BaseSettings):
 
     MCP_SERVER_NAME: str = "web-builder-mcp"
 
+    EASEINV_API_URL: str = ""
+    EASEINV_WORKER_AUTH_TOKEN: str = ""
+
     EXA_API_KEY: str = ""
 
     QDRANT_HOST: str = "localhost"

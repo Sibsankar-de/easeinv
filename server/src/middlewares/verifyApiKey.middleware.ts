@@ -1,11 +1,12 @@
 import { NextFunction, Request, Response } from "express";
-import { ApiKey, ApiKeyStatus, User } from "@prisma/client";
+import { ApiKey, ApiKeyStatus, Store, StoreKey, User } from "@prisma/client";
 import { StatusCodes } from "http-status-codes";
 import { ApiError } from "../utils/apiErrorHandler";
 import { prisma } from "../lib/prisma";
 import { ApiKeyScope } from "../enums/apiKey.enum";
 import { StoreWithSettings } from "../types/express";
 import { assertStoreActive } from "../services/store.service";
+import { STORE_KEY_PREFIX } from "../services/storeKey.service";
 
 export type ApiKeyWithRelations = ApiKey & {
   store: StoreWithSettings;
@@ -110,13 +111,20 @@ export const validateApiKeyByValue = async (
   return validKey;
 };
 
-export const attachApiKeyToRequest = (
-  req: Request,
-  apikeyDoc: ApiKeyWithRelations,
-): void => {
-  req.store = apikeyDoc.store;
-  req.user = apikeyDoc.user;
-  req.apiKey = apikeyDoc;
+export const verifyStoreKey = async (
+  key: string,
+): Promise<StoreKey & { store: Store & { owner: User } }> => {
+  const storeKeyDoc = await prisma.storeKey.findUnique({
+    where: { key },
+    include: { store: { include: { settings: true, owner: true } } },
+  });
+
+  if (!storeKeyDoc) {
+    throw new ApiError(StatusCodes.UNAUTHORIZED, "Invalid API key");
+  }
+
+  assertStoreActive(storeKeyDoc.store);
+  return storeKeyDoc;
 };
 
 export const verifyApiKey = async (
@@ -125,9 +133,23 @@ export const verifyApiKey = async (
   next: NextFunction,
 ) => {
   try {
-    const apiKey = extractHeaderApiKey(req);
-    const apikeyDoc = await validateApiKeyByValue(apiKey);
-    attachApiKeyToRequest(req, apikeyDoc);
+    const key = extractHeaderApiKey(req);
+    if (!key) {
+      throw new ApiError(StatusCodes.UNAUTHORIZED, "API key is missing");
+    }
+
+    if (key.startsWith(STORE_KEY_PREFIX)) {
+      const storeKeyDoc = await verifyStoreKey(key);
+      req.store = storeKeyDoc.store;
+      req.user = storeKeyDoc.store.owner;
+      req.storeKey = storeKeyDoc;
+      return next();
+    }
+
+    const apikeyDoc = await validateApiKeyByValue(key);
+    req.store = apikeyDoc.store;
+    req.user = apikeyDoc.user;
+    req.apiKey = apikeyDoc;
     next();
   } catch (error) {
     next(error);
@@ -137,6 +159,9 @@ export const verifyApiKey = async (
 export const verifyApiKeyScope = (allowedScopes: (ApiKeyScope | string)[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
+      if (req.storeKey) {
+        return next();
+      }
       if (!req.apiKey) {
         throw new ApiError(StatusCodes.UNAUTHORIZED, "API key is required");
       }

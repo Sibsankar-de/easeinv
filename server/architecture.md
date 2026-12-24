@@ -52,9 +52,9 @@ Each module follows strict separation across layers:
 | **Configuration** | `src/configs/` | Environment loading and validation (`env.ts`) |
 | **Constants & Enums** | `src/constants/`, `src/enums/` | Role definitions, API key scopes, Redis key builders (`redis.constants.ts`), limits, unit maps, domain enums |
 | **Schemas** | `src/schemas/` | Zod validation schemas for params, query strings, and request bodies |
-| **Middlewares** | `src/middlewares/` | Auth verification, store RBAC, API key & scope verification, customer auth ticket verification (`customerAuth.middleware.ts`), admin guard, CORS, Multer, error handling |
-| **Routes** | `src/routes/` | Express route declarations grouped into `internal/`, `external/`, and `admin/` subfolders mounted via `src/routes/index.ts` |
-| **Controllers** | `src/controllers/` | Thin `asyncHandler` handlers grouped into `internal/`, `external/`, and `admin/` subfolders that validate inputs, invoke services, and return `ApiResponse` |
+| **Middlewares** | `src/middlewares/` | Auth verification, store RBAC, API key & scope verification, customer auth ticket verification (`customerAuth.middleware.ts`), admin & worker guards (`verifyAdmin.middleware.ts`, `verifyWorker.middleware.ts`), CORS, Multer, error handling |
+| **Routes** | `src/routes/` | Express route declarations grouped into `internal/`, `external/`, `admin/`, and `worker/` subfolders mounted via `src/routes/index.ts` |
+| **Controllers** | `src/controllers/` | Thin `asyncHandler` handlers grouped into `internal/`, `external/`, `admin/`, and `worker/` subfolders that validate inputs, invoke services, and return `ApiResponse` |
 | **Services** | `src/services/` | Transactional business logic, Prisma queries, external integrations, and queue publishers |
 | **Converters & DTOs** | `src/converters/`, `src/dto/` | Typed parsers for Prisma `Json` columns and response DTO mappers |
 | **Infrastructure Libs** | `src/lib/` | Singleton clients for Prisma (`prisma.ts`), Redis (`redis.ts`), S3 (`s3.ts`), RabbitMQ (`rabbit.ts`), Elasticsearch (`elasticsearch.ts`), Socket.IO (`socket.ts`), and Nodemailer (`mailer.ts`) |
@@ -66,13 +66,22 @@ Each module follows strict separation across layers:
 
 ## 4. Routing, Authentication & Access Control
 
-Root routing (`src/routes/index.ts`) exposes two distinct API surfaces:
+Root routing (`src/routes/index.ts`) exposes three distinct API surfaces (internal, worker, external):
+
+### Worker Service API (`/backend/api/v1/worker`)
+Mounted via `src/routes/worker/index.ts` for machine-to-machine worker integrations (such as `web_builder`):
+- **Authentication (`verifyAuthToken`):** Requires a Bearer auth token stored in `auth_tokens` (cookie fallback is disallowed).
+- **Worker Guard (`verifyWorker`):** Restricts access strictly to users with `UserRole.WORKER`.
+- **Route modules (`src/routes/worker/`):**
+  - `/store-keys` (`src/routes/worker/storeKey.routes.ts`):
+    - `POST /:storeId`: Creates a store-wide accessor key (`sk_store_*`) for the requested `environment` (`DEVELOPMENT` or `PRODUCTION`) with `rotationAt` set to `now + env.STORE_KEY_ROTATION_PERIOD` days if none exists for that `(storeId, environment)`, or returns the existing key (`200`) if already present.
+    - `GET /:storeId?environment=DEVELOPMENT|PRODUCTION`: Fetches the store's accessor key for that environment (`404` if not created yet).
 
 ### Internal Application API (`/backend/api/v1`)
 Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed CORS (`env.CORS_ORIGIN`).
 - **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/collections`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`.
 - **Admin routes (`src/routes/admin/adminApi.routes.ts`):** Mounted directly at `/backend/api/v1/admin` in `src/routes/index.ts`, sharing `internalCorsMiddleware`.
-- **Authentication (`verifyAuth`):** Supports Bearer auth tokens (stored in `auth_tokens`) and signed/cookie-based JWT access & refresh tokens (`verifyAccessToken`).
+- **Authentication (`verifyAuth`):** Supports Bearer auth tokens (stored in `auth_tokens`) and signed/cookie-based JWT access & refresh tokens (`verifyAccessToken`). `verifyAuthToken` enforces Bearer `auth_tokens` authentication only.
 - **Store RBAC (`verifyStoreAccess`):** Requires verified email, loads and validates the active store via `getActiveStoreById` (`src/services/store.service.ts`), verifies membership in `store_users`, and enforces role access (`Owner`, `Manager`, `Employee` role groups in `src/constants/userStoreRoles.ts`).
 - **Public Customer Auth Guard (`verifyCustomerAuthAccess`):** Mounted before `verifyAuth` on `/customers/authenticate/context` and `/customers/authenticate` (`src/routes/internal/customer.routes.ts`). Validates the Redis ticket (`getCustomerAuthTicket`), resolves the store via `getActiveStoreById`, enforces `StoreSettings.enableExternalCustomerAuth` (`assertExternalCustomerAuthEnabled`), and attaches `req.store` and `req.customerAuth`.
 - **Admin Guard (`verifyAdmin`):** Protects platform administration routes under `/admin`.
@@ -80,7 +89,7 @@ Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed C
 ### External Storefront API (`/api/v1`)
 Mounted via `src/routes/external/index.ts` with `verifyApiKey` and `externalCorsMiddleware` (strictly storefront-facing endpoints):
 - **Mounted endpoints:** `/inventory` (read-only products, search, product reviews, categories, and collections), `/customers` (customer OTP auth, session verification, and logout), `/orders` (deliverability check, shipping calculation, coupon verification/preview, order placement, and order reads) (`src/routes/external/*`).
-- **API Key Verification (`verifyApiKey`):** Extracts API key from `Authorization: Bearer <key>` or `x-api-key`, loads `store.settings` and `user`, verifies key `ACTIVE` status and expiration, validates store status via `assertStoreActive`, attaches `req.store`, `req.user`, and `req.apiKey`, and enforces storefront endpoint scopes (`product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `coupon:validate`, `admin` in `src/enums/apiKey.enum.ts`).
+- **API Key & Store Key Verification (`verifyApiKey`):** Extracts key from `Authorization: Bearer <key>` or `x-api-key`. Keys prefixed with `sk_store_` are validated against `store_keys` (one row per `(storeId, environment)` pair for `DEVELOPMENT`/`PRODUCTION`, full external API permissions, `req.user` set to store owner, server-only since `req.apiKey` is unset for CORS). Standard `sk_inv_*` keys are validated against `api_keys` (status `ACTIVE`, expiration, store status, scopes: `product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `coupon:validate`, `admin`).
 - **External Customer Auth Guard (`verifyExternalCustomerAuthEnabled`):** Enforces `StoreSettings.enableExternalCustomerAuth` alongside `CUSTOMER_AUTH_SCOPES` (`customer:auth`, `admin`) on `/customers/authenticate` and `/customers/authenticate/session` (while `/customers/authenticate/logout` checks `CUSTOMER_AUTH_SCOPES` only so active sessions remain revocable).
 
 ---
@@ -89,7 +98,7 @@ Mounted via `src/routes/external/index.ts` with `verifyApiKey` and `externalCors
 
 Prisma uses multi-file schema organization connected to PostgreSQL:
 
-- **Identity & Tenancy:** `user.prisma`, `store.prisma` (including `StoreSettings.enableExternalCustomerAuth`), `storeUser.prisma`, `authToken.prisma`, `refreshToken.prisma`, `verificationToken.prisma`, `apiKey.prisma`.
+- **Identity & Tenancy:** `user.prisma` (including `UserRole.WORKER`), `store.prisma` (including `StoreSettings.enableExternalCustomerAuth` and `storeKeys`), `storeUser.prisma`, `authToken.prisma`, `refreshToken.prisma`, `verificationToken.prisma`, `apiKey.prisma`, `storeKey.prisma` (one full-access accessor key per `(storeId, environment)` with `StoreKeyEnvironment` enum `DEVELOPMENT | PRODUCTION` and `rotationAt`).
 - **Catalog & Media:**
   - `product.prisma`: `Product` (including optional `shortDescription`, `barcodeType` enum `GTIN | UPC | EAN | BARCODE`, nullable unique-per-store `slug`, `averageRating`, `reviewCount`, `variantOptions` JSON, `seo` JSON, `deliverToAllLocations`, pricing tiers, unit groups, stock status), `ProductVariant` (options map, SKU, GTIN, price, stock, optional image, sort order), `Category`, `ProductCategory`, `Collection` (store-scoped name, unique-per-store `slug`, optional `description`, optional `thumbnailImageId` referencing `GalleryImage`), `ProductCollection`, `ProductImage`.
   - `review.prisma`: `ProductReview` (store/product/customer/order-linked verified customer ratings and comments, unique on `[orderId, productId]`) and `ReviewToken` (SHA-256 hashed single-use review sharing tokens with long expiry and `usedAt` timestamp).

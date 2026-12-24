@@ -49,6 +49,7 @@ model Store {
   collections        Collection[]
   galleryImages      GalleryImage[]
   apiKeys            ApiKey[]
+  storeKeys          StoreKey[]
   invoices           Invoice[]
   coupons            Coupon[]
   webhooks           Webhook[]

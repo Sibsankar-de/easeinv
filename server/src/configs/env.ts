@@ -93,4 +93,7 @@ export const env = {
   ), // 15 minutes in seconds
 
   REVIEW_TOKEN_EXPIRY_DAYS: Number(process.env.REVIEW_TOKEN_EXPIRY_DAYS || 90),
+  STORE_KEY_ROTATION_PERIOD: Number(
+    process.env.STORE_KEY_ROTATION_PERIOD || 2,
+  ), // in days
 } as const;

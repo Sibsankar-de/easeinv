@@ -14,6 +14,8 @@ __all__ = [
     "CommandExecutionResult",
     "DockerCommandExecutionManager",
     "JobManager",
+    "StoreInitError",
+    "StoreInitManager",
     "get_command_execution_manager",
 ]
 
@@ -23,4 +25,12 @@ def __getattr__(name: str) -> Any:
         from src.services.job_manager import JobManager
 
         return JobManager
+    if name == "StoreInitManager":
+        from src.services.store_init_manager import StoreInitManager
+
+        return StoreInitManager
+    if name == "StoreInitError":
+        from src.services.store_init_manager import StoreInitError
+
+        return StoreInitError
     raise AttributeError(f"module '{__name__}' has no attribute '{name}'")

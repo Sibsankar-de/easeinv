@@ -6,6 +6,7 @@ enum AuthProvider {
 enum UserRole {
   USER
   ADMIN
+  WORKER
 }
 
 model User {

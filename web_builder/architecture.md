@@ -224,19 +224,21 @@ Command execution is sandboxed within a dedicated Docker container defined in `d
 - `CommandExecutionError`: Exception indicating container command failures or path boundary violations.
 - Factory function: `get_command_execution_manager()` provides configured manager instances.
 
-### Workers (`src/workers/`)
+### Workers (`src/workers/`) & Store Init Manager (`src/services/store_init_manager.py`)
 - `BaseJobWorker`: Abstract interface requiring async `execute(job: Job) -> None`.
-- `StoreInitWorker`: Worker orchestrating store initialization:
-  1. Validates `STARTER_REPO_URL` from configuration.
+- `StoreInitWorker`: Thin worker delegating `execute(job)` to `StoreInitManager.init_store(job)`.
+- `StoreInitManager`: Service orchestrating store initialization:
+  1. Validates `STARTER_REPO_URL`, `EASEINV_API_URL`, and `EASEINV_WORKER_AUTH_TOKEN` from configuration.
   2. Ensures store workspace directory exists (`workspace/store-<store_id>`).
   3. Provisions the dedicated isolated store user inside the container (`create_store_user`).
   4. Clones the repository using sparse clone (`git clone --depth 1 --filter=blob:none --sparse <STARTER_REPO_URL> easeinv`) inside the store user boundary.
   5. Sparse checkouts the template directory (`git sparse-checkout set <STARTER_TEMPLATE_DIR>`).
   6. Moves the template directory outside `easeinv/` to `workspace/store-<store_id>/repository` and removes `easeinv/`.
-  7. Checks for and removes any existing `.git` directory inside `repository/`, then initializes a clean git repository (`git init`, `git add -A`, and `git commit -m "Project initialized"` configured with `GIT_USER` from settings for both name and email).
-  8. Cleans and purges all gitignored files and directories (`git clean -fdX`) prior to archiving.
-  9. Packages the project directory into `repository.zip` via `CreateZipTool`.
-  10. Uploads the zip archive to S3 object storage at `web_stores/store-<store_id>/draft/repository.zip`.
+  7. Calls Easeinv's worker endpoint `POST /backend/api/v1/worker/store-keys/<store_id>` with `{"environment": "DEVELOPMENT"}` and `Authorization: Bearer <EASEINV_WORKER_AUTH_TOKEN>` to create or retrieve the development store accessor key.
+  8. Removes any `.env` inside `repository/` (preserving template keys without duplicating `EASEINV_API_URL` / `STORE_API_KEY`), injects `EASEINV_API_URL` and `STORE_API_KEY` into `workspace/store-<store_id>/environments/development/.env`, creates an empty `workspace/store-<store_id>/environments/production/.env`, and uploads both to S3 under `web_stores/store-<store_id>/environments/{development,production}/.env` using `StoreEnvironment` (`src/utils/store.py`).
+  9. Removes any existing `.git` directory inside `repository/`, then initializes a clean git repository (`git init`, `git add -A`, and `git commit -m "Project initialized"` configured with `GIT_USER` from settings for both name and email).
+  10. Cleans and purges all gitignored files and directories (`git clean -fdX`) prior to archiving.
+  11. Packages the project directory (excluding `.env`) into `repository.zip` via `CreateZipTool` and uploads it to S3 at `web_stores/store-<store_id>/draft/repository.zip`.
 
 ---
 

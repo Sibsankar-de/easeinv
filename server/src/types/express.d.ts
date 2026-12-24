@@ -1,6 +1,7 @@
 import type {
   ApiKey,
   Store,
+  StoreKey,
   StoreSettings,
   StoreUserRole,
   User,
@@ -22,6 +23,7 @@ declare global {
       store?: StoreWithSettings;
       storeUserRole?: StoreUserRole;
       apiKey?: ApiKey;
+      storeKey?: StoreKey;
       customerAuth?: CustomerAuthContext;
     }
   }

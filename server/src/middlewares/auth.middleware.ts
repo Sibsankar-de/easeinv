@@ -14,6 +14,11 @@ import { env } from "../configs/env";
 import { addDays } from "../utils/date-utils";
 import { User } from "@prisma/client";
 
+const extractBearerToken = (authHeader: string): string =>
+  authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : authHeader.trim();
+
 export const verifyAuth = async (
   req: Request,
   res: Response,
@@ -23,10 +28,7 @@ export const verifyAuth = async (
     const authHeader = req.headers.authorization;
 
     if (authHeader) {
-      const token = authHeader.startsWith("Bearer ")
-        ? authHeader.slice(7).trim()
-        : authHeader.trim();
-      req.user = await verifyViaAuthToken(token);
+      req.user = await verifyViaAuthToken(extractBearerToken(authHeader));
     } else {
       req.user = await verifyViaCookie(req, res);
     }
@@ -35,6 +37,27 @@ export const verifyAuth = async (
       throw new ApiError(StatusCodes.UNAUTHORIZED, "User not found");
     }
 
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyAuthToken = async (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) {
+      throw new ApiError(
+        StatusCodes.UNAUTHORIZED,
+        "Authorization token is required",
+      );
+    }
+
+    req.user = await verifyViaAuthToken(extractBearerToken(authHeader));
     next();
   } catch (error) {
     next(error);
