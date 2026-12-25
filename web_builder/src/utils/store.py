@@ -1,7 +1,13 @@
+from enum import StrEnum
 from pathlib import Path
 from botocore.client import BaseClient
 
 from src.settings import settings
+
+
+class StoreEnvironment(StrEnum):
+    DEVELOPMENT = "development"
+    PRODUCTION = "production"
 
 
 def normalize_store_id(store_id: str) -> str:
@@ -18,6 +24,23 @@ def resolve_repo_dir(
     return Path(base_dir).resolve() / store_folder / "repository"
 
 
+def resolve_store_env_path(
+    store_id: str,
+    environment: StoreEnvironment = StoreEnvironment.DEVELOPMENT,
+    workspace_dir: str | Path | None = None,
+    filename: str = ".env",
+) -> Path:
+    base_dir = workspace_dir if workspace_dir is not None else settings.WORKSPACE_DIR
+    store_folder = normalize_store_id(store_id)
+    return (
+        Path(base_dir).resolve()
+        / store_folder
+        / "environments"
+        / environment
+        / filename
+    )
+
+
 get_store_folder_name = normalize_store_id
 
 
@@ -32,7 +55,7 @@ def get_store_s3_key(
 
 def get_store_env_s3_key(
     store_id: str,
-    environment: str = "development",
+    environment: StoreEnvironment = StoreEnvironment.DEVELOPMENT,
     filename: str = ".env",
 ) -> str:
     folder = normalize_store_id(store_id)
@@ -44,7 +67,7 @@ def move_env_to_s3(
     bucket: str,
     store_id: str,
     repo_dir: Path,
-    environment: str = "development",
+    environment: StoreEnvironment = StoreEnvironment.DEVELOPMENT,
 ) -> bool:
     env_file = repo_dir / ".env"
     if not env_file.is_file():

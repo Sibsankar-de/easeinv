@@ -1,8 +1,8 @@
 import { prisma } from "../lib/prisma";
 import { ApiError } from "../utils/apiErrorHandler";
 import { StatusCodes } from "http-status-codes";
-import { uploadToCloudinary } from "./cloudinary.service";
-import { cloudinaryFolders } from "../constants/cloudinary.constant";
+import { uploadToS3 } from "./s3.service";
+import { storageFolders } from "../constants/storage.constant";
 import { paginate } from "../utils/paginate";
 import {
   StoreCreateUpdateDTO,
@@ -127,18 +127,20 @@ export const updateStore = async (
 
     if (files) {
       if (files.logo && files.logo[0]) {
-        const uploadData = await uploadToCloudinary(
+        const uploadData = await uploadToS3(
           files.logo[0].buffer,
           files.logo[0].originalname,
-          cloudinaryFolders.STORE_LOGO,
+          storageFolders.STORE_LOGO,
+          files.logo[0].mimetype,
         );
         if (uploadData) logoUrl = uploadData.url;
       }
       if (files.qrCode && files.qrCode[0]) {
-        const uploadData = await uploadToCloudinary(
+        const uploadData = await uploadToS3(
           files.qrCode[0].buffer,
           files.qrCode[0].originalname,
-          cloudinaryFolders.PAYMENT_QR,
+          storageFolders.PAYMENT_QR,
+          files.qrCode[0].mimetype,
         );
         if (uploadData) qrCodeUrl = uploadData.url;
       }
@@ -211,10 +213,11 @@ export const uploadStoreLogo = async (
     throw new ApiError(StatusCodes.BAD_REQUEST, "Store logo file is required");
   }
 
-  const uploadData = await uploadToCloudinary(
+  const uploadData = await uploadToS3(
     file.buffer,
     file.originalname,
-    cloudinaryFolders.STORE_LOGO,
+    storageFolders.STORE_LOGO,
+    file.mimetype,
   );
   if (!uploadData) {
     throw new ApiError(
@@ -240,10 +243,11 @@ export const uploadInvoicePaymentQrCode = async (
     throw new ApiError(StatusCodes.BAD_REQUEST, "QR code file is required");
   }
 
-  const uploadData = await uploadToCloudinary(
+  const uploadData = await uploadToS3(
     file.buffer,
     file.originalname,
-    cloudinaryFolders.PAYMENT_QR,
+    storageFolders.PAYMENT_QR,
+    file.mimetype,
   );
   if (!uploadData) {
     throw new ApiError(

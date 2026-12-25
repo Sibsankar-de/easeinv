@@ -1,5 +1,6 @@
 import {
   categoryScope,
+  collectionScope,
   customerScope,
   orderScope,
   productScope,
@@ -14,6 +15,7 @@ export const apiKeyScopeData = [
     subScopes: [
       { key: orderScope.ORDER_READ, isClientSideAllowed: true },
       { key: orderScope.ORDER_CREATE, isClientSideAllowed: true },
+      { key: orderScope.COUPON_VALIDATE, isClientSideAllowed: true },
     ],
   },
   {
@@ -25,6 +27,13 @@ export const apiKeyScopeData = [
     key: "categories",
     value: "Category scopes",
     subScopes: [{ key: categoryScope.CATEGORY_READ, isClientSideAllowed: true }],
+  },
+  {
+    key: "collections",
+    value: "Collection scopes",
+    subScopes: [
+      { key: collectionScope.COLLECTION_READ, isClientSideAllowed: true },
+    ],
   },
   {
     key: "customers",

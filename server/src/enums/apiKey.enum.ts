@@ -12,9 +12,11 @@ export const apiKeyStatusList = Object.values(ApiKeyStatus) as [
 export enum ApiKeyScope {
   PRODUCT_READ = "product:read",
   CATEGORY_READ = "category:read",
+  COLLECTION_READ = "collection:read",
   CUSTOMER_AUTH = "customer:auth",
   ORDER_READ = "order:read",
   ORDER_CREATE = "order:create",
+  COUPON_VALIDATE = "coupon:validate",
   ADMIN = "admin",
 }
 

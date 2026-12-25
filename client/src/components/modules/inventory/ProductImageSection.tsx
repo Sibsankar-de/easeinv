@@ -7,11 +7,14 @@ import { cn } from "@/utils/cn";
 import { ProductImageType } from "@/types/dto/productDto";
 import { GalleryImageDto } from "@/types/dto/galleryImageDto";
 import { useDispatch, useSelector } from "react-redux";
+import { AppDispatch } from "@/store/store";
 import {
   rearrangeProductImagesThunk,
   selectInventoryState,
+  syncProductImagesThunk,
 } from "@/store/features/inventorySlice";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "@/utils/toast";
 
 type ProductImageSectionTypes = {
   selectedImages: ProductImageType[];
@@ -33,7 +36,7 @@ export const ProductImageSection = ({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [isLocalRearranging, setIsLocalRearranging] = useState(false);
 
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const { rearrangeStatus } = useSelector(selectInventoryState);
 
   const isRearrangeDisabled =
@@ -85,16 +88,47 @@ export const ProductImageSection = ({
   };
 
   const handleImageSelect = (images: GalleryImageDto[]) => {
-    const productImages: ProductImageType[] = images.map((img, index) => ({
-      ...(selectedImages.find((selected) => selected.imageId === img.id) || {
-        id: "",
-        imageId: img.id,
-        priority: index + 1,
-        url: img.url,
-        name: img.name,
-      }),
-    }));
+    const previousImages = selectedImages;
+    const productImages: ProductImageType[] = images.map((img, index) => {
+      const existing = selectedImages.find(
+        (selected) => selected.imageId === img.id,
+      );
+      return existing
+        ? { ...existing, priority: index + 1 }
+        : {
+            id: "",
+            imageId: img.id,
+            priority: index + 1,
+            url: img.url,
+            name: img.name,
+          };
+    });
+
     onImageChange(productImages);
+
+    if (!rearrangeAllowed || !productId || !storeId) {
+      return;
+    }
+
+    setIsLocalRearranging(true);
+    dispatch(
+      syncProductImagesThunk({
+        storeId,
+        productId,
+        imageIds: productImages.map((img) => img.imageId),
+      }),
+    )
+      .unwrap()
+      .then((savedImages: ProductImageType[]) => {
+        onImageChange(savedImages);
+        toast.success("Product images saved.");
+      })
+      .catch(() => {
+        onImageChange(previousImages);
+      })
+      .finally(() => {
+        setIsLocalRearranging(false);
+      });
   };
 
   const removeImage = (id: string) => {
@@ -324,7 +358,9 @@ const ProductImage = ({
 
       {/* Thumbnail Pill */}
       {isThumbnail && (
-        <Badge variant="primary" className="absolute top-2 left-2 z-10">Thumbnail</Badge>
+        <Badge variant="primary" className="absolute top-2 left-2 z-10">
+          Thumbnail
+        </Badge>
       )}
     </div>
   );

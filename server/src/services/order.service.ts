@@ -12,12 +12,14 @@ import {
   OrderInvoiceDataDto,
   UpdateOrderStatusDto,
   OrderQueryDto,
+  VerifyCouponDto,
 } from "../schemas/order.schema";
 import {
   toOrderDto,
   toOrderSummaryDto,
   OrderWithAllRelations,
 } from "../dto/order.dto";
+import { toCouponPreviewDto, VerifyCouponResponseDto } from "../dto/coupon.dto";
 import {
   orderExtraDataConverter,
   orderEventLogsConverter,
@@ -35,6 +37,7 @@ import {
   Prisma,
   Coupon,
   Product,
+  ProductVariant,
   StoreSettings,
 } from "@prisma/client";
 import { InvoiceCreateUpdateDto } from "../schemas/invoice.schema";
@@ -70,7 +73,7 @@ interface CouponValidationResult {
 const validateCoupon = async (
   storeId: string,
   couponCode: string,
-  customerId: string,
+  customerId: string | undefined,
   productIds: string[],
   initialTotal?: number,
   tx: TransactionClient = prisma,
@@ -123,7 +126,7 @@ const validateCoupon = async (
     );
   }
 
-  if (coupon.perCustomerLimit !== null) {
+  if (coupon.perCustomerLimit !== null && customerId) {
     const customerUsage = await tx.order.count({
       where: {
         storeId,
@@ -207,8 +210,49 @@ export const getPopulatedOrder = async (
   return order;
 };
 
+export type ProductWithVariants = Product & {
+  variants?: ProductVariant[];
+};
+
+export const resolveMatchingVariant = (
+  item: OrderBillItemDto,
+  product: ProductWithVariants,
+): ProductVariant | null => {
+  const variants = product.variants ?? [];
+
+  if (variants.length === 0) {
+    if (item.variantId) {
+      throw new ApiError(
+        StatusCodes.BAD_REQUEST,
+        `Product "${product.name}" does not have variants.`,
+      );
+    }
+    return null;
+  }
+
+  if (!item.variantId) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      `Variant selection is required for product "${product.name}".`,
+    );
+  }
+
+  const matched = variants.find((v) => v.id === item.variantId);
+  if (!matched) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      `Selected variant was not found for product "${product.name}".`,
+    );
+  }
+
+  return matched;
+};
+
 export interface ResolvedOrderBillItem {
   productId: string;
+  variantId?: string;
+  variantTitle?: string;
+  variantOptions?: Record<string, string>;
   netQuantity: number;
   totalPrice: number;
   stockUnit: string;
@@ -219,8 +263,26 @@ export interface ResolvedOrderBillItem {
 
 export const calculateOrderBillItem = (
   item: OrderBillItemDto,
-  product: Product,
+  product: ProductWithVariants,
 ): ResolvedOrderBillItem => {
+  const matchedVariant = resolveMatchingVariant(item, product);
+
+  if (matchedVariant) {
+    const totalPrice = Number(
+      (matchedVariant.price * item.netQuantity).toFixed(2),
+    );
+    return {
+      productId: item.productId,
+      variantId: matchedVariant.id,
+      variantTitle: matchedVariant.title,
+      variantOptions:
+        (matchedVariant.options as Record<string, string>) ?? undefined,
+      netQuantity: item.netQuantity,
+      totalPrice,
+      stockUnit: item.stockUnit || product.stockUnit,
+    };
+  }
+
   let unitPrice = product.buyingPricePerQuantity;
   let stockUnit = item.stockUnit || product.stockUnit;
   let resolvedPricePerQuantity = item.pricePerQuantity;
@@ -267,7 +329,7 @@ export const calculateOrderBillItem = (
 
 export const calculateOrderBillItems = (
   billItems: OrderBillItemDto[],
-  products: Product[],
+  products: ProductWithVariants[],
 ): ResolvedOrderBillItem[] => {
   return billItems.map((item) => {
     const product = products.find((p) => p.id === item.productId);
@@ -281,22 +343,50 @@ export const calculateOrderBillItems = (
   });
 };
 
+const computeApplicableSubTotal = (
+  billItems: ResolvedOrderBillItem[],
+  applicableProductIds: string[],
+): number =>
+  Number(
+    billItems
+      .filter((item) => applicableProductIds.includes(item.productId))
+      .reduce((sum, item) => sum + item.totalPrice, 0)
+      .toFixed(2),
+  );
+
+const computeCouponDiscountAmount = (
+  applicableSubTotal: number,
+  initialSubTotal: number,
+  coupon: Coupon,
+): number => {
+  if (coupon.discountType === DiscountType.PERCENT) {
+    const rawTotalDiscount = Number(
+      ((applicableSubTotal * coupon.discountValue) / 100).toFixed(2),
+    );
+    return coupon.maxDiscount !== null
+      ? Math.min(rawTotalDiscount, coupon.maxDiscount)
+      : rawTotalDiscount;
+  }
+
+  return Math.min(coupon.discountValue, initialSubTotal);
+};
+
 const applyPercentCoupon = (
   billItems: ResolvedOrderBillItem[],
   applicableProductIds: string[],
   coupon: Coupon,
 ): ResolvedOrderBillItem[] => {
-  const applicableSubTotal = billItems
-    .filter((item) => applicableProductIds.includes(item.productId))
-    .reduce((sum, item) => sum + item.totalPrice, 0);
-
-  const rawTotalDiscount = Number(
-    ((applicableSubTotal * coupon.discountValue) / 100).toFixed(2),
+  const applicableSubTotal = computeApplicableSubTotal(
+    billItems,
+    applicableProductIds,
   );
-  const totalDiscount =
-    coupon.maxDiscount !== null
-      ? Math.min(rawTotalDiscount, coupon.maxDiscount)
-      : rawTotalDiscount;
+  if (applicableSubTotal <= 0) return billItems;
+
+  const totalDiscount = computeCouponDiscountAmount(
+    applicableSubTotal,
+    applicableSubTotal,
+    coupon,
+  );
 
   return billItems.map((item) => {
     if (!applicableProductIds.includes(item.productId)) return item;
@@ -325,7 +415,7 @@ const applyFixedCoupon = (
 
 export interface CalculateOrderParams {
   orderBillItems: OrderBillItemDto[];
-  products: Product[];
+  products: ProductWithVariants[];
   invoiceData: OrderInvoiceDataDto;
   storeSettings?: StoreSettings | null;
   coupon?: Coupon | null;
@@ -412,6 +502,9 @@ export const calculateOrder = (
 
     return {
       productId: item.productId,
+      variantId: item.variantId,
+      variantTitle: item.variantTitle,
+      variantOptions: item.variantOptions,
       netQuantity: item.netQuantity,
       pricePerQuantity: item.pricePerQuantity,
       totalPrice: item.totalPrice,
@@ -436,16 +529,8 @@ export const calculateOrder = (
 
   const taxAmount = Number(((taxRate * taxableBase) / 100).toFixed(2));
 
-  let total = Number((taxableBase + taxAmount).toFixed(2));
-
-  const roundupTotal =
-    invoiceData.roundupTotal !== undefined
-      ? invoiceData.roundupTotal
-      : (storeSettings?.roundupInvoiceTotal ?? false);
-
-  if (roundupTotal) {
-    total = Math.round(total);
-  }
+  const total = Number((taxableBase + taxAmount).toFixed(2));
+  const roundupTotal = false;
 
   const paidAmount =
     invoiceData.paidAmount !== undefined ? invoiceData.paidAmount : total;
@@ -476,7 +561,7 @@ export const calculateOrder = (
 
 export const calculateOrderTotal = (
   orderBillItems: OrderBillItemDto[],
-  products: Product[],
+  products: ProductWithVariants[],
   invoiceData: OrderInvoiceDataDto,
   storeSettings?: StoreSettings | null,
 ): number => {
@@ -497,18 +582,88 @@ export const calculateOrderTotal = (
       : (storeSettings?.defaultTaxRate ?? 0);
 
   const taxAmount = Number(((taxRate * taxableBase) / 100).toFixed(2));
-  let total = Number((taxableBase + taxAmount).toFixed(2));
+  return Number((taxableBase + taxAmount).toFixed(2));
+};
 
-  const roundupTotal =
-    invoiceData.roundupTotal !== undefined
-      ? invoiceData.roundupTotal
-      : (storeSettings?.roundupInvoiceTotal ?? false);
+const loadOrderProducts = async (
+  storeId: string,
+  items: OrderBillItemDto[],
+  tx: TransactionClient = prisma,
+): Promise<{ productIds: string[]; products: ProductWithVariants[] }> => {
+  const productIds = Array.from(new Set(items.map((item) => item.productId)));
+  const products = await tx.product.findMany({
+    where: { id: { in: productIds }, storeId },
+    include: { variants: true },
+  });
 
-  if (roundupTotal) {
-    total = Math.round(total);
+  if (products.length !== productIds.length) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      "Some products in the order were not found in this store.",
+    );
   }
 
-  return total;
+  return { productIds, products };
+};
+
+export const verifyOrderCoupon = async (
+  storeId: string,
+  data: VerifyCouponDto,
+): Promise<VerifyCouponResponseDto> => {
+  const { productIds, products } = await loadOrderProducts(storeId, data.items);
+
+  if (data.customerId) {
+    const customer = await prisma.customer.findFirst({
+      where: { id: data.customerId, storeId },
+      select: { id: true },
+    });
+    if (!customer) {
+      throw new ApiError(StatusCodes.NOT_FOUND, "Customer not found");
+    }
+  }
+
+  const resolvedItems = calculateOrderBillItems(data.items, products);
+  const subtotal = Number(
+    resolvedItems.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2),
+  );
+
+  const { coupon, applicableProductIds } = await validateCoupon(
+    storeId,
+    data.couponCode,
+    data.customerId,
+    productIds,
+    subtotal,
+  );
+
+  if (applicableProductIds.length === 0) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      `Coupon "${coupon.code}" is not applicable to any of the items in your order.`,
+    );
+  }
+
+  const applicableSubtotal = computeApplicableSubTotal(
+    resolvedItems,
+    applicableProductIds,
+  );
+  const discountAmount = computeCouponDiscountAmount(
+    applicableSubtotal,
+    subtotal,
+    coupon,
+  );
+  const discountedSubtotal = Number(
+    Math.max(subtotal - discountAmount, 0).toFixed(2),
+  );
+
+  return {
+    valid: true,
+    coupon: toCouponPreviewDto(coupon),
+    subtotal,
+    applicableSubtotal,
+    discountAmount,
+    discountedSubtotal,
+    applicableProductIds,
+  };
 };
 
 export const createOrder = async (
@@ -538,20 +693,11 @@ export const createOrder = async (
 
     const storeSettings = store.settings;
 
-    // 3. Fetch products
-    const productIds = orderData.invoiceData.billItems.map(
-      (item) => item.productId,
+    const { productIds, products } = await loadOrderProducts(
+      storeId,
+      orderData.invoiceData.billItems,
+      tx,
     );
-    const products = await tx.product.findMany({
-      where: { id: { in: productIds }, storeId },
-    });
-
-    if (products.length !== productIds.length) {
-      throw new ApiError(
-        StatusCodes.BAD_REQUEST,
-        "Some products in the order were not found in this store.",
-      );
-    }
 
     // 4. Handle coupon validation if provided
     let appliedCoupon: Coupon | null = null;
@@ -613,7 +759,7 @@ export const createOrder = async (
       paidAmount: calculations.paidAmount,
       discountPercent: calculations.discountPercent,
       taxRate: calculations.taxRate,
-      roundupTotal: calculations.roundupTotal,
+      roundupTotal: false,
       note: orderData.invoiceData.note || orderData.note,
       status: InvoiceStatus.DRAFTED,
       billItems: billItems as any,

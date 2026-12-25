@@ -101,6 +101,14 @@ export const searchIndex: SearchIndexItem[] = [
     isStorePage: true,
   },
   {
+    id: "collections-list",
+    title: "Collections",
+    description: "Create and manage curated product collections with images.",
+    path: "inventory/collections",
+    keywords: ["collections", "groups", "catalog", "storefront", "inventory"],
+    isStorePage: true,
+  },
+  {
     id: "add-product",
     title: "Add Product",
     description: "Add a new product to your store's inventory.",

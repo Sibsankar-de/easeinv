@@ -1,5 +1,13 @@
 import { Request, Response, NextFunction } from "express";
 import cors, { CorsOptionsDelegate } from "cors";
+import { env } from "../configs/env";
+
+const internalOrigins = env.CORS_ORIGIN.split(",");
+
+export const internalCorsMiddleware = cors({
+  origin: internalOrigins,
+  credentials: true,
+});
 
 export const externalCorsMiddleware = (
   req: Request,

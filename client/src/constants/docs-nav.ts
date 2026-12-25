@@ -32,6 +32,7 @@ import {
 export const API_RESOURCES = [
   { key: "products", title: "Products", icon: Package },
   { key: "categories", title: "Categories", icon: Tag },
+  { key: "collections", title: "Collections", icon: Layers },
   { key: "customers", title: "Customers", icon: Users },
   { key: "orders", title: "Orders", icon: ShoppingBag },
 ] as const;
@@ -120,7 +121,8 @@ export const docsNav: DocGroup[] = [
       {
         title: "Inventory",
         href: "/docs/inventory",
-        description: "Products, categories, stock tracking and price tiers.",
+        description:
+          "Products, categories, collections, stock tracking and price tiers.",
         icon: Boxes,
         file: "inventory",
         children: [
@@ -151,6 +153,14 @@ export const docsNav: DocGroup[] = [
             description: "Organise products for search, reports and coupons.",
             icon: FolderTree,
             file: "inventory/categories",
+          },
+          {
+            title: "Collections",
+            href: "/docs/inventory/collections",
+            description:
+              "Group products into curated collections with images for your storefront.",
+            icon: Layers,
+            file: "inventory/collections",
           },
         ],
       },

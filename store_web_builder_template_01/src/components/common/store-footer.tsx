@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { ShieldCheck, Truck, RotateCcw } from "lucide-react";
+import type { ProductCollectionDTO } from "@/types";
 
 interface StoreFooterProps {
   storeName?: string;
   contactEmail?: string;
   supportPhone?: string;
+  collections?: ProductCollectionDTO[];
 }
 
 export function StoreFooter({
   storeName = "[STORE_NAME]",
   contactEmail = "[STORE_CONTACT_EMAIL]",
   supportPhone = "[STORE_CONTACT_PHONE]",
+  collections = [],
 }: StoreFooterProps) {
   const brandInitial = storeName.startsWith("[") ? "S" : storeName.charAt(0).toUpperCase();
 
@@ -91,21 +94,16 @@ export function StoreFooter({
               Collections
             </h4>
             <ul className="space-y-2 text-xs">
-              <li>
-                <Link href="/category/electronics" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Electronics & Audio
-                </Link>
-              </li>
-              <li>
-                <Link href="/category/workspace" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Workspace & Ergonomics
-                </Link>
-              </li>
-              <li>
-                <Link href="/category/apparel-lifestyle" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Apparel & Carry
-                </Link>
-              </li>
+              {collections.slice(0, 3).map((collection) => (
+                <li key={collection.id}>
+                  <Link
+                    href={`/collection/${collection.slug}`}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {collection.name}
+                  </Link>
+                </li>
+              ))}
               <li>
                 <Link href="/" className="text-muted-foreground hover:text-foreground transition-colors">
                   All Featured Products

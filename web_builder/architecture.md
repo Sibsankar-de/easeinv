@@ -96,6 +96,7 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 
 ### Prompt Assets (`src/prompt/`)
 - `agent-guidelines.md`: Shared behavioral guidelines injected into every agent node's context. Covers role boundaries, task completion criteria, output format constraints, error handling, and safety rules.
+- `api-docs.md`: External Easeinv storefront API usage guide (`/api/v1/*`) covering authentication, scopes, response envelopes, request/response DTOs, and BFF security rules. Loaded on demand via the `get_api_docs` tool instead of being injected into every system prompt.
 - `agent-instruction.md`: Common base instruction prompt for all node agent workers defining execution loop, scope adherence, context ingestion, assigned skill injection (`{skill_name}`, `{skill_instructions}`), and output contracts.
 - `agent-human.md`: Human message template for node agent workers specifying stage details, assigned work context, input contexts from prior stages, and overall store objective.
 - `planner-system.md`: Master workflow planner system prompt loaded via `PromptLoader`, embedding linear planning rules, skill assignment rules (`uiux_designer` vs `web_developer`), and store context sections (`design.md`, `changelog.md`, `architecture.md`, and `agent-guidelines.md`).
@@ -223,19 +224,21 @@ Command execution is sandboxed within a dedicated Docker container defined in `d
 - `CommandExecutionError`: Exception indicating container command failures or path boundary violations.
 - Factory function: `get_command_execution_manager()` provides configured manager instances.
 
-### Workers (`src/workers/`)
+### Workers (`src/workers/`) & Store Init Manager (`src/services/store_init_manager.py`)
 - `BaseJobWorker`: Abstract interface requiring async `execute(job: Job) -> None`.
-- `StoreInitWorker`: Worker orchestrating store initialization:
-  1. Validates `STARTER_REPO_URL` from configuration.
+- `StoreInitWorker`: Thin worker delegating `execute(job)` to `StoreInitManager.init_store(job)`.
+- `StoreInitManager`: Service orchestrating store initialization:
+  1. Validates `STARTER_REPO_URL`, `EASEINV_API_URL`, and `EASEINV_WORKER_AUTH_TOKEN` from configuration.
   2. Ensures store workspace directory exists (`workspace/store-<store_id>`).
   3. Provisions the dedicated isolated store user inside the container (`create_store_user`).
   4. Clones the repository using sparse clone (`git clone --depth 1 --filter=blob:none --sparse <STARTER_REPO_URL> easeinv`) inside the store user boundary.
   5. Sparse checkouts the template directory (`git sparse-checkout set <STARTER_TEMPLATE_DIR>`).
   6. Moves the template directory outside `easeinv/` to `workspace/store-<store_id>/repository` and removes `easeinv/`.
-  7. Checks for and removes any existing `.git` directory inside `repository/`, then initializes a clean git repository (`git init`, `git add -A`, and `git commit -m "Project initialized"` configured with `GIT_USER` from settings for both name and email).
-  8. Cleans and purges all gitignored files and directories (`git clean -fdX`) prior to archiving.
-  9. Packages the project directory into `repository.zip` via `CreateZipTool`.
-  10. Uploads the zip archive to S3 object storage at `web_stores/store-<store_id>/draft/repository.zip`.
+  7. Calls Easeinv's worker endpoint `POST /backend/api/v1/worker/store-keys/<store_id>` with `{"environment": "DEVELOPMENT"}` and `Authorization: Bearer <EASEINV_WORKER_AUTH_TOKEN>` to create or retrieve the development store accessor key.
+  8. Removes any `.env` inside `repository/` (preserving template keys without duplicating `EASEINV_API_URL` / `STORE_API_KEY`), injects `EASEINV_API_URL` and `STORE_API_KEY` into `workspace/store-<store_id>/environments/development/.env`, creates an empty `workspace/store-<store_id>/environments/production/.env`, and uploads both to S3 under `web_stores/store-<store_id>/environments/{development,production}/.env` using `StoreEnvironment` (`src/utils/store.py`).
+  9. Removes any existing `.git` directory inside `repository/`, then initializes a clean git repository (`git init`, `git add -A`, and `git commit -m "Project initialized"` configured with `GIT_USER` from settings for both name and email).
+  10. Cleans and purges all gitignored files and directories (`git clean -fdX`) prior to archiving.
+  11. Packages the project directory (excluding `.env`) into `repository.zip` via `CreateZipTool` and uploads it to S3 at `web_stores/store-<store_id>/draft/repository.zip`.
 
 ---
 
@@ -255,7 +258,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
 
 ### Tool Registry & Tool Abstraction Layer
 - **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager`, resolving `store_id` from bound instance state or the async `ContextVar` execution context (`set_current_store_id`/`store_execution_context`) so `store_id` is never exposed as an LLM tool parameter, and enforcing working-directory-relative path validation.
-- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`).
+- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`, `get_api_docs`).
 - **Registry:** `src/mcp/registry.py` defines `TOOLS_MAP` mapping each `ToolName` to its tool implementation, tool lookup utilities, and `register_tools(...)` to expose tools via FastMCP.
 - **Implementations:**
   - `src/tools/web_search.py`: `WebSearchTool` uses Exa API client to search the web.
@@ -270,6 +273,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
   - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
   - `src/tools/execute_python.py`: `ExecutePythonTool` executes inline Python 3.12 `code` directly inside the store working directory via `CommandExecutionManager`.
+  - `src/tools/get_api_docs.py`: `GetApiDocsTool` returns the full `src/prompt/api-docs.md` on demand via `PromptLoader`.
   - `src/tools/git.py`: `GitTool` registers reusable git actions (`status`, `diff`, `collect_changes`, `add`, `commit`) for internal codebase orchestration (`VerificationManager`, `ResultManager`) without exposing git commit capabilities to agent workers via MCP.
 
 ---
@@ -334,6 +338,7 @@ web_builder/
 │   │   ├── agent-guidelines.md    # Common behavioral guidelines for all agent nodes
 │   │   ├── agent-human.md         # Stage human prompt template for node agent workers
 │   │   ├── agent-instruction.md   # Common base instruction prompt for node agent workers
+│   │   ├── api-docs.md            # External storefront API usage documentation (/api/v1/*)
 │   │   ├── loader.py              # PromptLoader utility
 │   │   ├── planner-human.md       # Human message template
 │   │   └── planner-system.md      # Planner system prompt
@@ -352,6 +357,7 @@ web_builder/
 │   │   ├── create_zip.py          # CreateZipTool zip compression implementation
 │   │   ├── enums.py               # ToolName Enum definition
 │   │   ├── execute_python.py      # ExecutePythonTool inline Python 3.12 execution
+│   │   ├── get_api_docs.py        # GetApiDocsTool on-demand external API docs reader
 │   │   ├── get_dir_tree.py        # GetDirTreeTool directory tree via tree command
 │   │   ├── read_file.py           # ReadFileTool file reading
 │   │   ├── remove_file.py         # RemoveFileTool file/directory removal

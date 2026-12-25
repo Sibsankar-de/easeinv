@@ -15,6 +15,27 @@ model Category {
   @@map("categories")
 }
 
+model Collection {
+  id               String   @id @default(uuid()) @db.Uuid
+  storeId          String   @db.Uuid
+  name             String
+  slug             String
+  description      String?
+  thumbnailImageId String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  store          Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  thumbnailImage GalleryImage?       @relation("CollectionThumbnail", fields: [thumbnailImageId], references: [id], onDelete: SetNull)
+  products       ProductCollection[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@index([storeId, name])
+  @@map("collections")
+}
+
 enum ProductStockStatus {
   AVAILABLE
   LOW_STOCK
@@ -60,10 +81,11 @@ model Product {
   updatedAt              DateTime           @updatedAt
 
   // Relations
-  user              User               @relation(fields: [userId], references: [id])
-  store             Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  thumbnailImage    GalleryImage?      @relation("ProductThumbnail", fields: [thumbnailImageId], references: [id])
+  user              User                @relation(fields: [userId], references: [id])
+  store             Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  thumbnailImage    GalleryImage?       @relation("ProductThumbnail", fields: [thumbnailImageId], references: [id])
   categories        ProductCategory[]
+  collections       ProductCollection[]
   images            ProductImage[]
   variants          ProductVariant[]
   shippingProfiles  ShippingProduct[]
@@ -87,6 +109,17 @@ model ProductCategory {
 
   @@id([productId, categoryId])
   @@map("product_categories")
+}
+
+model ProductCollection {
+  productId    String @db.Uuid
+  collectionId String @db.Uuid
+
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@id([productId, collectionId])
+  @@map("product_collections")
 }
 
 model ProductImage {
@@ -121,8 +154,9 @@ model ProductVariant {
   updatedAt DateTime @updatedAt
 
   // Relations
-  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
-  image   GalleryImage? @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  image        GalleryImage? @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  invoiceItems InvoiceItem[]
 
   @@index([productId])
   @@map("product_variants")

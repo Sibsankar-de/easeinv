@@ -1,12 +1,12 @@
-import type { ProductDTO, ProductCategoryDTO } from "@/types";
+import type { ProductDTO, ProductCollectionDTO } from "@/types";
 
-export const MOCK_CATEGORIES: ProductCategoryDTO[] = [
+export const MOCK_COLLECTIONS: ProductCollectionDTO[] = [
   {
     id: "cat_electronics",
     name: "Electronics & Audio",
     slug: "electronics",
     description: "Precision engineered acoustics, wireless audio, and intelligent personal hardware.",
-    imageUrl: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1000&auto=format&fit=crop&q=80",
+    thumbnailUrl: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1000&auto=format&fit=crop&q=80",
     productCount: 4,
   },
   {
@@ -14,7 +14,7 @@ export const MOCK_CATEGORIES: ProductCategoryDTO[] = [
     name: "Workspace & Office",
     slug: "workspace",
     description: "Minimalist ergonomic desks, mechanical keyboards, and architectural desktop accessories.",
-    imageUrl: "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?w=1000&auto=format&fit=crop&q=80",
+    thumbnailUrl: "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?w=1000&auto=format&fit=crop&q=80",
     productCount: 3,
   },
   {
@@ -22,7 +22,7 @@ export const MOCK_CATEGORIES: ProductCategoryDTO[] = [
     name: "Apparel & Carry",
     slug: "apparel-lifestyle",
     description: "Technical fabrics, weather-resistant commuter packs, and refined everyday essentials.",
-    imageUrl: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=1000&auto=format&fit=crop&q=80",
+    thumbnailUrl: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=1000&auto=format&fit=crop&q=80",
     productCount: 3,
   },
 ];
@@ -57,7 +57,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
     stockQuantity: 42,
     isAvailable: true,
     isFeatured: true,
-    categories: [MOCK_CATEGORIES[0]],
+    collections: [MOCK_COLLECTIONS[0]],
     tags: ["audio", "wireless", "headphones", "anc", "bestseller"],
     images: [
       {
@@ -136,7 +136,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
     stockQuantity: 18,
     isAvailable: true,
     isFeatured: true,
-    categories: [MOCK_CATEGORIES[1]],
+    collections: [MOCK_COLLECTIONS[1]],
     tags: ["desk", "ergonomics", "furniture", "workspace", "featured"],
     images: [
       {
@@ -206,7 +206,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
     stockQuantity: 35,
     isAvailable: true,
     isFeatured: true,
-    categories: [MOCK_CATEGORIES[0], MOCK_CATEGORIES[1]],
+    collections: [MOCK_COLLECTIONS[0], MOCK_COLLECTIONS[1]],
     tags: ["keyboard", "mechanical", "wireless", "gadget", "workspace"],
     images: [
       {
@@ -274,7 +274,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
     stockQuantity: 24,
     isAvailable: true,
     isFeatured: true,
-    categories: [MOCK_CATEGORIES[2]],
+    collections: [MOCK_COLLECTIONS[2]],
     tags: ["backpack", "travel", "commute", "waterproof", "apparel"],
     images: [
       {
@@ -321,7 +321,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
     stockQuantity: 19,
     isAvailable: true,
     isFeatured: false,
-    categories: [MOCK_CATEGORIES[2]],
+    collections: [MOCK_COLLECTIONS[2]],
     tags: ["apparel", "merino", "overshirt", "wool"],
     images: [
       {
@@ -358,7 +358,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
     stockQuantity: 50,
     isAvailable: true,
     isFeatured: false,
-    categories: [MOCK_CATEGORIES[0], MOCK_CATEGORIES[1]],
+    collections: [MOCK_COLLECTIONS[0], MOCK_COLLECTIONS[1]],
     tags: ["lighting", "monitor", "workspace", "productivity"],
     images: [
       {

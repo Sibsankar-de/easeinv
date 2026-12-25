@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Star, ShoppingBag, Check } from "lucide-react";
 import { useCart } from "@/context/cart-context";
+import { useCurrency } from "@/context/currency-context";
 import * as React from "react";
 
 interface ProductCardProps {
@@ -15,8 +16,9 @@ interface ProductCardProps {
   currencySymbol?: string;
 }
 
-export function ProductCard({ product, currencySymbol = "$" }: ProductCardProps) {
+export function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCart();
+  const { format } = useCurrency();
   const [justAdded, setJustAdded] = React.useState(false);
 
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -63,12 +65,16 @@ export function ProductCard({ product, currencySymbol = "$" }: ProductCardProps)
       {/* Details Header */}
       <CardHeader className="p-4 pb-2">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <Link
-            href={`/category/${product.categories[0]?.slug}`}
-            className="hover:text-foreground transition-colors uppercase tracking-wider text-[10px] font-medium"
-          >
-            {product.categories[0]?.name}
-          </Link>
+          {product.collections[0] ? (
+            <Link
+              href={`/collection/${product.collections[0].slug}`}
+              className="hover:text-foreground transition-colors uppercase tracking-wider text-[10px] font-medium"
+            >
+              {product.collections[0].name}
+            </Link>
+          ) : (
+            <span />
+          )}
           {product.averageRating && (
             <span className="flex items-center gap-1 font-medium text-foreground">
               <Star className="size-3 fill-amber-400 text-amber-400" />
@@ -96,13 +102,11 @@ export function ProductCard({ product, currencySymbol = "$" }: ProductCardProps)
         <div className="flex flex-col">
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-bold tracking-tight text-foreground">
-              {currencySymbol}
-              {product.price.toFixed(2)}
+              {format(product.price)}
             </span>
             {product.compareAtPrice && (
               <span className="text-xs text-muted-foreground line-through">
-                {currencySymbol}
-                {product.compareAtPrice.toFixed(2)}
+                {format(product.compareAtPrice)}
               </span>
             )}
           </div>

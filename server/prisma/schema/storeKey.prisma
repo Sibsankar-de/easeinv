@@ -1,0 +1,20 @@
+enum StoreKeyEnvironment {
+  DEVELOPMENT
+  PRODUCTION
+}
+
+model StoreKey {
+  id          String              @id @default(uuid()) @db.Uuid
+  storeId     String              @db.Uuid
+  environment StoreKeyEnvironment
+  key         String              @unique
+  rotationAt  DateTime
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  // Relations
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, environment])
+  @@map("store_keys")
+}

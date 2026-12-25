@@ -12,9 +12,10 @@ model GalleryImage {
   // Relations
   store         Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
   user          User           @relation(fields: [userId], references: [id])
-  productImages ProductImage[]
-  thumbnailFor  Product[]        @relation("ProductThumbnail")
-  variantImages ProductVariant[] @relation("VariantImage")
+  productImages        ProductImage[]
+  thumbnailFor         Product[]        @relation("ProductThumbnail")
+  variantImages        ProductVariant[] @relation("VariantImage")
+  collectionThumbnails Collection[]     @relation("CollectionThumbnail")
 
   @@index([storeId])
   @@index([storeId, hash])

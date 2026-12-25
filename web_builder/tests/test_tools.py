@@ -16,6 +16,7 @@ from src.tools.create_file_or_folder import CreateFileOrFolderTool
 from src.tools.create_zip import CreateZipTool
 from src.tools.enums import ToolName
 from src.tools.execute_python import ExecutePythonTool
+from src.tools.get_api_docs import GetApiDocsTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.read_file import ReadFileTool
 from src.tools.read_files import ReadFilesTool
@@ -488,6 +489,33 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
             await tool(paths=[])
         with self.assertRaises(ValueError):
             await tool(paths=["../secret.txt"])
+
+
+class TestGetApiDocsTool(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.tool = GetApiDocsTool()
+
+    def test_tool_metadata(self) -> None:
+        self.assertEqual(self.tool.name, ToolName.GET_API_DOCS)
+        self.assertEqual(self.tool.name.value, "get_api_docs")
+        self.assertIn("api", self.tool.description.lower())
+
+    async def test_returns_full_doc(self) -> None:
+        out = await self.tool()
+        self.assertIsInstance(out.result, str)
+        self.assertIn("/api/v1/inventory/products", out.result)
+        self.assertIn("/api/v1/customers/authenticate", out.result)
+        self.assertIn("/api/v1/orders", out.result)
+        self.assertIn("https://api.easeinv.app", out.result)
+        self.assertIn("statuscode", out.result)
+        self.assertIn("messege", out.result)
+
+    async def test_registered_on_mcp_server(self) -> None:
+        server = MCPServer(name="test-api-docs")
+        client = MCPClientManager(server=server.get_server())
+        async with client.connect():
+            names = await client.list_tool_names()
+        self.assertIn(ToolName.GET_API_DOCS, names)
 
 
 if __name__ == "__main__":

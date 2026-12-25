@@ -5,6 +5,7 @@ from src.tools.create_file_or_folder import CreateFileOrFolderTool
 from src.tools.create_zip import CreateZipTool
 from src.tools.enums import ToolName
 from src.tools.execute_python import ExecutePythonTool
+from src.tools.get_api_docs import GetApiDocsTool
 from src.tools.get_dir_tree import GetDirTreeTool
 from src.tools.git import GitChanges, GitTool, GitToolError
 from src.tools.read_file import ReadFileTool
@@ -23,6 +24,7 @@ __all__ = [
     "CreateFileOrFolderTool",
     "CreateZipTool",
     "ExecutePythonTool",
+    "GetApiDocsTool",
     "GetDirTreeTool",
     "GitChanges",
     "GitTool",

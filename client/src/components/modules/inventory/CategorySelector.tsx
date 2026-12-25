@@ -1,19 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, X } from "lucide-react";
+import { useParams } from "next/navigation";
+import { useDispatch, useSelector } from "react-redux";
+import api from "@/configs/axios-config";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, X } from "lucide-react";
-import { CategoryDto } from "@/types/dto/categoryDto";
-import { useDispatch, useSelector } from "react-redux";
+import { SearchableInput } from "@/components/ui/searchable-input";
+import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
 import {
   createCategoryThunk,
+  invalidateCategoryPages,
   selectInventoryState,
 } from "@/store/features/inventorySlice";
-import { useParams } from "next/navigation";
-import { LocalSearchableInput } from "@/components/ui/local-searchable-input";
-import { SelectableItem } from "@/components/ui/selectable-input-dropdown";
-import { SearchRule } from "@/utils/genericSearch";
+import { AppDispatch } from "@/store/store";
+import { CategoryDto } from "@/types/dto/categoryDto";
 
 export const CategorySelector = ({
   value = [],
@@ -23,59 +25,89 @@ export const CategorySelector = ({
   onChange: (e: CategoryDto[]) => void;
 }) => {
   const params = useParams();
-  const storeId = params.store_id;
+  const storeId = params.store_id as string;
 
-  const dispatch = useDispatch();
-  const {
-    data: { categoryList },
-    categoryStatus,
-  } = useSelector(selectInventoryState);
+  const dispatch = useDispatch<AppDispatch>();
+  const { categoryStatus } = useSelector(selectInventoryState);
 
-  const [inputValue, setInputValue] = useState<string>("");
+  const [results, setResults] = useState<CategoryDto[]>([]);
+  const [inputValue, setInputValue] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  const fetchMatches = useCallback(
+    async (query: string) => {
+      if (!storeId) return;
+      setIsLoading(true);
+      try {
+        const searchParams = new URLSearchParams({
+          page: "1",
+          limit: "20",
+          sortBy: "name",
+          sortOrder: "asc",
+        });
+        if (query) searchParams.set("query", query);
+        const res = await api.get(
+          `/categories/${storeId}?${searchParams.toString()}`,
+        );
+        setResults(res?.data?.data?.docs || []);
+      } catch {
+        setResults([]);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [storeId],
+  );
+
+  useEffect(() => {
+    void fetchMatches("");
+  }, [fetchMatches]);
 
   const handleAddCategory = () => {
-    if (inputValue.trim() && !value.some((e) => e.name === inputValue.trim())) {
-      dispatch(createCategoryThunk({ storeId, name: inputValue }))
-        .unwrap()
-        .then((res: CategoryDto) => {
-          onChange([...value, res]);
-          setInputValue("");
-        });
-    }
+    const trimmed = inputValue.trim();
+    if (!trimmed || value.some((e) => e.name === trimmed)) return;
+    dispatch(createCategoryThunk({ storeId, name: trimmed }))
+      .unwrap()
+      .then((res: CategoryDto) => {
+        dispatch(invalidateCategoryPages());
+        onChange([...value, res]);
+        setInputValue("");
+        void fetchMatches("");
+      });
   };
 
   const handleRemoveCategory = (id: string) => {
     onChange(value.filter((cat) => cat.id !== id));
   };
 
-  const searchRule: SearchRule<CategoryDto>[] = [
-    { field: "name", priority: 1000, mode: "prefix" },
-    { field: "name", priority: 800, mode: "substring" },
-  ];
+  const unselected = results.filter((c) => !value.some((v) => v.id === c.id));
 
   return (
     <div>
       <div className="flex w-full items-center gap-2">
-        <LocalSearchableInput
-          items={categoryList}
-          rules={searchRule}
+        <SearchableInput
+          items={unselected}
           value={inputValue}
-          placeholder="Type a category..."
+          placeholder="Search categories..."
           getLabel={(c) => c.name}
+          onSearch={fetchMatches}
+          onChange={setInputValue}
           onSelect={(item) => {
             if (!value.some((e) => e.id === item.id)) {
               onChange([...value, item]);
               setInputValue("");
             }
           }}
-          onChange={setInputValue}
+          isLoading={isLoading}
         >
-          {(p, i) => (
-            <SelectableItem key={p.id} item={p} index={i}>
-              <p>{p.name}</p>
-            </SelectableItem>
-          )}
-        </LocalSearchableInput>
+          {(items) =>
+            items.map((p, i) => (
+              <SelectableItem key={p.id} item={p} index={i}>
+                <p className="truncate">{p.name}</p>
+              </SelectableItem>
+            ))
+          }
+        </SearchableInput>
         <Button
           size="icon"
           variant="primary"

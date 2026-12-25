@@ -44,6 +44,41 @@ export const deleteProductThunk: any = createApiThunk(
     await api.delete(`/products/${payload.storeId}/${payload.productId}`),
 );
 
+export const syncProductCategoriesThunk = createApiThunk(
+  "products/sync-categories",
+  async (payload: {
+    storeId: string;
+    productId: string;
+    categoryIds: string[];
+  }) =>
+    await api.patch(
+      `/products/${payload.storeId}/${payload.productId}/categories`,
+      { categoryIds: payload.categoryIds },
+    ),
+);
+
+export const syncProductCollectionsThunk = createApiThunk(
+  "products/sync-collections",
+  async (payload: {
+    storeId: string;
+    productId: string;
+    collectionIds: string[];
+  }) =>
+    await api.patch(
+      `/products/${payload.storeId}/${payload.productId}/collections`,
+      { collectionIds: payload.collectionIds },
+    ),
+);
+
+export const syncProductImagesThunk = createApiThunk(
+  "products/sync-images",
+  async (payload: { storeId: string; productId: string; imageIds: string[] }) =>
+    await api.patch(
+      `/products/${payload.storeId}/${payload.productId}/images`,
+      { imageIds: payload.imageIds },
+    ),
+);
+
 export const rearrangeProductImagesThunk: any = createApiThunk(
   "/products/rearrange-images",
   async (payload: any) =>
@@ -51,6 +86,29 @@ export const rearrangeProductImagesThunk: any = createApiThunk(
       `/products/${payload.storeId}/${payload.productId}/rearrange-images`,
       { imagePriorities: payload.imagePriorities },
     ),
+);
+
+export interface FetchCategoriesPayload {
+  storeId: string;
+  page?: number;
+  limit?: number;
+  query?: string;
+  sortBy?: "name" | "createdAt" | "updatedAt";
+  sortOrder?: "asc" | "desc";
+}
+
+export const fetchCategoriesPagedThunk = createApiThunk(
+  "categories/paged-list",
+  async (payload: FetchCategoriesPayload) => {
+    const params = new URLSearchParams({
+      page: String(payload.page ?? 1),
+      limit: String(payload.limit ?? 10),
+    });
+    if (payload.query) params.set("query", payload.query);
+    if (payload.sortBy) params.set("sortBy", payload.sortBy);
+    if (payload.sortOrder) params.set("sortOrder", payload.sortOrder);
+    return api.get(`/categories/${payload.storeId}?${params.toString()}`);
+  },
 );
 
 export const fetchCategoriesThunk: any = createApiThunk(
@@ -93,6 +151,11 @@ const initialState = {
       totalPages: 0,
     },
     categoryList: [] as CategoryDto[],
+    categoryPages: {
+      pages: {} as PaginatedPages<CategoryDto>,
+      totalDocs: 0,
+      totalPages: 0,
+    },
   },
   status: "idle",
   getStatus: "idle",
@@ -100,6 +163,7 @@ const initialState = {
   updateStatus: "idle",
   deleteStatus: "idle",
   categoryStatus: "idle",
+  categoryPagedStatus: "idle",
   searchStatus: "idle",
   rearrangeStatus: "idle",
   error: null,
@@ -116,6 +180,14 @@ const inventorySlice = createSlice({
         totalPages: 0,
       };
       state.status = "idle";
+    },
+    invalidateCategoryPages: (state) => {
+      state.data.categoryPages = {
+        pages: {},
+        totalDocs: 0,
+        totalPages: 0,
+      };
+      state.categoryPagedStatus = "idle";
     },
     invalidate: () => initialState,
   },
@@ -157,6 +229,16 @@ const inventorySlice = createSlice({
         state.deleteStatus = "success";
         state.error = null;
       })
+      .addCase(syncProductImagesThunk.pending, (state, action) =>
+        setState(state, action, "rearrangeStatus"),
+      )
+      .addCase(syncProductImagesThunk.rejected, (state, action) =>
+        setState(state, action, "rearrangeStatus"),
+      )
+      .addCase(syncProductImagesThunk.fulfilled, (state) => {
+        state.rearrangeStatus = "success";
+        state.error = null;
+      })
       .addCase(rearrangeProductImagesThunk.pending, (state, action) =>
         setState(state, action, "rearrangeStatus"),
       )
@@ -167,6 +249,20 @@ const inventorySlice = createSlice({
         state.rearrangeStatus = "success";
         state.error = null;
       })
+      .addCase(fetchCategoriesPagedThunk.pending, (state, action) =>
+        setState(state, action, "categoryPagedStatus"),
+      )
+      .addCase(fetchCategoriesPagedThunk.rejected, (state, action) =>
+        setState(state, action, "categoryPagedStatus"),
+      )
+      .addCase(fetchCategoriesPagedThunk.fulfilled, (state, action) =>
+        setPagedDataToState<CategoryDto>(
+          state,
+          action,
+          "categoryPages",
+          "categoryPagedStatus",
+        ),
+      )
       .addCase(fetchCategoriesThunk.pending, (state, action) =>
         setState(state, action, "categoryStatus"),
       )
@@ -242,5 +338,9 @@ const inventorySlice = createSlice({
 });
 
 export const selectInventoryState = (state: RootState) => state.inventory;
-export const { invalidateProductPages, invalidate } = inventorySlice.actions;
+export const {
+  invalidateProductPages,
+  invalidateCategoryPages,
+  invalidate,
+} = inventorySlice.actions;
 export default inventorySlice.reducer;

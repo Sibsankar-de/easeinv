@@ -10,7 +10,7 @@ The Easeinv Store Web Builder Template is a starter codebase designed to be clon
 
 ### Core Objectives
 1. **High Clonability**: A fresh store instance can be initialized with minimal code modification, driven purely by configuration models and store settings DTOs.
-2. **Seamless Backend DTO Parity**: Although the starter template currently utilizes structured mock data, every data structure, field, and relationship strictly mirrors the Easeinv backend API Data Transfer Objects (DTOs). When real API endpoints are wired, the consumer components require zero refactoring.
+2. **Seamless External API Integration**: Product catalog, collections, reviews, customer authentication, shipping calculations, deliverability checks, and order placement call Easeinv's external `/api/v1/*` APIs via server-side services and BFF Route Handlers using `EASEINV_API_URL` and `STORE_API_KEY`. Storefront branding/metadata remains placeholder-driven until an external store config endpoint is exposed.
 3. **Server-Side Security & BFF Pattern**: The template acts as a secure Backend-For-Frontend (BFF). Browser clients never directly access private microservice endpoints, API secrets, or billing tokens. All interactions route through Server Components and Server Services.
 4. **Superior SEO & SSR Performance**: All public store pages (home, category catalog, product details, static informational pages) are pre-rendered or rendered on the server with automated metadata, JSON-LD schemas, and OpenGraph assets.
 5. **Partial Prerendering (PPR) & Cache Components**: Configured with Next.js 16 cache components and PPR, delivering static shell instant loads while streaming dynamic search params and recommendations safely via `<Suspense>`.
@@ -25,8 +25,9 @@ The codebase organizes its routes and functional domains into strict boundaries:
 ```
 src/
 ├── app/
+│   ├── api/               # Server-side BFF Route Handlers proxying external /api/v1/* APIs
 │   ├── (public)/          # Storefront public routes (Home, Category, Product, Cart, Checkout)
-│   ├── (auth)/            # Authentication routes (OTP Sign-In / Sign-Up)
+│   ├── (auth)/            # Authentication routes (hosted OTP redirect sign-in/session)
 │   ├── favicon.ico
 │   ├── globals.css        # CSS variables with Tailwind v4 @theme inline
 │   └── layout.tsx         # Root layout with fonts, HTML/body shell, and AppProviders
@@ -40,19 +41,19 @@ src/
 ├── context/
 │   └── cart-context.tsx   # Client-side cart state with localStorage persistence
 ├── data/
-│   └── mock/              # Typed mock datasets with full backend DTO compliance
+│   └── mock/              # Placeholder-backed store config defaults
 ├── hooks/                 # Custom client React hooks (use-mobile, use-cart)
-├── lib/                   # Low-level utilities (cn class merging, formatters)
-├── services/              # Server-side data access layer (caching, BFF API orchestration)
-└── types/                 # Canonical TypeScript interfaces and backend API DTOs
+├── lib/                   # Low-level utilities (easeinv-api server client, cn class merging)
+├── services/              # Server-side data access layer calling external /api/v1/* APIs
+└── types/                 # Canonical TypeScript interfaces and Easeinv external API DTOs
 ```
 
 ### Route Groups Breakdown
 
 - **`(public)`**:
   - `(public)/layout.tsx`: Renders the universal storefront navigation (`StoreHeader`), main view container, and editorial footer (`StoreFooter`).
-  - `(public)/page.tsx` (`/`): Home page featuring the Editorial Hero, Bento Grid category/marketing highlights, Featured Product Catalog, and Manifesto statement.
-  - `(public)/category/[slug]/page.tsx` (`/category/[slug]`): Dynamic category catalog with breadcrumbs, category switcher, and Suspense-wrapped sorting.
+  - `(public)/page.tsx` (`/`): Home page featuring the Editorial Hero, Bento Grid collection/marketing highlights, Featured Product Catalog, and Manifesto statement.
+  - `(public)/collection/[slug]/page.tsx` (`/collection/[slug]`): Dynamic collection catalog with optional collection banner image, breadcrumbs, collection switcher, and Suspense-wrapped sorting.
   - `(public)/product/[slug]/page.tsx` (`/product/[slug]`): Complete product detail page with image gallery, interactive purchase panel (with variant selectors and quantity controls), unconstrained rich HTML/Markdown description block (supporting embedded tables and markdown formats), verified customer reviews linked directly from star ratings, and related recommendations.
   - `(public)/cart/page.tsx` (`/cart`): Interactive shopping bag with quantity steppers, item totals, free shipping progress bar, and order summary.
   - `(public)/checkout/page.tsx` (`/checkout`): Two-column checkout flow with contact details, shipping destination form, shipping method toggles, and direct order placement CTA.
@@ -62,166 +63,30 @@ src/
 
 ---
 
-## 3. Current Project File Structure
+## 3. Key Architectural Patterns
 
-```
-store_web_builder_template_01/
-├── AGENTS.md
-├── architecture.md
-├── changelog.md
-├── components.json
-├── design.md
-├── eslint.config.mjs
-├── next.config.ts
-├── next-env.d.ts
-├── package.json
-├── package-lock.json
-├── placeholders.md
-├── README.md
-├── tsconfig.json
-├── public/
-│   ├── file.svg
-│   ├── globe.svg
-│   ├── next.svg
-│   ├── vercel.svg
-│   └── window.svg
-└── src/
-    ├── app/
-    │   ├── (auth)/
-    │   │   ├── layout.tsx
-    │   │   └── sign-in/
-    │   │       └── page.tsx
-    │   ├── (public)/
-    │   │   ├── cart/
-    │   │   │   └── page.tsx
-    │   │   ├── category/
-    │   │   │   └── [slug]/
-    │   │   │       └── page.tsx
-    │   │   ├── checkout/
-    │   │   │   └── page.tsx
-    │   │   ├── layout.tsx
-    │   │   ├── page.tsx
-    │   │   └── product/
-    │   │       └── [slug]/
-    │   │           └── page.tsx
-    │   ├── favicon.ico
-    │   ├── globals.css
-    │   └── layout.tsx
-    ├── components/
-    │   ├── common/
-    │   │   ├── product-card.tsx
-    │   │   ├── store-footer.tsx
-    │   │   └── store-header.tsx
-    │   ├── modules/
-    │   │   ├── product-gallery.tsx
-    │   │   └── product-purchase-panel.tsx
-    │   ├── providers/
-    │   │   └── app-providers.tsx
-    │   └── ui/
-    │       ├── accordion.tsx
-    │       ├── alert.tsx
-    │       ├── alert-dialog.tsx
-    │       ├── aspect-ratio.tsx
-    │       ├── avatar.tsx
-    │       ├── badge.tsx
-    │       ├── breadcrumb.tsx
-    │       ├── button.tsx
-    │       ├── button-group.tsx
-    │       ├── calendar.tsx
-    │       ├── card.tsx
-    │       ├── carousel.tsx
-    │       ├── chart.tsx
-    │       ├── checkbox.tsx
-    │       ├── collapsible.tsx
-    │       ├── combobox.tsx
-    │       ├── command.tsx
-    │       ├── context-menu.tsx
-    │       ├── dialog.tsx
-    │       ├── drawer.tsx
-    │       ├── dropdown-menu.tsx
-    │       ├── empty.tsx
-    │       ├── field.tsx
-    │       ├── hover-card.tsx
-    │       ├── input.tsx
-    │       ├── input-group.tsx
-    │       ├── input-otp.tsx
-    │       ├── item.tsx
-    │       ├── kbd.tsx
-    │       ├── label.tsx
-    │       ├── menubar.tsx
-    │       ├── native-select.tsx
-    │       ├── navigation-menu.tsx
-    │       ├── pagination.tsx
-    │       ├── popover.tsx
-    │       ├── progress.tsx
-    │       ├── radio-group.tsx
-    │       ├── resizable.tsx
-    │       ├── scroll-area.tsx
-    │       ├── select.tsx
-    │       ├── separator.tsx
-    │       ├── sheet.tsx
-    │       ├── sidebar.tsx
-    │       ├── skeleton.tsx
-    │       ├── slider.tsx
-    │       ├── sonner.tsx
-    │       ├── spinner.tsx
-    │       ├── switch.tsx
-    │       ├── table.tsx
-    │       ├── tabs.tsx
-    │       ├── textarea.tsx
-    │       ├── toast.tsx
-    │       ├── toggle.tsx
-    │       ├── toggle-group.tsx
-    │       └── tooltip.tsx
-    ├── config/
-    │   └── placeholders.ts
-    ├── context/
-    │   └── cart-context.tsx
-    ├── data/
-    │   └── mock/
-    │       ├── mock-products.ts
-    │       └── mock-store.ts
-    ├── hooks/
-    │   └── use-mobile.ts
-    ├── lib/
-    │   └── utils.ts
-    ├── services/
-    │   ├── index.ts
-    │   ├── product-service.ts
-    │   └── store-service.ts
-    └── types/
-        ├── index.ts
-        ├── order.ts
-        ├── product.ts
-        └── store.ts
-```
-
----
-
-## 4. Key Architectural Patterns
-
-### 4.1 Server-Side Rendering (SSR), PPR & Search Engine Optimization (SEO)
+### 3.1 Server-Side Rendering (SSR), PPR & Search Engine Optimization (SEO)
 - All public store pages run as React Server Components (RSC) on the server.
 - The `generateMetadata()` function dynamically reads store configuration and product DTOs to generate page titles, meta descriptions, OpenGraph images, and canonical URLs.
 - In `src/app/(public)/product/[slug]/page.tsx`, schema.org JSON-LD structured data is injected into the HTML stream for direct indexing of product name, image URLs, SKU, availability, price currency, and star ratings.
-- Search queries and sorting parameters in `src/app/(public)/category/[slug]/page.tsx` are wrapped inside `<Suspense>` boundaries, enabling static shell pre-rendering alongside dynamic streaming for search/filter operations.
+- Search queries and sorting parameters in `src/app/(public)/collection/[slug]/page.tsx` are wrapped inside `<Suspense>` boundaries, enabling static shell pre-rendering alongside dynamic streaming for search/filter operations.
 
-### 4.2 Client State & Cart Isolation
+### 3.2 Client State & Cart Isolation
 - Cart state (`src/context/cart-context.tsx`) is isolated to a clean React context provider that synchronizes with `localStorage` safely without causing SSR hydration mismatches.
 - Interactive actions (Add to Bag, Quantity Increment/Decrement, Gateway Selection) execute client-side with instant UI feedback via Sonner toast notifications.
 
-### 4.3 Clean Order Settlement Architecture
+### 3.3 Clean Order Settlement Architecture
 - The `/checkout` view provides a clean, unified order placement flow without requiring raw credit card handling or extraneous payment gateway selection cards.
 - Order settlement occurs through server-side redirects or webhook verification.
 
-### 4.4 Standard Store Placeholder System ([STORE_*])
+### 3.4 Standard Store Placeholder System ([STORE_*])
 - To guarantee zero modification friction when cloning new merchant stores, all hardcoded texts across layouts, metadata, mock data, and components are standardized as uppercase bracketed flags: `[STORE_NAME]`, `[STORE_SLUG]`, `[STORE_TAGLINE]`, `[STORE_CONTACT_EMAIL]`, `[STORE_ANNOUNCEMENT_TEXT]`, `[STORE_HERO_TITLE]`, etc.
 - A centralized typed catalog is defined in `src/config/placeholders.ts`.
 - Complete replacement procedures and automated script examples are maintained in `placeholders.md`.
 
 ---
 
-## 5. Architectural Change Log
+## 4. Architectural Change Log
 
 *(Maintained sequentially without timestamps)*
 
@@ -302,3 +167,18 @@ store_web_builder_template_01/
 ### Version / Milestone 1.10.0 — Changelog Integration & Policy Definition
 - Added `changelog.md` with operational guidelines: strict update-on-prompt policy and mandatory chronological timestamps.
 - Codified `changelog.md` maintenance rules in `AGENTS.md` (no entries permitted unless explicitly prompted).
+
+### Version / Milestone 1.11.0 — Live External API & BFF Integration
+- Added `src/types/easeinv.ts` mirroring Easeinv external `/api/v1/*` request/response DTOs and envelopes (`statuscode`/`messege` success, `statusCode`/`message` error).
+- Added server-only API client `src/lib/easeinv-api.ts` sourcing `EASEINV_API_URL` and `STORE_API_KEY` exclusively from server environment variables.
+- Updated `src/services/product-service.ts` to call `/api/v1/products`, `/api/v1/products/search`, `/api/v1/products/:productId`, `/api/v1/products/categories`, and `/api/v1/products/:productId/reviews`.
+- Added `src/services/customer-service.ts`, `src/services/shipping-service.ts`, and `src/services/order-service.ts` for customer auth, shipping/deliverability, and order APIs.
+- Added BFF Route Handlers under `src/app/api/auth/*`, `src/app/api/shipping/*`, and `src/app/api/orders/*` (including `POST /api/orders/verify-coupon` for coupon validation and discount preview) keeping `STORE_API_KEY` strictly server-side, enforcing `HttpOnly` customer session cookies, resolving authoritative pricing server-side, and passing `paidAmount: 0` while payment APIs are deferred.
+
+### Version / Milestone 1.12.0 — Country-Based Realtime Currency Conversion
+- Added `src/lib/currency.ts` sourcing countries, ISO 4217 currencies, symbols, and fraction digits from `currency-codes`, `currency-symbol-map`, and `country-list` (matching `client/`), plus client-side browser country detection (`detectCountryFromBrowser`), conversion helper, and `Intl.NumberFormat` formatting.
+- Added server-only exchange rate service `src/services/currency-service.ts` (backed by `open.er-api.com` with 1-hour Next.js cache and graceful fallback) and BFF route `GET /api/currency` (returns exchange rates only; country detection runs strictly on the client).
+- Added `src/context/currency-context.tsx` (`CurrencyProvider` / `useCurrency`), mounted inside `AppProviders` with `store.currency` from `src/app/layout.tsx`, defaulting to the visitor's browser-detected country (not server headers) and persisting manual overrides in `localStorage`.
+- Added `src/components/common/price.tsx` (`<Price />`) and searchable `src/components/common/country-selector.tsx` (`Popover` + `Command`) integrated into `StoreHeader` (desktop and mobile).
+- Updated `ProductCard`, `ProductPurchasePanel`, home page, `/cart`, and `/checkout` to display converted locale currency amounts while keeping API payloads and JSON-LD `priceCurrency` in the authoritative `store.currency`.
+- Updated `(public)` and `(auth)` pages and `StoreHeader` to use live categories, products, reviews, hosted OTP customer sign-in, shipping/deliverability checks, and real order placement.

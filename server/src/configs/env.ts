@@ -37,10 +37,13 @@ export const env = {
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL,
 
-  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
-  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
-  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
-  CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER,
+  S3_ENDPOINT: process.env.S3_ENDPOINT || "http://localhost:8333",
+  S3_REGION: process.env.S3_REGION || "us-east-1",
+  S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID || "",
+  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY || "",
+  S3_BUCKET: process.env.S3_BUCKET || "easeinv",
+  S3_PUBLIC_URL: process.env.S3_PUBLIC_URL || "",
+  S3_FORCE_PATH_STYLE: parseBoolean(process.env.S3_FORCE_PATH_STYLE, true),
 
   SMTP_HOST: process.env.SMTP_HOST,
   SMTP_PORT: Number(process.env.SMTP_PORT),
@@ -90,4 +93,7 @@ export const env = {
   ), // 15 minutes in seconds
 
   REVIEW_TOKEN_EXPIRY_DAYS: Number(process.env.REVIEW_TOKEN_EXPIRY_DAYS || 90),
+  STORE_KEY_ROTATION_PERIOD: Number(
+    process.env.STORE_KEY_ROTATION_PERIOD || 2,
+  ), // in days
 } as const;

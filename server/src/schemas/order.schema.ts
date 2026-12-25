@@ -8,6 +8,7 @@ export const orderBillItemSchema = z.object({
   netQuantity: z.number().positive("Net quantity must be greater than zero"),
   stockUnit: z.string().min(1, "Stock unit is required").optional(),
   pricePerQuantity: pricePerQuantityItemSchema.optional(),
+  variantId: z.uuid("Variant ID must be a valid UUID").optional(),
 });
 
 export const orderInvoiceDataSchema = z.object({
@@ -20,7 +21,6 @@ export const orderInvoiceDataSchema = z.object({
   paidAmount: z.number().min(0, "Paid amount must be non-negative").optional(),
   discountPercent: z.number().min(0).optional().default(0),
   taxRate: z.number().min(0).optional(),
-  roundupTotal: z.boolean().optional().default(false),
   note: z.string().optional(),
   billItems: z
     .array(orderBillItemSchema)
@@ -34,6 +34,14 @@ export const orderCreateSchema = z.object({
   couponCode: z.string().trim().optional().nullable(),
   note: z.string().trim().optional(),
   extraData: z.record(z.string(), z.unknown()).optional().default({}),
+});
+
+export const verifyCouponSchema = z.object({
+  couponCode: z.string().trim().min(1, "Coupon code is required"),
+  customerId: z.uuid("Valid customer ID is required").optional(),
+  items: z
+    .array(orderBillItemSchema)
+    .min(1, "At least one item is required"),
 });
 
 export const updateOrderStatusSchema = z
@@ -88,6 +96,7 @@ export const orderEventLogsSchema = z.array(orderEventLogSchema).default([]);
 export type OrderBillItemDto = z.infer<typeof orderBillItemSchema>;
 export type OrderInvoiceDataDto = z.infer<typeof orderInvoiceDataSchema>;
 export type OrderCreateDto = z.infer<typeof orderCreateSchema>;
+export type VerifyCouponDto = z.infer<typeof verifyCouponSchema>;
 export type UpdateOrderStatusDto = z.infer<typeof updateOrderStatusSchema>;
 export type OrderQueryDto = z.infer<typeof orderQuerySchema>;
 export type OrderExtraData = z.infer<typeof orderExtraDataSchema>;

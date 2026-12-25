@@ -1,10 +1,9 @@
-export interface ProductCategoryDTO {
+export interface ProductCollectionDTO {
   id: string;
   name: string;
   slug: string;
-  description?: string;
-  imageUrl?: string;
-  parentId?: string | null;
+  description?: string | null;
+  thumbnailUrl?: string | null;
   productCount?: number;
 }
 
@@ -27,6 +26,7 @@ export interface ProductReviewDTO {
   productId: string;
   customerName: string;
   rating: number; // 1-5
+  title?: string | null;
   comment: string;
   createdAt: string;
   isVerifiedPurchase: boolean;
@@ -47,7 +47,7 @@ export interface ProductDTO {
   stockQuantity: number;
   isAvailable: boolean;
   isFeatured?: boolean;
-  categories: ProductCategoryDTO[];
+  collections: ProductCollectionDTO[];
   tags: string[];
   images: {
     id: string;

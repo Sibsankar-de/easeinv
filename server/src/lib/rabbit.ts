@@ -1,6 +1,7 @@
 import amqp, { Channel } from "amqplib";
 import { env } from "../configs/env";
 import { createModuleLogger } from "../utils/logger";
+import { withRetry } from "../utils/retry";
 
 const log = createModuleLogger(import.meta.url);
 
@@ -9,30 +10,35 @@ let channel: Channel | null = null;
 let channelPromise: Promise<Channel> | null = null;
 
 async function connectWithRetry(retries = 10, delay = 2000): Promise<any> {
-  if (!env.RABBITMQ_CONNECTION_URI) {
+  const connectionUri = env.RABBITMQ_CONNECTION_URI;
+  if (!connectionUri) {
     throw new Error(
       "RABBITMQ_CONNECTION_URI is not defined in environment variables",
     );
   }
-  const maskedUri = env.RABBITMQ_CONNECTION_URI.match(/(?<=@)[^/]+/)?.[0];
+  const maskedUri = connectionUri.match(/(?<=@)[^/]+/)?.[0];
 
-  for (let i = 0; i < retries; i++) {
-    try {
-      log.info(
-        `Connecting to RabbitMQ at ${maskedUri} (attempt ${i + 1}/${retries})...`,
-      );
-      const conn = await amqp.connect(env.RABBITMQ_CONNECTION_URI);
+  return withRetry(
+    async () => {
+      const conn = await amqp.connect(connectionUri);
       log.info("Successfully connected to RabbitMQ");
       return conn;
-    } catch (err) {
-      log.error(
-        `Failed to connect to RabbitMQ (attempt ${i + 1}/${retries}): ${err}`,
-      );
-      if (i === retries - 1) throw err;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
-  }
-  throw new Error("Failed to connect to RabbitMQ after retries");
+    },
+    {
+      retries,
+      delay,
+      onAttempt: (attempt, total) => {
+        log.info(
+          `Connecting to RabbitMQ at ${maskedUri} (attempt ${attempt}/${total})...`,
+        );
+      },
+      onError: (err, attempt, total) => {
+        log.error(
+          `Failed to connect to RabbitMQ (attempt ${attempt}/${total}): ${err}`,
+        );
+      },
+    },
+  );
 }
 
 export async function getChannel(): Promise<Channel> {

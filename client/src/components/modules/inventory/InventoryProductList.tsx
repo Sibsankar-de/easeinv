@@ -235,7 +235,7 @@ export const InventoryProductList = () => {
           <span className="text-foreground">
             <span>
               {currencySymbol}
-              {Number(info.row.original.buyingPricePerQuantity?.toFixed(2))}
+              {Number((info.row.original.price ?? 0).toFixed(2))}
             </span>{" "}
             <span>/</span>{" "}
             <span>

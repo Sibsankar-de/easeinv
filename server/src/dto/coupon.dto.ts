@@ -115,3 +115,41 @@ export const toCouponSummaryDto = (
     updatedAt: coupon.updatedAt,
   };
 };
+
+export interface CouponPreviewDto {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  discountType: DiscountType;
+  discountValue: number;
+  maxDiscount: number | null;
+  minOrderValue: number | null;
+  useAllCategories: boolean;
+  startsAt: Date | null;
+  endsAt: Date | null;
+}
+
+export interface VerifyCouponResponseDto {
+  valid: true;
+  coupon: CouponPreviewDto;
+  subtotal: number;
+  applicableSubtotal: number;
+  discountAmount: number;
+  discountedSubtotal: number;
+  applicableProductIds: string[];
+}
+
+export const toCouponPreviewDto = (coupon: Coupon): CouponPreviewDto => ({
+  id: coupon.id,
+  code: coupon.code,
+  name: coupon.name,
+  description: coupon.description,
+  discountType: coupon.discountType,
+  discountValue: coupon.discountValue,
+  maxDiscount: coupon.maxDiscount,
+  minOrderValue: coupon.minOrderValue,
+  useAllCategories: coupon.useAllCategories,
+  startsAt: coupon.startsAt,
+  endsAt: coupon.endsAt,
+});

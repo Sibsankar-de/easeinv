@@ -10,6 +10,7 @@ import { InvoiceStatus, InvoicePurpose } from "@prisma/client";
 
 const billItemSchema = z.object({
   productId: z.uuid("Product id is required."),
+  variantId: z.uuid().optional().nullable(),
   netQuantity: z.number().min(0, "Net quantity must be non-negative"),
   totalPrice: z.number().min(0, "Total price must be non-negative"),
   stockUnit: z.string(),

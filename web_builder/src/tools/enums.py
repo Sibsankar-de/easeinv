@@ -14,3 +14,4 @@ class ToolName(StrEnum):
     SEARCH_FILES = "search_files"
     SEARCH_CONTENT = "search_content"
     EXECUTE_PYTHON = "execute_python"
+    GET_API_DOCS = "get_api_docs"

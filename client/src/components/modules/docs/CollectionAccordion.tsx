@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   ChevronRight,
+  Layers,
   Package,
   ShoppingBag,
   Tag,
@@ -26,6 +27,7 @@ import { cn } from "@/utils/cn";
 const collectionIcons: Record<ApiCollection, LucideIcon> = {
   products: Package,
   categories: Tag,
+  collections: Layers,
   customers: Users,
   orders: ShoppingBag,
 };

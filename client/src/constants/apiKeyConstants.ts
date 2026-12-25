@@ -12,6 +12,10 @@ export const categoryScope = {
   CATEGORY_READ: "category:read",
 };
 
+export const collectionScope = {
+  COLLECTION_READ: "collection:read",
+};
+
 export const customerScope = {
   CUSTOMER_AUTH: "customer:auth",
 };
@@ -19,12 +23,14 @@ export const customerScope = {
 export const orderScope = {
   ORDER_READ: "order:read",
   ORDER_CREATE: "order:create",
+  COUPON_VALIDATE: "coupon:validate",
 };
 
 export const apiKeyScope = {
   ADMIN: "admin",
   ...productScope,
   ...categoryScope,
+  ...collectionScope,
   ...customerScope,
   ...orderScope,
 };

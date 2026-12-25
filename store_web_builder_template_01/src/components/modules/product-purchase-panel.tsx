@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import type { ProductDTO, ProductVariantDTO } from "@/types";
 import { useCart } from "@/context/cart-context";
+import { useCurrency } from "@/context/currency-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingBag, ArrowRight, Check, ShieldCheck, Truck, RotateCcw, Minus, Plus } from "lucide-react";
@@ -15,10 +16,10 @@ interface ProductPurchasePanelProps {
 
 export function ProductPurchasePanel({
   product,
-  currencySymbol = "$",
 }: ProductPurchasePanelProps) {
   const router = useRouter();
   const { addItem } = useCart();
+  const { format } = useCurrency();
   const [selectedVariant, setSelectedVariant] = React.useState<ProductVariantDTO | undefined>(
     product.variants[0]
   );
@@ -52,13 +53,11 @@ export function ProductPurchasePanel({
       <div className="flex flex-col gap-1 pb-4 border-b border-border/60">
         <div className="flex items-baseline gap-3">
           <span className="text-3xl font-extrabold tracking-tight text-foreground font-mono">
-            {currencySymbol}
-            {currentPrice.toFixed(2)}
+            {format(currentPrice)}
           </span>
           {currentCompareAtPrice && (
             <span className="text-lg text-muted-foreground line-through font-mono">
-              {currencySymbol}
-              {currentCompareAtPrice.toFixed(2)}
+              {format(currentCompareAtPrice)}
             </span>
           )}
           {discountPercent && (
@@ -97,7 +96,7 @@ export function ProductPurchasePanel({
                   <span>{v.title}</span>
                   {v.price !== product.price && (
                     <span className="ml-1.5 opacity-80 font-mono">
-                      ({currencySymbol}{v.price.toFixed(2)})
+                      ({format(v.price)})
                     </span>
                   )}
                 </button>
@@ -174,7 +173,9 @@ export function ProductPurchasePanel({
       <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-2.5 text-xs text-muted-foreground">
         <div className="flex items-center gap-2 text-foreground">
           <Truck className="size-4 text-emerald-600" />
-          <span className="font-medium">Free express delivery on orders over $100</span>
+          <span className="font-medium">
+            Free express delivery on orders over {format(100)}
+          </span>
         </div>
         <div className="flex items-center gap-2 text-foreground">
           <ShieldCheck className="size-4 text-brand" />

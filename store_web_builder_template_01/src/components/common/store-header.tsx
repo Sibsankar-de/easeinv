@@ -2,34 +2,65 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "@/context/cart-context";
+import type { ProductCollectionDTO } from "@/types";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ShoppingBag, User, Menu, ArrowRight } from "lucide-react";
+import { CountrySelector } from "@/components/common/country-selector";
+import { ShoppingBag, User, Menu, ArrowRight, LogOut } from "lucide-react";
 
 interface StoreHeaderProps {
   storeName?: string;
   announcementText?: string;
+  collections?: ProductCollectionDTO[];
 }
 
 export function StoreHeader({
   storeName = "[STORE_NAME]",
   announcementText = "[STORE_ANNOUNCEMENT_TEXT]",
+  collections = [],
 }: StoreHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { itemCount } = useCart();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [customerName, setCustomerName] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authenticated?: boolean; customer?: { name?: string } | null } | null) => {
+        if (!active) return;
+        setCustomerName(data?.authenticated ? data.customer?.name ?? "Account" : null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCustomerName(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const handleSignOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setCustomerName(null);
+    setMobileOpen(false);
+    router.refresh();
+  };
 
   const brandInitial = storeName.startsWith("[") ? "S" : storeName.charAt(0).toUpperCase();
 
   const navLinks = [
     { label: "All Catalog", href: "/" },
-    { label: "Electronics", href: "/category/electronics" },
-    { label: "Workspace", href: "/category/workspace" },
-    { label: "Apparel", href: "/category/apparel-lifestyle" },
+    ...collections.slice(0, 4).map((collection) => ({
+      label: collection.name,
+      href: `/collection/${collection.slug}`,
+    })),
   ];
 
   return (
@@ -76,15 +107,27 @@ export function StoreHeader({
                     <ArrowRight className="size-4 opacity-50" />
                   </Link>
                 ))}
-                <div className="pt-4 mt-4 border-t border-border">
-                  <Link
-                    href="/sign-in"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-2 text-sm font-medium text-muted-foreground py-2"
-                  >
-                    <User className="size-4" />
-                    <span>Customer Sign In</span>
-                  </Link>
+                <div className="pt-4 mt-4 border-t border-border space-y-3">
+                  <CountrySelector fullWidth />
+                  {customerName ? (
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="flex w-full items-center gap-2 text-sm font-medium text-muted-foreground py-2"
+                    >
+                      <LogOut className="size-4" />
+                      <span>Sign Out ({customerName})</span>
+                    </button>
+                  ) : (
+                    <Link
+                      href="/sign-in"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2 text-sm font-medium text-muted-foreground py-2"
+                    >
+                      <User className="size-4" />
+                      <span>Customer Sign In</span>
+                    </Link>
+                  )}
                 </div>
               </nav>
             </SheetContent>
@@ -117,14 +160,28 @@ export function StoreHeader({
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-3">
-          <Link
-            href="/sign-in"
-            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1"
-          >
-            <User className="size-3.5" />
-            <span>Sign In</span>
-          </Link>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden sm:block">
+            <CountrySelector />
+          </div>
+          {customerName ? (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1"
+            >
+              <LogOut className="size-3.5" />
+              <span className="max-w-[120px] truncate">{customerName}</span>
+            </button>
+          ) : (
+            <Link
+              href="/sign-in"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1"
+            >
+              <User className="size-3.5" />
+              <span>Sign In</span>
+            </Link>
+          )}
 
           <Link href="/cart">
             <Button variant="outline" size="sm" className="relative gap-2 h-9 px-3">

@@ -1,5 +1,14 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Environment Variables
+
+Configure these **server-side only** environment variables in `.env` (never prefix with `NEXT_PUBLIC_`):
+
+```env
+EASEINV_API_URL=https://api.easeinv.app
+STORE_API_KEY=your_store_external_api_key
+```
+
 ## Getting Started
 
 First, run the development server:

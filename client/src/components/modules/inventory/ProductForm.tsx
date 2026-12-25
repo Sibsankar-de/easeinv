@@ -5,10 +5,18 @@ import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { CategorySelector } from "./CategorySelector";
+import { CollectionSelector } from "./CollectionSelector";
 import { StockUnitInput } from "@/components/ui/stock-unit-input";
 import { PriceBreakdownInput } from "./PriceBreakdownInput";
 import { Button } from "@/components/ui/button";
-import { Check, CloudCheck, History, Image as ImageIcon, Pencil, ScanBarcode } from "lucide-react";
+import {
+  Check,
+  CloudCheck,
+  History,
+  Image as ImageIcon,
+  Pencil,
+  ScanBarcode,
+} from "lucide-react";
 import { InputGroupButton } from "@/components/ui/input-group";
 import { useEffect, useState } from "react";
 import {
@@ -31,6 +39,8 @@ import {
   addNewProductThunk,
   getProductDetailsThunk,
   selectInventoryState,
+  syncProductCategoriesThunk,
+  syncProductCollectionsThunk,
   updateProductThunk,
   invalidateProductPages,
 } from "@/store/features/inventorySlice";
@@ -41,6 +51,7 @@ import { useStoreNavigation } from "@/hooks/store-navigation";
 import { StockInput } from "@/components/ui/stock-input";
 import { Separator } from "@/components/ui/separator";
 import { CategoryDto } from "@/types/dto/categoryDto";
+import { CollectionRefDto } from "@/types/dto/collectionDto";
 import { selectCurrentStoreState } from "@/store/features/currentStoreSlice";
 import { FormSkeleton } from "@/components/ui/skeleton";
 import { useNavContext } from "@/contexts/NavContext";
@@ -78,6 +89,7 @@ interface ProductFormData {
   shortDescription: string;
   description: string;
   categoryIds: string[];
+  collectionIds: string[];
   buyingPricePerQuantity: number;
   mrp?: number;
   stockUnit: string;
@@ -120,6 +132,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     shortDescription: "",
     description: "",
     categoryIds: [],
+    collectionIds: [],
     buyingPricePerQuantity: 0,
     mrp: undefined,
     stockUnit: unitMap[0].key,
@@ -155,6 +168,9 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
   const [selectedCategories, setSelectedCategories] = useState<CategoryDto[]>(
     [],
   );
+  const [selectedCollections, setSelectedCollections] = useState<
+    CollectionRefDto[]
+  >([]);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
   const [defaultVariantStock, setDefaultVariantStock] = useState(0);
 
@@ -172,6 +188,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
         .unwrap()
         .then((product: ProductDto) => {
           const cats = product.categories || [];
+          const cols = product.collections || [];
           const defaultTitle = product.name.trim();
           const defaultDesc = (
             (product.shortDescription || "").trim() ||
@@ -196,6 +213,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
             shortDescription: product.shortDescription || "",
             description: product.description || "",
             categoryIds: cats.map((c) => c.id),
+            collectionIds: cols.map((c) => c.id),
             buyingPricePerQuantity: product.buyingPricePerQuantity,
             mrp: product.mrp ?? undefined,
             stockUnit: product.stockUnit,
@@ -226,11 +244,12 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
             ),
             description: Boolean(
               savedSeo?.description?.trim() &&
-                savedSeo.description.trim() !== defaultDesc,
+              savedSeo.description.trim() !== defaultDesc,
             ),
           });
           setSelectedImages(product.images || []);
           setSelectedCategories(cats);
+          setSelectedCollections(cols);
           setDefaultVariantStock(
             !product.variants || product.variants.length === 0
               ? (product.totalStock ?? 0)
@@ -328,11 +347,73 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
   };
 
   const handleSelectedCategoryChange = (categories: CategoryDto[]) => {
+    const previousCategories = selectedCategories;
     setSelectedCategories(categories);
     handleFormData(
       "categoryIds",
       categories.map((c) => c.id),
     );
+
+    if (formFor !== "edit" || !productId || !storeId) return;
+
+    dispatch(
+      syncProductCategoriesThunk({
+        storeId,
+        productId,
+        categoryIds: categories.map((c) => c.id),
+      }),
+    )
+      .unwrap()
+      .then((savedCategories: CategoryDto[]) => {
+        setSelectedCategories(savedCategories);
+        handleFormData(
+          "categoryIds",
+          savedCategories.map((c) => c.id),
+        );
+        toast.success("Product categories updated.");
+      })
+      .catch(() => {
+        setSelectedCategories(previousCategories);
+        handleFormData(
+          "categoryIds",
+          previousCategories.map((c) => c.id),
+        );
+      });
+  };
+
+  const handleSelectedCollectionChange = (collections: CollectionRefDto[]) => {
+    const previousCollections = selectedCollections;
+    setSelectedCollections(collections);
+    handleFormData(
+      "collectionIds",
+      collections.map((c) => c.id),
+    );
+
+    if (formFor !== "edit" || !productId || !storeId) return;
+
+    dispatch(
+      syncProductCollectionsThunk({
+        storeId,
+        productId,
+        collectionIds: collections.map((c) => c.id),
+      }),
+    )
+      .unwrap()
+      .then((savedCollections: CollectionRefDto[]) => {
+        setSelectedCollections(savedCollections);
+        handleFormData(
+          "collectionIds",
+          savedCollections.map((c) => c.id),
+        );
+        toast.success("Product collections updated.");
+      })
+      .catch(() => {
+        setSelectedCollections(previousCollections);
+        handleFormData(
+          "collectionIds",
+          previousCollections.map((c) => c.id),
+        );
+      });
   };
 
   const handleSelectedShippingProfilesChange = (
@@ -486,11 +567,12 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
         Save Product
       </NavActionButton>,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setActionButtons, isLoading, isSubmitting, formData]);
 
-  /* ---------------------------- live summary ---------------------------- */
-  const baseUnitLabel = convertUnit(formData.stockUnit, storeSettings.customUnits);
+  const baseUnitLabel = convertUnit(
+    formData.stockUnit,
+    storeSettings.customUnits,
+  );
   const sellingPrices = formData.pricePerQuantity.map((p) => p.price);
   const minPrice = sellingPrices.length ? Math.min(...sellingPrices) : null;
   const maxPrice = sellingPrices.length ? Math.max(...sellingPrices) : null;
@@ -501,15 +583,19 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
     ? margins.reduce((a, b) => a + b, 0) / margins.length
     : null;
   const money = (v?: number | null) =>
-    v === null || v === undefined ? "—" : `${currencySymbol}${v.toLocaleString()}`;
+    v === null || v === undefined
+      ? "—"
+      : `${currencySymbol}${v.toLocaleString()}`;
 
-  const stockStatus: { label: string; variant: BadgeVariant } = !formData.trackInventory
-    ? { label: "Not tracked", variant: "secondary" }
-    : formData.totalStock <= 0
-      ? { label: "Out of stock", variant: "danger" }
-      : formData.alertThreshold > 0 && formData.totalStock <= formData.alertThreshold
-        ? { label: "Low stock", variant: "warning" }
-        : { label: "In stock", variant: "success" };
+  const stockStatus: { label: string; variant: BadgeVariant } =
+    !formData.trackInventory
+      ? { label: "Not tracked", variant: "secondary" }
+      : formData.totalStock <= 0
+        ? { label: "Out of stock", variant: "danger" }
+        : formData.alertThreshold > 0 &&
+            formData.totalStock <= formData.alertThreshold
+          ? { label: "Low stock", variant: "warning" }
+          : { label: "In stock", variant: "success" };
 
   const coverImage = selectedImages[0]?.url;
 
@@ -527,8 +613,11 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex h-40 items-center justify-center border-b bg-muted/50">
           {coverImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={coverImage} alt={formData.name || "Product image"} className="size-full object-contain" />
+            <img
+              src={coverImage}
+              alt={formData.name || "Product image"}
+              className="size-full object-contain"
+            />
           ) : (
             <div className="flex flex-col items-center gap-1.5 text-muted-foreground">
               <ImageIcon className="size-8" />
@@ -546,6 +635,12 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                   {formData.categoryIds.length === 1 ? "y" : "ies"}
                 </Badge>
               )}
+              {formData.collectionIds.length > 0 && (
+                <Badge variant="outline">
+                  {formData.collectionIds.length} collection
+                  {formData.collectionIds.length === 1 ? "" : "s"}
+                </Badge>
+              )}
               {formData.variants.length > 0 && (
                 <Badge variant="info">
                   {formData.variants.length} variant
@@ -561,14 +656,9 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                 {formData.shortDescription}
               </p>
             )}
-            <p className="font-mono text-xs text-muted-foreground">
-              {formData.sku ? `SKU ${formData.sku}` : "No SKU"}
-              {formData.gtin && ` · ${formData.barcodeType} ${formData.gtin}`}
-            </p>
           </div>
           <Separator />
           <div className="space-y-2.5">
-            <SummaryRow label="Buying price" value={`${money(formData.buyingPricePerQuantity)} / ${baseUnitLabel}`} />
             <SummaryRow label="MRP" value={money(formData.mrp)} />
             <SummaryRow
               label="Selling price"
@@ -586,18 +676,16 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                 avgMargin === null ? (
                   "—"
                 ) : (
-                  <span className={avgMargin < 0 ? "text-destructive" : "text-success"}>
+                  <span
+                    className={
+                      avgMargin < 0 ? "text-destructive" : "text-success"
+                    }
+                  >
                     {avgMargin.toFixed(1)}%
                   </span>
                 )
               }
             />
-            {formData.trackInventory && (
-              <SummaryRow
-                label="Available"
-                value={`${formData.totalStock} ${baseUnitLabel}`}
-              />
-            )}
             <SummaryRow
               label="Shipping"
               value={
@@ -615,12 +703,20 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
       {/* Organisation */}
       <FormSection
         title="Organization"
-        description="Group the product for search, reports and coupons."
+        description="Group the product for search, reports, coupons and storefront collections."
       >
         <FormField label="Categories">
           <CategorySelector
             value={selectedCategories}
             onChange={handleSelectedCategoryChange}
+          />
+        </FormField>
+        <FormField label="Collections">
+          <CollectionSelector
+            storeId={storeId}
+            value={selectedCollections}
+            onChange={handleSelectedCollectionChange}
+            disabled={isLoading}
           />
         </FormField>
       </FormSection>
@@ -701,16 +797,27 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
         description="Cost and base unit used to calculate margins and stock."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <FormField label="Buying price" htmlFor="price" required hint={`Per 1 ${baseUnitLabel}`}>
+          <FormField
+            label="Buying price"
+            htmlFor="price"
+            required
+            hint={`Per 1 ${baseUnitLabel}`}
+          >
             <PriceInput
               placeholder="0.00"
               id="price"
               value={localInputs.buyingPricePerQuantity}
-              onValueChange={(e) => handleNumberChange("buyingPricePerQuantity", e)}
+              onValueChange={(e) =>
+                handleNumberChange("buyingPricePerQuantity", e)
+              }
               disabled={isLoading}
             />
           </FormField>
-          <FormField label="MRP" htmlFor="mrp" hint="Maximum retail price (optional)">
+          <FormField
+            label="MRP"
+            htmlFor="mrp"
+            hint="Maximum retail price (optional)"
+          >
             <PriceInput
               placeholder="0.00"
               id="mrp"
@@ -719,7 +826,12 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
               disabled={isLoading}
             />
           </FormField>
-          <FormField label="Base unit" htmlFor="stock-unit" required hint="Unit stock is counted in">
+          <FormField
+            label="Base unit"
+            htmlFor="stock-unit"
+            required
+            hint="Unit stock is counted in"
+          >
             <StockUnitInput
               id="stock-unit"
               value={formData.stockUnit}
@@ -733,7 +845,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
       {/* Selling prices */}
       <FormSection
         title="Selling prices"
-        description="Price per quantity — add tiers for bulk or pack pricing."
+        description="Price per quantity - add tiers for bulk or pack pricing."
         info={descriptiveTooltip.PRICE_PER_QUANTITY}
       >
         <PriceBreakdownInput
@@ -768,7 +880,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                 }
                 options={BarcodeTypeOptions}
                 disabled={isLoading}
-                className="w-28 shrink-0 [&_[data-slot=select-trigger]]:rounded-r-none [&_[data-slot=select-trigger]]:border-r-0 [&_[data-slot=select-trigger]]:bg-muted"
+                className="w-28 shrink-0 **:data-[slot=select-trigger]:rounded-r-none **:data-[slot=select-trigger]:border-r-0 **:data-[slot=select-trigger]:bg-muted"
               />
               <Input
                 placeholder={BarcodeTypePlaceholderMap[formData.barcodeType]}
@@ -789,7 +901,7 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
                   ) : undefined
                 }
                 inputClass="font-mono"
-                className="min-w-0 flex-1 rounded-l-none font-mono [&_[data-slot=input-group]]:rounded-l-none"
+                className="min-w-0 flex-1 rounded-l-none font-mono **:data-[slot=input-group]:rounded-l-none"
               />
             </div>
             <BarcodePreviewModal
@@ -957,7 +1069,8 @@ export const ProductForm = ({ formFor }: { formFor: string }) => {
               Deliver to all locations
             </label>
             <p className="text-xs text-muted-foreground">
-              Allow delivery to any address regardless of shipping zone restrictions.
+              Allow delivery to any address regardless of shipping zone
+              restrictions.
             </p>
           </div>
         </div>

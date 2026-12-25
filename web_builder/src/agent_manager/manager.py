@@ -23,6 +23,7 @@ from src.tools.create_zip import CreateZipTool
 from src.tools.git import GitTool
 from src.utils.logger import get_logger
 from src.utils.store import (
+    StoreEnvironment,
     get_store_env_s3_key,
     get_store_s3_key,
     move_env_to_s3,
@@ -177,7 +178,9 @@ class AgentManager:
         logger.info(f"Repository extracted to {repo_dir} for store {store_id}")
 
     def _download_env(self, store_id: str, repo_dir: Path) -> None:
-        env_key = get_store_env_s3_key(store_id, environment="development")
+        env_key = get_store_env_s3_key(
+            store_id, environment=StoreEnvironment.DEVELOPMENT
+        )
         env_buffer = io.BytesIO()
         try:
             self._s3_client.download_fileobj(
@@ -214,7 +217,7 @@ class AgentManager:
                 self._settings.S3_BUCKET_NAME,
                 store_id,
                 repo_dir,
-                environment="development",
+                environment=StoreEnvironment.DEVELOPMENT,
             )
         except (BotoCoreError, ClientError) as error:
             raise AgentManagerError(

@@ -57,6 +57,7 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 ## 5. User-Facing Documentation Sync
 
 - **Check docs impact & ask before editing:** Whenever a change affects public APIs, endpoints, parameters, request/response shapes, scopes, status codes, settings, or user-facing flows, check whether the corresponding docs in `client/` (`src/components/doc-markdowns/`, `src/app/(pages)/(public)/(docs)/`, `src/constants/docs-nav.ts`, `src/lib/api-explorer/`) need to be added or updated. Keep dashboard workflows strictly in *User guides* and API endpoints/schemas/scopes strictly in *API reference* (`src/lib/api-explorer/endpoints.ts` / *Developer reference*) — never put API details in user guides. Always ask the user for permission before modifying docs unless they explicitly requested the docs update.
+- **Sync `web_builder` external API doc:** Whenever any external API (`/api/v1/*`) endpoint, parameter, request schema, response shape, scope, or status code changes, always check `../web_builder/src/prompt/api-docs.md` and ask the user for permission to update it, then update it once approved.
 
 ---
 

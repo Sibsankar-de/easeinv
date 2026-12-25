@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma";
 import {
   ProductResponseDto,
   ProductSummaryResponseDto,
+  productSummaryInclude,
   toProductSummaryDto,
 } from "../dto/product.dto";
 import {
@@ -86,11 +87,7 @@ export async function searchProductsInElasticsearch(
         id: { in: hitIds },
         storeId,
       },
-      include: {
-        categories: {
-          include: { category: true },
-        },
-      },
+      include: productSummaryInclude,
     });
 
     const productMap = new Map(products.map((p) => [p.id, p]));
@@ -128,11 +125,7 @@ async function fallbackSearchProducts(
       ],
     },
     take: limit,
-    include: {
-      categories: {
-        include: { category: true },
-      },
-    },
+    include: productSummaryInclude,
   });
   return results.map(toProductSummaryDto);
 }

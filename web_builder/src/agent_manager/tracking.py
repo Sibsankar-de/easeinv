@@ -31,6 +31,7 @@ _TOOL_TITLE_MAP: dict[str, str] = {
     ToolName.SEARCH_FILES.value: "Search files",
     ToolName.SEARCH_CONTENT.value: "Search content",
     ToolName.EXECUTE_PYTHON.value: "Execute Python",
+    ToolName.GET_API_DOCS.value: "Read API docs",
     "ask_questions": "Ask user questions",
 }
 

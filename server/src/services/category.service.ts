@@ -1,6 +1,9 @@
+import { Category, Prisma } from "@prisma/client";
 import { StatusCodes } from "http-status-codes";
 import { ApiError } from "../utils/apiErrorHandler";
 import { prisma } from "../lib/prisma";
+import { paginate } from "../utils/paginate";
+import { CategoryListQueryDTO } from "../schemas/category.schema";
 import { CategoryDto, toCategoryDto } from "../dto/category.dto";
 
 export const createCategory = async (
@@ -29,6 +32,30 @@ export const createCategory = async (
   }
 
   return toCategoryDto(newCategory);
+};
+
+export const getCategories = async (
+  storeId: string,
+  params: CategoryListQueryDTO,
+) => {
+  const { page, limit, query, sortBy, sortOrder } = params;
+
+  const where: Prisma.CategoryWhereInput = { storeId };
+  if (query) {
+    where.name = { contains: query, mode: "insensitive" };
+  }
+
+  const result = await paginate(
+    prisma.category,
+    where,
+    { [sortBy]: sortOrder },
+    { page, limit },
+  );
+
+  return {
+    ...result,
+    docs: (result.docs as Category[]).map(toCategoryDto),
+  };
 };
 
 export const getCategoriesByStore = async (

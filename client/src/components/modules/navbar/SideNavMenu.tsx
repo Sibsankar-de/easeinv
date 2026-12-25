@@ -92,6 +92,12 @@ export const storeMenuItems: StoreNavItem[] = [
         isActive: (path, tab) => path === "/inventory" && tab === "categories",
       },
       {
+        id: "collections",
+        label: "Collections",
+        href: "/inventory/collections",
+        isActive: (path) => path === "/inventory/collections",
+      },
+      {
         id: "add-product",
         label: "Add product",
         href: "/inventory/add-product",

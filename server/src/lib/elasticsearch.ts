@@ -1,6 +1,7 @@
 import { Client } from "@elastic/elasticsearch";
 import { env } from "../configs/env";
 import { createModuleLogger } from "../utils/logger";
+import { withRetry } from "../utils/retry";
 
 const log = createModuleLogger(import.meta.url);
 
@@ -19,23 +20,27 @@ export async function connectElasticsearch(
 ): Promise<void> {
   const es = getElasticsearchClient();
 
-  for (let i = 0; i < retries; i++) {
-    try {
-      log.info(
-        `Connecting to Elasticsearch at ${env.ELASTICSEARCH_URL} (attempt ${i + 1}/${retries})...`,
-      );
+  await withRetry(
+    async () => {
       await es.ping();
       log.info("Successfully connected to Elasticsearch");
       await ensureIndices();
-      return;
-    } catch (err) {
-      log.error(
-        `Failed to connect to Elasticsearch (attempt ${i + 1}/${retries}): ${err}`,
-      );
-      if (i === retries - 1) throw err;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
-  }
+    },
+    {
+      retries,
+      delay,
+      onAttempt: (attempt, total) => {
+        log.info(
+          `Connecting to Elasticsearch at ${env.ELASTICSEARCH_URL} (attempt ${attempt}/${total})...`,
+        );
+      },
+      onError: (err, attempt, total) => {
+        log.error(
+          `Failed to connect to Elasticsearch (attempt ${attempt}/${total}): ${err}`,
+        );
+      },
+    },
+  );
 }
 
 async function ensureIndices(): Promise<void> {
