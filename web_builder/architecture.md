@@ -17,7 +17,8 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 ### S3 Object Storage (SeaweedFS)
 - **Service:** SeaweedFS running in all-in-one server mode with S3 support (`weed server -s3`).
 - **Container Name:** `easeinv_seaweedfs`
-- **Ports:** `8333` (S3 API), `8888` (Filer/Web UI), `9333` (Master)
+- **Host ports:** `8334` (S3 API), `8889` (Filer/Web UI), `9334` (Master), mapped to the container defaults `8333`, `8888` and `9333` so it can run beside the `server/` SeaweedFS
+- **Credentials:** `seaweedfs/s3.json` defines the admin identity and must match `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`. There is no anonymous access. SeaweedFS creates the bucket on the first admin upload.
 - **Volume:** `seaweedfs_data` mapped to `/data`
 - **SDK:** `boto3`
 - **Configuration Layer:** `src/config/s3.py` provides `S3Config` (implementing `S3ClientProvider` protocol) and client factory functions (`get_s3_config`, `get_s3_client`).
@@ -164,8 +165,8 @@ Raises `ContextBuildError` with a precise message if any required file is absent
   - `action_event` (`ActionEvent`): Emitted for tool calls by non-tasking agents outside the planned graph (e.g., `VerificationManager`, `Planner`, `ResultManager`), carrying `job_id`, `agent_id`, `stage`, and `action_log`.
   - `message_event` (`MessageEvent`): Emitted for non-task status messages (used by `ResultManager` after finalizing documentation and git commits).
   - `questionnaire_event` (`QuestionnaireEvent`): Emitted by `AskQuestionsTool` during planning interruption, carrying `job_id`, `questionnaire_id`, `stage`, `agent_id`, `questions` (`QuestionItem` list with `options[0]` recommended), and `timeout_seconds`.
-  - `end_event` (`EndEvent`): Emitted by `AgentManager` upon job completion.
-  - `error_event` (`ErrorEvent`): Emitted upon job run, task, or action failure.
+  - `end_event` (`EndEvent`): Emitted by `AgentManager` and `StoreInitWorker` upon job completion, and by `JobManager` with `status: failed` when a job is dead-lettered (retries exhausted or expired). It is the only terminal event.
+  - `error_event` (`ErrorEvent`): Emitted upon job run, task, or action failure. Not terminal, since the job may still be retried.
 
 ### Agent Manager Schemas (`src/agent_manager/schemas.py`)
 - `StoreContext`: Full context payload carrying `store_id`, `prompt`, `design`, `changelog`, `architecture`, `agent_guidelines`.
@@ -211,7 +212,7 @@ Command execution is sandboxed within a dedicated Docker container defined in `d
 - **Network Isolation:** Bound to a dedicated custom Docker network (`sandbox-network`).
 - **Resource Constraints:** Hard limits enforced on CPU and memory (e.g. 2.0 CPUs, 2048MB memory limit with 512MB reservation).
 - **Volume Binding:** Host `./workspace` is bind-mounted directly to `/workspace` inside the container, ensuring bidirectional reflection of filesystem updates between the host and container volume.
-- **Per-Store User Isolation:** On store initialization, a dedicated Linux user (`store-<store_id>`) is created inside the container with home directory `/workspace/store-<store_id>`.
+- **Per-Store User Isolation:** On store initialization, a dedicated Linux user (`store-<store_id>`) is created inside the container with home directory `/workspace/store-<store_id>`. The store user owns the files; sandbox commands run with `umask 002` and `create_store_user.sh` grants group write, so the worker's host user (same group) can move and delete them.
   - Workspace directory permissions are enforced as `2770` with setgid.
   - Store users belong to their private primary groups and cannot read, traverse, or modify other store directories (other permissions: `---`).
   - Setgid ensures new artifacts inherit group ownership matching the host user (`node` / GID 1000) for cross-boundary archiving and management.
@@ -226,7 +227,7 @@ Command execution is sandboxed within a dedicated Docker container defined in `d
 
 ### Workers (`src/workers/`) & Store Init Manager (`src/services/store_init_manager.py`)
 - `BaseJobWorker`: Abstract interface requiring async `execute(job: Job) -> None`.
-- `StoreInitWorker`: Thin worker delegating `execute(job)` to `StoreInitManager.init_store(job)`.
+- `StoreInitWorker`: Thin worker delegating `execute(job)` to `StoreInitManager.init_store(job)`, then emitting the `end_event`.
 - `StoreInitManager`: Service orchestrating store initialization:
   1. Validates `STARTER_REPO_URL`, `EASEINV_API_URL`, and `EASEINV_WORKER_AUTH_TOKEN` from configuration.
   2. Ensures store workspace directory exists (`workspace/store-<store_id>`).

@@ -3,7 +3,11 @@ import json
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
-from src.agent_manager.schemas import QuestionAnswerEvent, QuestionAnswerItem
+from src.agent_manager.schemas import (
+    QuestionAnswerEvent,
+    QuestionAnswerItem,
+    TaskStatus,
+)
 from src.config.rabbitmq import RabbitMQConfig
 from src.schemas.job import Job, JobPayload, JobType
 from src.services.job_manager import JobManager, WORKER_MAP
@@ -164,6 +168,62 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         self.mock_exchange.publish.assert_called_once()
         call_args = self.mock_exchange.publish.call_args
         self.assertEqual(call_args.kwargs["routing_key"], "test_job_queue_dlq")
+
+    async def _process_with_streamer(self, job: Job) -> AsyncMock:
+        streamer = MagicMock()
+        streamer.emit_end_event = AsyncMock()
+        self.job_manager.event_streamer = streamer
+        message = MagicMock()
+        message.body = job.model_dump_json().encode("utf-8")
+        message.ack = AsyncMock()
+
+        await self.job_manager._process_message(message)
+        return streamer.emit_end_event
+
+    async def test_dead_lettered_job_emits_failed_end_event(self) -> None:
+        self.worker.should_fail = True
+        emit_end_event = await self._process_with_streamer(
+            Job(
+                job_id="job-dead",
+                store_id="store-dead",
+                type=JobType.WEB_BUILDER_STORE_DEVELOP,
+                retry_count=3,
+                max_retries=3,
+            )
+        )
+
+        emit_end_event.assert_awaited_once()
+        self.assertEqual(emit_end_event.call_args.kwargs["job_id"], "job-dead")
+        self.assertEqual(
+            emit_end_event.call_args.kwargs["status"], TaskStatus.FAILED
+        )
+
+    async def test_expired_job_emits_failed_end_event(self) -> None:
+        emit_end_event = await self._process_with_streamer(
+            Job(
+                job_id="job-late",
+                store_id="store-late",
+                type=JobType.WEB_BUILDER_STORE_DEVELOP,
+                expiry=datetime.now(timezone.utc) - timedelta(hours=1),
+            )
+        )
+
+        emit_end_event.assert_awaited_once()
+        self.assertEqual(
+            emit_end_event.call_args.kwargs["status"], TaskStatus.FAILED
+        )
+
+    async def test_retried_job_does_not_emit_end_event(self) -> None:
+        self.worker.should_fail = True
+        emit_end_event = await self._process_with_streamer(
+            Job(
+                job_id="job-retry",
+                store_id="store-retry",
+                type=JobType.WEB_BUILDER_STORE_DEVELOP,
+            )
+        )
+
+        emit_end_event.assert_not_awaited()
 
     def test_default_worker_map_contains_init_worker(self) -> None:
         self.assertIn(JobType.WEB_BUILDER_STORE_INIT, WORKER_MAP)

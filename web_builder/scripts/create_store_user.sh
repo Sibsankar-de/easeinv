@@ -21,4 +21,5 @@ else
   chown -R "$USERNAME:$USERNAME" "$STORE_HOME"
 fi
 
+chmod -R g+rwX "$STORE_HOME"
 chmod 2770 "$STORE_HOME"

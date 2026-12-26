@@ -9,7 +9,10 @@ from src.tools.base import BaseTool, ToolCallResult
 class AskQuestionsTool(BaseTool):
     name: str = "ask_questions"
     description: str = (
-        "Ask the user clarifying questions all at once before creating the workflow plan. "
+        "Ask the shop owner, who is not technical, design questions all at once before "
+        "creating the workflow plan. Only ask about design preferences that are genuinely "
+        "unclear, in plain language. Never ask about or mention technical or internal "
+        "system details in questions or options; decide those yourself. "
         "May only be called once per planning session. Each question must include options "
         "where options[0] is the recommended default answer. The user can select an option "
         "or provide a custom answer. If the user does not respond before timeout, the "

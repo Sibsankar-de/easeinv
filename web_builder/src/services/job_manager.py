@@ -14,7 +14,7 @@ from botocore.client import BaseClient
 from pydantic import ValidationError
 
 from src.agent_manager.event_streamer import EventStreamer, RabbitMQEventPublisher
-from src.agent_manager.schemas import QuestionAnswerEvent
+from src.agent_manager.schemas import QuestionAnswerEvent, TaskStatus
 from src.config.rabbitmq import RabbitMQConfig, get_rabbitmq_config
 from src.config.s3 import get_s3_client
 from src.schemas.job import Job, JobType
@@ -189,6 +189,7 @@ class JobManager:
                     payload=job.model_dump_json(),
                     headers={"x-error-reason": "Job expired"},
                 )
+                await self._emit_failed_end_event(job, "Job expired")
                 await message.ack()
                 return
 
@@ -222,6 +223,7 @@ class JobManager:
                 command_executor=self.command_executor,
                 s3_client=client,
                 app_settings=self.settings,
+                event_streamer=self.event_streamer,
             )
 
         if issubclass(worker_class, StoreDevelopWorker):
@@ -262,8 +264,21 @@ class JobManager:
                 payload=job.model_dump_json(),
                 headers={"x-error-reason": f"Max retries exceeded: {error_message}"},
             )
+            await self._emit_failed_end_event(
+                job, f"Max retries exceeded: {error_message}"
+            )
 
         await message.ack()
+
+    async def _emit_failed_end_event(self, job: Job, reason: str) -> None:
+        if self.event_streamer is None:
+            return
+        await self.event_streamer.emit_end_event(
+            job_id=job.job_id,
+            store_id=job.store_id,
+            status=TaskStatus.FAILED,
+            message=reason,
+        )
 
     async def _publish_to_queue(
         self,

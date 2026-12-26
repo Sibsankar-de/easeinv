@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, call
+from unittest.mock import AsyncMock, MagicMock, call
 
 import httpx
 
@@ -126,6 +126,35 @@ class TestStoreInitWorker(unittest.IsolatedAsyncioTestCase):
             s3_client=self.s3_client,
             http_client=self.http_client,
             app_settings=self.settings,
+        )
+
+    async def test_end_event_emitted_only_after_successful_init(self) -> None:
+        streamer = MagicMock()
+        streamer.emit_end_event = AsyncMock()
+        worker = StoreInitWorker(
+            command_executor=self.command_executor,
+            s3_client=self.s3_client,
+            http_client=self.http_client,
+            app_settings=self.settings,
+            event_streamer=streamer,
+        )
+        job = Job(
+            job_id="job-end",
+            store_id="store-end",
+            type=JobType.WEB_BUILDER_STORE_INIT,
+        )
+        worker._store_init_manager.init_store = AsyncMock(
+            side_effect=StoreInitError("failed")
+        )
+        with self.assertRaises(StoreInitError):
+            await worker.execute(job)
+        streamer.emit_end_event.assert_not_awaited()
+
+        worker._store_init_manager.init_store = AsyncMock()
+        await worker.execute(job)
+        streamer.emit_end_event.assert_awaited_once()
+        self.assertEqual(
+            streamer.emit_end_event.call_args.kwargs["job_id"], "job-end"
         )
 
     async def asyncTearDown(self) -> None:

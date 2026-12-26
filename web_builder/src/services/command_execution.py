@@ -148,7 +148,9 @@ class DockerCommandExecutionManager(CommandExecutionManager):
             )
             _, stderr_bytes = await process.communicate()
         except FileNotFoundError as error:
-            raise CommandExecutionError("docker executable not found on host") from error
+            raise CommandExecutionError(
+                "docker executable not found on host"
+            ) from error
 
         if process.returncode != 0:
             err_msg = stderr_bytes.decode("utf-8", errors="replace")
@@ -171,7 +173,9 @@ class DockerCommandExecutionManager(CommandExecutionManager):
 
         if store_id is not None:
             username = self.get_store_username(store_id)
-            store_home = str(self.container_workspace / self.normalize_store_id(store_id))
+            store_home = str(
+                self.container_workspace / self.normalize_store_id(store_id)
+            )
             docker_cmd = [
                 "docker",
                 "exec",
@@ -195,9 +199,9 @@ class DockerCommandExecutionManager(CommandExecutionManager):
             ]
 
         if isinstance(command, str):
-            docker_cmd.extend(["bash", "-c", command])
+            docker_cmd.extend(["bash", "-c", f"umask 002\n{command}"])
         else:
-            docker_cmd.extend(command)
+            docker_cmd.extend(["bash", "-c", 'umask 002; exec "$@"', "bash", *command])
 
         try:
             process = await asyncio.create_subprocess_exec(
@@ -207,7 +211,9 @@ class DockerCommandExecutionManager(CommandExecutionManager):
             )
             stdout_bytes, stderr_bytes = await process.communicate()
         except FileNotFoundError as error:
-            raise CommandExecutionError("docker executable not found on host") from error
+            raise CommandExecutionError(
+                "docker executable not found on host"
+            ) from error
 
         return CommandExecutionResult(
             exit_code=process.returncode or 0,

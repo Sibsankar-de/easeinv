@@ -132,7 +132,10 @@ class TestDockerCommandExecutionManager(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(call_args[5:7], ("-e", "HOME=/workspace/store-100"))
         self.assertEqual(call_args[7:9], ("-w", "/workspace/store-100/repository"))
         self.assertEqual(call_args[9], "test_executor_container")
-        self.assertEqual(call_args[10:], ("git", "status"))
+        self.assertEqual(
+            call_args[10:],
+            ("bash", "-c", 'umask 002; exec "$@"', "bash", "git", "status"),
+        )
 
     @patch("asyncio.create_subprocess_exec")
     async def test_execute_string_command(self, mock_subprocess: AsyncMock) -> None:
@@ -148,7 +151,7 @@ class TestDockerCommandExecutionManager(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.exit_code, 0)
         call_args = mock_subprocess.call_args[0]
-        self.assertEqual(call_args[-3:], ("bash", "-c", "npm run build"))
+        self.assertEqual(call_args[-3:], ("bash", "-c", "umask 002\nnpm run build"))
 
     @patch("asyncio.create_subprocess_exec")
     async def test_execute_inferred_store_id_from_cwd(self, mock_subprocess: AsyncMock) -> None:
@@ -184,7 +187,7 @@ class TestDockerCommandExecutionManager(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(call_args[5:7], ("-e", "HOME=/workspace/store-file-1"))
         self.assertEqual(call_args[7:9], ("-w", "/workspace/store-file-1"))
         self.assertEqual(call_args[9], "test_executor_container")
-        self.assertEqual(call_args[10:], ("bash", "-c", "echo 'hello easeinv' > app.js"))
+        self.assertEqual(call_args[10:], ("bash", "-c", "umask 002\necho 'hello easeinv' > app.js"))
 
     @patch("asyncio.create_subprocess_exec", side_effect=FileNotFoundError("No docker"))
     async def test_execute_docker_missing_raises(self, _: AsyncMock) -> None:
