@@ -124,8 +124,8 @@ Numbers that are compared (amounts, quantities) use `tabular-nums`.
 SidebarProvider
 ├─ AppSidebar (shadcn Sidebar, collapsible="icon", mobile = Sheet)
 │   ├─ SidebarHeader  → logo
-│   ├─ SidebarContent → main nav (SidebarMenuButton isActive + tooltip); sections with
-│   │                   sub-views (Invoices, Inventory, Coupons) get a Collapsible
+│   ├─ SidebarContent → main nav in labelled groups: Store, Sales channels (SidebarMenuButton isActive + tooltip); sections with
+│   │                   sub-views (Invoices, Inventory, Coupons, Online store) get a Collapsible
 │   │                   SidebarMenuSub, auto-expanded while the section is active.
 │   │                   Sub-links may target tabs via `?tab=` (hooks/use-url-tab.ts).
 │   └─ SidebarFooter  → Settings (DropdownMenu)
@@ -199,6 +199,26 @@ Shopify-style two-column layout from `components/ui/form-layout.tsx`, full page 
   Params / Body / Auth tabs · response console · code snippet (API key masked on screen).
   The selected endpoint lives in the URL (`?endpoint=`).
 
+### 4.6 Online store (`stores/[store_id]/online-store`)
+
+* **Onboarding** (nothing requested yet): a centred column from the top of the page, without page heading, card or step counter. A short
+  intro, then one question at a time with a single `MessageBox` and suggestions (`toggle-group`) that write
+  into it. The `StorefrontPreview` sketch stays above and follows the answers. They are sent as one first
+  request, then the editor opens.
+* **Overview** (`/online-store`): one summary card (state, last request, way into the editor),
+  a link to the guide, and the stat pages. A stat page is a sub-route; its tile becomes a link and
+  it gets a sub-item under *Online store* in the sidebar.
+* **Editor** (`/online-store/editor`): full-bleed, without page heading or breadcrumb. Chat and store
+  preview share the space through `EditorPanels` (`resizable`): a draggable divider ≥ lg (the
+  position is remembered), tabs below.
+* **Chat** is composed from the shadcn chat components: `message-scroller` (following, anchoring,
+  older pages on scroll up; keep loaders outside `MessageScrollerContent`), `message` + `bubble`
+  for text, `marker` for the day label, `attachment` + `popover` for the answers given to a request,
+  `trace` for the started steps (tasks fold into their phase once
+  it is completed) and the "Worked for …" line, `questionnaire` in place of the message
+  box while a run waits for answers, and `input-group` for the message box.
+* **State each fact once.** No status badge next to a title or timeline that already says it.
+
 ### 4.3 Public / marketing & auth
 
 Same tokens and primitives. Marketing sections may use larger type (`text-4xl+`) and the
@@ -210,11 +230,13 @@ primary tint `bg-primary/10` glows, but never palette colours.
 
 ### 5.1 shadcn primitives (`components/ui`)
 
-accordion · alert · alert-dialog · avatar · badge · breadcrumb · button · button-group ·
-calendar · card · checkbox · collapsible · combobox · command · dialog · dropdown-menu ·
-empty · field · hover-card · input · input-group · item · kbd · label · pagination ·
-popover · progress · radio-group · scroll-area · select · separator · sheet · sidebar ·
-skeleton · spinner · switch · table · tabs · textarea · toast · toggle · toggle-group · tooltip
+accordion · alert · alert-dialog · attachment · avatar · badge · breadcrumb · bubble ·
+button · button-group · calendar · card · checkbox · collapsible · combobox · command ·
+dialog · dropdown-menu · empty · field · hover-card · input · input-group · item · kbd ·
+label · marker · message · message-scroller · pagination · popover · progress ·
+questionnaire · radio-group · resizable · scroll-area · select · separator · sheet ·
+sidebar · skeleton · spinner · switch · table · tabs · textarea · toast · toggle ·
+toggle-group · tooltip · trace
 
 **EaseInv extensions merged into primitives** (same file, shadcn API still works):
 
@@ -301,6 +323,8 @@ skeleton · spinner · switch · table · tabs · textarea · toast · toggle ·
 **Allowed exceptions:**
 * Identity colours that are *data* (e.g. the deterministic hue of a store avatar in
   `StoreSelector`) may use computed inline colours.
+* The sample palettes of the onboarding storefront sketch (`onboardingSteps.ts`) are data and use
+  raw colours, applied through CSS variables on `StorefrontPreview` only.
 * The **auth brand hero** (left panel of `/auth/*`) keeps its own indigo → purple gradient and
   gradient headline. Don't convert it to tokens.
 | `toast.success()` from `@/utils/toast` | `alert()`, ad-hoc banners |

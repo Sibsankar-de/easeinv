@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   ChevronRight,
   FileText,
+  Globe,
   LayoutDashboard,
   Package,
   Receipt,
@@ -45,7 +46,7 @@ type NavSubItem = {
 
 type StoreNavItem = NavMenuType & { items?: NavSubItem[] };
 
-export const storeMenuItems: StoreNavItem[] = [
+const storeItems: StoreNavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, basePath: "/dashboard" },
   { id: "orders", label: "Orders", icon: ShoppingBag, basePath: "/orders" },
   { id: "billing", label: "Create Bill", icon: Receipt, basePath: "/billing" },
@@ -127,6 +128,36 @@ export const storeMenuItems: StoreNavItem[] = [
   },
 ];
 
+const salesChannelItems: StoreNavItem[] = [
+  {
+    id: "online-store",
+    label: "Online store",
+    icon: Globe,
+    basePath: "/online-store",
+    items: [
+      {
+        id: "online-store-overview",
+        label: "Overview",
+        href: "/online-store",
+        isActive: (path) => path === "/online-store",
+      },
+      {
+        id: "online-store-editor",
+        label: "Editor",
+        href: "/online-store/editor",
+        isActive: (path) => path === "/online-store/editor",
+      },
+    ],
+  },
+];
+
+const navGroups = [
+  { label: "Store", items: storeItems },
+  { label: "Sales channels", items: salesChannelItems },
+];
+
+export const storeMenuItems = navGroups.flatMap((group) => group.items);
+
 export const isRouteActive = (currentPath: string, targetPath: string) =>
   currentPath === targetPath || currentPath.startsWith(`${targetPath}/`);
 
@@ -144,12 +175,12 @@ export const SideNavMenu = () => {
     : pathname;
   const closeOnMobile = () => isMobile && setOpenMobile(false);
 
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Store</SidebarGroupLabel>
+  return navGroups.map((group) => (
+    <SidebarGroup key={group.label}>
+      <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {storeMenuItems.map((item) => {
+          {group.items.map((item) => {
             const href = `${storeBase}${item.basePath}`;
             const Icon = item.icon;
             const sectionActive = isRouteActive(pathname, href);
@@ -209,5 +240,5 @@ export const SideNavMenu = () => {
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
-  );
+  ));
 };
