@@ -33,6 +33,7 @@ This document defines the system architecture, layered structure, infrastructure
    - S3 / SeaweedFS bucket check & creation (`connectS3` in `src/lib/s3.ts`), logging a warning if unavailable at startup
    - RabbitMQ Email worker (`startWorker`)
    - RabbitMQ Notification worker (`startNotificationWorker`)
+   - Web builder event consumer (`startWebBuilderEventWorker`), which restarts itself when its channel closes
    - Elasticsearch connection + indexing worker (`connectElasticsearch` → `startElasticsearchWorker`), gracefully degrading to Prisma search if Elasticsearch is unavailable
    - Cron scheduler (`startCronJobs`)
 
@@ -79,7 +80,7 @@ Mounted via `src/routes/worker/index.ts` for machine-to-machine worker integrati
 
 ### Internal Application API (`/backend/api/v1`)
 Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed CORS (`env.CORS_ORIGIN`).
-- **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/collections`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`.
+- **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/collections`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`, `/web-builder`.
 - **Admin routes (`src/routes/admin/adminApi.routes.ts`):** Mounted directly at `/backend/api/v1/admin` in `src/routes/index.ts`, sharing `internalCorsMiddleware`.
 - **Authentication (`verifyAuth`):** Supports Bearer auth tokens (stored in `auth_tokens`) and signed/cookie-based JWT access & refresh tokens (`verifyAccessToken`). `verifyAuthToken` enforces Bearer `auth_tokens` authentication only.
 - **Store RBAC (`verifyStoreAccess`):** Requires verified email, loads and validates the active store via `getActiveStoreById` (`src/services/store.service.ts`), verifies membership in `store_users`, and enforces role access (`Owner`, `Manager`, `Employee` role groups in `src/constants/userStoreRoles.ts`).
@@ -106,6 +107,7 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 - **Sales & Customers:** `customer.prisma` (indexed on `[storeId, email]` for store-scoped OTP lookups; `source` enum `INTERNAL | EXTERNAL` distinguishing dashboard/billing-created customers from external storefront signups), `customerQuery.prisma`, `coupon.prisma`, `invoice.prisma`, `order.prisma`.
 - **Shipping & Fulfillment:**
   - `shipping.prisma`: `ShippingProfile` (store-scoped default/active profiles and fallback rate), `ShippingZone` (`PINCODE`, `CITY`, `STATE`, `COUNTRY`), `ShippingRule` (`FLAT`, `PRICE_BASED`, `WEIGHT_BASED`), and `ShippingProduct` (`shipping_products` join table linking products to specific shipping profiles).
+- **Web Builder:** `webBuilder.prisma`: `WebStore` (one per store; deployment checkpoints `isDeployed`, `deployedVersion`, `versionCount`, not written yet, and `initializedAt`), `WebBuilderSession` (one per store; `activeJobId` is the job lock) and `WebBuilderMessage` (`USER` / `AGENT`; agent messages carry the job status, stage, tasks, questionnaire and answers). `Store.isWebStoreInitialized` is set once the init job succeeds.
 - **Engagement & Analytics:** `notification.prisma`, `webhook.prisma`, `stats.prisma` (pre-aggregated daily invoice, product, and customer statistics).
 
 ---
@@ -131,9 +133,13 @@ Active queues and consumers:
 - **Notifications (`${RABBITMQ_NOTIFICATION_QUEUE}_v1`):** `notificationPublisher.service.ts` processes notification jobs with concurrency `10`, persists notifications to PostgreSQL, pushes real-time events to authenticated Socket.IO user rooms (`emitToUser`), and triggers store webhooks (`triggerWebhooks`).
 - **Elasticsearch Sync (`elasticsearch_queue_v1`):** `elasticsearchPublisher.service.ts` and `elasticsearchWorker.service.ts` asynchronously index/delete product and customer documents in Elasticsearch.
 
+- **Web Builder jobs (`WEB_BUILDER_JOB_QUEUE`) and answers (`WEB_BUILDER_USER_EVENT_QUEUE`):** `webBuilderPublisher.service.ts` publishes on a dedicated confirm channel (`createConfirmChannel`). Queue names and arguments must match `web_builder`.
+- **Web Builder events (`WEB_BUILDER_EVENT_QUEUE`):** `webBuilderWorker.service.ts` consumes on its own channel, running jobs in parallel and the events of one job in order. Invalid or repeatedly failing events go to `<queue>_dlq`. Ordering is kept in process memory, so only one server instance may consume this queue.
+
 ### Real-Time WebSockets (`src/lib/socket.ts`)
 - Socket.IO authenticates connections via `handshake.auth.token` or access-token cookies verified with `ACCESS_TOKEN_SECRET`.
-- Authenticated sockets join user-scoped rooms (`user:<userId>`) for live notification delivery.
+- Authenticated sockets join user-scoped rooms (`user:<userId>`) for live notification delivery and `web-builder:messages` updates.
+- `join:store` admits a socket to `store:<storeId>` only if its user is a member of that store.
 
 ### Scheduled Jobs (`src/cron/index.ts`)
 - **`dailyStatCompute.cron.ts` (`0 * * * *`):** Recomputes hourly daily aggregate metrics across invoices, products, and customers into stats tables.
@@ -155,6 +161,14 @@ Active queues and consumers:
 - Destination zones match from most specific to least specific (`PINCODE` → `CITY` → `STATE` → `COUNTRY`), then match zone rules (`FLAT` or `PRICE_BASED`) → profile general rules → profile `fallbackRate`.
 - `checkProductDeliverability` powers `POST /api/v1/orders/check-deliverability` (external API) to report deliverability (`available`) and matched profile/zone details.
 - `calculateShippingCharge` evaluates order line items via `findSuitableShippingProfileForProduct` and applies the highest calculated charge across items in an order.
+
+### Web Builder Jobs (`src/services/webBuilder.service.ts`, `webBuilderEvent.service.ts`)
+- **Routes (`/web-builder/:storeId`, manager level and above):** `GET /` (state and the latest 20 messages), `GET /messages?cursor=` (the 20 messages before `cursor`; both return `nextCursor`, null on the oldest page), `POST /init`, `POST /messages`, `POST /jobs/:jobId/answers`.
+- **Single active job:** `submitJob` claims `WebBuilderSession.activeJobId` with a conditional update in the transaction that stores the user and agent messages; a second prompt gets `409`. The lock is released when the job ends or cannot be published.
+- **Init chaining:** a successful `WEB_BUILDER_STORE_INIT` job marks the store initialized and moves the same agent message to a new `WEB_BUILDER_STORE_DEVELOP` job, whose prompt is the user message that started the init.
+- **Results:** `handleWebBuilderEvent` persists each change, then emits it to managers, admins and owners. Events for finished jobs are ignored. `error_event` is only logged; a failed `end_event` is final. Tool calls and raw errors are never sent to the client.
+- **Questions:** answers are accepted once, while the questionnaire is open, and forwarded to the worker.
+- **Stale jobs:** a job without events for 2 hours, or 1 hour past its question deadline, is failed on the next read or submission.
 
 ### Shared Store Verification (`src/services/store.service.ts`)
 - `assertStoreActive` throws `403` when a store's status is `DELETED` or `SUSPENDED`.

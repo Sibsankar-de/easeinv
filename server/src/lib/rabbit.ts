@@ -1,4 +1,4 @@
-import amqp, { Channel } from "amqplib";
+import amqp, { Channel, ConfirmChannel } from "amqplib";
 import { env } from "../configs/env";
 import { createModuleLogger } from "../utils/logger";
 import { withRetry } from "../utils/retry";
@@ -41,6 +41,31 @@ async function connectWithRetry(retries = 10, delay = 2000): Promise<any> {
   );
 }
 
+/** Asserts the main/retry/dlq triplet for a base queue name. */
+export async function assertQueueTriplet(
+  target: Channel,
+  base: string,
+): Promise<void> {
+  const dlq = `${base}_dlq`;
+  const retry = `${base}_retry`;
+
+  await target.assertQueue(dlq, { durable: true });
+
+  // 5s TTL, then DLX routes the message back to the main queue
+  await target.assertQueue(retry, {
+    durable: true,
+    deadLetterExchange: "",
+    deadLetterRoutingKey: base,
+    messageTtl: 5000,
+  });
+
+  await target.assertQueue(base, {
+    durable: true,
+    deadLetterExchange: "",
+    deadLetterRoutingKey: retry,
+  });
+}
+
 export async function getChannel(): Promise<Channel> {
   if (channel) return channel;
   if (channelPromise) return channelPromise;
@@ -81,38 +106,14 @@ export async function getChannel(): Promise<Channel> {
             channelPromise = null;
           });
 
-          // Assert main/retry/dlq triplet for a given base queue name
-          const assertQueueTriplet = async (base: string) => {
-            const dlq = `${base}_dlq`;
-            const retry = `${base}_retry`;
-
-            // 1. Assert DLQ
-            await channel!.assertQueue(dlq, { durable: true });
-
-            // 2. Assert Retry Queue (5s TTL -> routes back to Main on expiry)
-            await channel!.assertQueue(retry, {
-              durable: true,
-              deadLetterExchange: "",
-              deadLetterRoutingKey: base,
-              messageTtl: 5000,
-            });
-
-            // 3. Assert Main Queue (DLX routes to Retry on nack)
-            await channel!.assertQueue(base, {
-              durable: true,
-              deadLetterExchange: "",
-              deadLetterRoutingKey: retry,
-            });
-          };
-
           // Email queue
-          await assertQueueTriplet(`${env.RABBITMQ_EMAIL_QUEUE}_v2`);
+          await assertQueueTriplet(channel, `${env.RABBITMQ_EMAIL_QUEUE}_v2`);
 
           // Notification queue
-          await assertQueueTriplet(`${env.RABBITMQ_NOTIFICATION_QUEUE}_v1`);
+          await assertQueueTriplet(channel, `${env.RABBITMQ_NOTIFICATION_QUEUE}_v1`);
 
           // Elasticsearch indexing queue
-          await assertQueueTriplet("elasticsearch_queue_v1");
+          await assertQueueTriplet(channel, "elasticsearch_queue_v1");
         }
       }
 
@@ -129,4 +130,13 @@ export async function getChannel(): Promise<Channel> {
   })();
 
   return channelPromise;
+}
+
+/**
+ * Opens a separate confirm channel on the shared connection, so a channel-level
+ * failure cannot close the channel used by the other workers.
+ */
+export async function createConfirmChannel(): Promise<ConfirmChannel> {
+  await getChannel();
+  return connection.createConfirmChannel();
 }

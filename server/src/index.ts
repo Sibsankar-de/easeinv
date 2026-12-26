@@ -5,6 +5,7 @@ import { connectDB } from "./lib/prisma";
 import { initSocketServer } from "./lib/socket";
 import { startWorker } from "./services/emailPublisher.service";
 import { startNotificationWorker } from "./services/notificationPublisher.service";
+import { startWebBuilderEventWorker } from "./services/webBuilderWorker.service";
 import { startElasticsearchWorker } from "./services/elasticsearchWorker.service";
 import { connectElasticsearch } from "./lib/elasticsearch";
 import { connectRedis } from "./lib/redis";
@@ -33,6 +34,8 @@ connectDB().then(() => {
   startNotificationWorker().catch((err) => {
     log.error("Failed to start notification worker: " + err);
   });
+
+  startWebBuilderEventWorker();
 
   // connect to Redis for customer auth sessions & OTPs
   connectRedis().catch((err) => {

@@ -19,6 +19,7 @@ import couponRoutes from "./coupon.routes";
 import orderRoutes from "./order.routes";
 import shippingRoutes from "./shipping.routes";
 import reviewRoutes from "./review.routes";
+import webBuilderRoutes from "./webBuilder.routes";
 
 const router = Router();
 
@@ -35,6 +36,7 @@ router.use("/invoices", invoiceRoutes);
 router.use("/orders", orderRoutes);
 router.use("/shipping-profiles", shippingRoutes);
 router.use("/reviews", reviewRoutes);
+router.use("/web-builder", webBuilderRoutes);
 router.use("/analytics", analyticsRoutes);
 router.use("/oauth", oauthRoutes);
 router.use("/search", searchRoutes);

@@ -59,6 +59,12 @@ export const env = {
   RABBITMQ_EMAIL_QUEUE: process.env.RABBITMQ_EMAIL_QUEUE || "email_queue",
   RABBITMQ_NOTIFICATION_QUEUE:
     process.env.RABBITMQ_NOTIFICATION_QUEUE || "notification_queue",
+  WEB_BUILDER_JOB_QUEUE:
+    process.env.WEB_BUILDER_JOB_QUEUE || "web_builder_job_queue",
+  WEB_BUILDER_EVENT_QUEUE:
+    process.env.WEB_BUILDER_EVENT_QUEUE || "event-stream-queue",
+  WEB_BUILDER_USER_EVENT_QUEUE:
+    process.env.WEB_BUILDER_USER_EVENT_QUEUE || "user-event-queue",
 
   EMAIL_VERIFICATION_TOKEN_EXPIRY: 10, // in hours
   PASSWORD_RESET_TOKEN_EXPIRY: 1, // in hours

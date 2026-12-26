@@ -3,6 +3,8 @@ import { Server as SocketIOServer, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
 import cookieParser from "cookie-parser";
 import { env } from "../configs/env";
+import { uuidSchema } from "../schemas/base.schema";
+import { prisma } from "./prisma";
 import { createModuleLogger } from "../utils/logger";
 
 const log = createModuleLogger(import.meta.url);
@@ -83,11 +85,22 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
     log.info(`[Socket.IO] Connected: socket:${socket.id} -> room:${userRoom}`);
 
     // Join store room event handler (for store-level real-time updates)
-    socket.on("join:store", (storeId: string) => {
-      if (storeId && typeof storeId === "string") {
+    socket.on("join:store", async (storeId: string) => {
+      if (!uuidSchema.safeParse(storeId).success) return;
+      try {
+        const storeUser = await prisma.storeUser.findFirst({
+          where: { storeId, userId: user.id },
+          select: { id: true },
+        });
+        if (!storeUser) {
+          log.warn(`[Socket.IO] Socket ${socket.id} denied store:${storeId}`);
+          return;
+        }
         const storeRoom = `store:${storeId}`;
         socket.join(storeRoom);
         log.info(`[Socket.IO] Socket ${socket.id} joined ${storeRoom}`);
+      } catch (err) {
+        log.error(`[Socket.IO] Store room check failed: ${err}`);
       }
     });
 

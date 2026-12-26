@@ -1,0 +1,78 @@
+enum WebBuilderMessageRole {
+  USER
+  AGENT
+}
+
+enum WebBuilderJobType {
+  WEB_BUILDER_STORE_INIT
+  WEB_BUILDER_STORE_DEVELOP
+}
+
+enum WebBuilderMessageStatus {
+  PENDING
+  RUNNING
+  WAITING_FOR_ANSWER
+  COMPLETED
+  FAILED
+}
+
+model WebStore {
+  id              String    @id @default(uuid()) @db.Uuid
+  storeId         String    @unique @db.Uuid
+  isDeployed      Boolean   @default(false)
+  deployedVersion Int?
+  versionCount    Int       @default(0)
+  initializedAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("web_stores")
+}
+
+model WebBuilderSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  storeId     String   @unique @db.Uuid
+  /// Job lock: set while a job is unfinished, claimed with a conditional update.
+  activeJobId String?  @unique @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  store    Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  messages WebBuilderMessage[]
+
+  @@map("web_builder_sessions")
+}
+
+model WebBuilderMessage {
+  id        String                  @id @default(uuid()) @db.Uuid
+  sessionId String                  @db.Uuid
+  role      WebBuilderMessageRole
+  content   String                  @default("")
+  status    WebBuilderMessageStatus @default(COMPLETED)
+
+  // Job state, set on agent messages only
+  jobId       String?            @unique @db.Uuid
+  jobType     WebBuilderJobType?
+  stage       String?
+  tasks       Json               @default("[]")
+  error       String?
+  lastEventAt DateTime           @default(now())
+
+  questionnaireId    String?
+  questions          Json?
+  questionsExpiresAt DateTime?
+  answers            Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  session WebBuilderSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("web_builder_messages")
+}
