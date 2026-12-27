@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
+import { Markdown } from "@/components/ui/markdown";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import {
   TraceCollapsible,
@@ -13,7 +14,6 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { SAMPLE_USAGE } from "@/constants/webBuilderUsage";
 import { WebBuilderMessageDto } from "@/types/dto/webBuilderDto";
 import { formatDuration, formatTokens } from "../shared/format";
 import type { StoreRequest } from "../shared/requests";
@@ -29,9 +29,11 @@ function RunDetails({ run }: { run: WebBuilderMessageDto }) {
           <TraceTitle>
             Worked for {formatDuration(run.createdAt, run.updatedAt)}
           </TraceTitle>
-          <TraceDescription>
-            {formatTokens(SAMPLE_USAGE.requestTokens)} tokens
-          </TraceDescription>
+          {run.totalTokens > 0 && (
+            <TraceDescription>
+              {formatTokens(run.totalTokens)} tokens
+            </TraceDescription>
+          )}
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
@@ -85,8 +87,8 @@ export function RequestTurn({
     if (run.status === "FAILED") return <FailedNotice onRetry={onRetry} />;
     return (
       <Bubble variant="ghost">
-        <BubbleContent className="whitespace-pre-wrap">
-          {run.content || "Your store has been updated."}
+        <BubbleContent>
+          <Markdown>{run.content || "Your store has been updated."}</Markdown>
         </BubbleContent>
       </Bubble>
     );

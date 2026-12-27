@@ -38,6 +38,7 @@ export type WebBuilderMessageDto = {
   jobType: "WEB_BUILDER_STORE_INIT" | "WEB_BUILDER_STORE_DEVELOP" | null;
   stage: string | null;
   tasks: WebBuilderTaskDto[];
+  totalTokens: number;
   questionnaire: WebBuilderQuestionnaireDto | null;
   createdAt: string;
   updatedAt: string;
@@ -46,5 +47,6 @@ export type WebBuilderMessageDto = {
 export type WebBuilderMessagesEvent = {
   storeId: string;
   isInitialized: boolean;
+  contextLength: number;
   messages: WebBuilderMessageDto[];
 };

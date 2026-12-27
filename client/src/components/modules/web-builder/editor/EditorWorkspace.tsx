@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageCircleQuestion } from "lucide-react";
+import { Banner } from "@/components/ui/banner";
 import {
   WebBuilderAnswerDto,
   WebBuilderMessageDto,
@@ -13,12 +15,14 @@ import { StorePreview } from "./StorePreview";
 export function EditorWorkspace({
   messages,
   activeMessage,
+  contextLength,
   olderMessages,
   onSend,
   onSubmitAnswers,
 }: {
   messages: WebBuilderMessageDto[];
   activeMessage?: WebBuilderMessageDto;
+  contextLength: number;
   olderMessages: OlderMessages;
   onSend: (prompt: string) => Promise<boolean>;
   onSubmitAnswers: (
@@ -27,9 +31,11 @@ export function EditorWorkspace({
     answers: WebBuilderAnswerDto[],
   ) => Promise<void>;
 }) {
+  const { status, jobId, questionnaire } = activeMessage ?? {};
+  const isWaitingForAnswer = status === "WAITING_FOR_ANSWER";
+
   const renderDock = () => {
-    const { status, jobId, questionnaire } = activeMessage ?? {};
-    if (status === "WAITING_FOR_ANSWER" && jobId && questionnaire) {
+    if (isWaitingForAnswer && jobId && questionnaire) {
       return (
         <QuestionDock
           key={questionnaire.id}
@@ -40,7 +46,13 @@ export function EditorWorkspace({
         />
       );
     }
-    return <PromptComposer onSend={onSend} isBusy={!!activeMessage} />;
+    return (
+      <PromptComposer
+        onSend={onSend}
+        isBusy={!!activeMessage}
+        contextLength={contextLength}
+      />
+    );
   };
 
   return (
@@ -50,6 +62,15 @@ export function EditorWorkspace({
         preview={<StorePreview />}
         chat={
           <div className="flex h-full flex-col bg-card">
+            {isWaitingForAnswer && (
+              <Banner
+                variant="warning"
+                size="sm"
+                icon={MessageCircleQuestion}
+                description="Answer the questions below to continue."
+                className="rounded-none border-x-0 border-t-0"
+              />
+            )}
             <div className="min-h-0 flex-1">
               <MessageThread
                 messages={messages}

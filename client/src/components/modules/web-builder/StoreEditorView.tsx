@@ -13,6 +13,7 @@ export function StoreEditorView() {
     isNew,
     messages,
     activeMessage,
+    contextLength,
     olderMessages,
     refresh,
     sendPrompt,
@@ -32,6 +33,7 @@ export function StoreEditorView() {
     <EditorWorkspace
       messages={messages}
       activeMessage={activeMessage}
+      contextLength={contextLength}
       olderMessages={olderMessages}
       onSend={sendPrompt}
       onSubmitAnswers={submitAnswers}

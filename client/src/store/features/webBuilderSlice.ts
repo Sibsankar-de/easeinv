@@ -52,6 +52,8 @@ export const submitWebBuilderAnswersThunk = createApiThunk(
 const initialState = {
   storeId: null as string | null,
   isInitialized: false,
+  /** Tokens used by the whole chat. Only grows, so the highest value is the newest. */
+  contextLength: 0,
   messages: [] as WebBuilderMessageDto[],
   /** Where the next older page starts; null when everything is loaded. */
   nextCursor: null as string | null,
@@ -95,6 +97,10 @@ const webBuilderSlice = createSlice({
     ) => {
       if (action.payload.storeId !== state.storeId) return;
       state.isInitialized ||= action.payload.isInitialized;
+      state.contextLength = Math.max(
+        state.contextLength,
+        action.payload.contextLength,
+      );
       state.messages = mergeMessages(state.messages, action.payload.messages);
     },
   },
@@ -106,12 +112,14 @@ const webBuilderSlice = createSlice({
       })
       .addCase(fetchWebBuilderThunk.fulfilled, (state, action) => {
         if (state.storeId !== action.meta.arg) return;
-        const { isInitialized, messages, nextCursor } = action.payload;
+        const { isInitialized, contextLength, messages, nextCursor } =
+          action.payload;
         const isFirstLoad = state.status !== "success";
         const hasGap = !isFirstLoad && isDisconnected(state.messages, messages);
 
         state.status = "success";
         state.isInitialized ||= isInitialized;
+        state.contextLength = Math.max(state.contextLength, contextLength);
         state.messages = mergeMessages(hasGap ? [] : state.messages, messages);
         // A refresh keeps the older pages that are already loaded.
         if (isFirstLoad || hasGap) {

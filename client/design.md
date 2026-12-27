@@ -274,6 +274,7 @@ toggle-group · tooltip · trace
 | `page-heading.tsx` | typography tokens | Title/description/actions. |
 | `user-avatar.tsx` | `avatar` | Signed-in user fallback. |
 | `loader.tsx` | `spinner` | `Loader`, `SliderLoader`. |
+| `markdown.tsx` | `react-markdown` + `remark-gfm` | Compact rendering of untrusted markdown, such as chat replies. No raw HTML or images. |
 | `star-rating.tsx` | `lucide-react` `Star` | Read-only rating display and accessible interactive 1–5 star selector using `warning` semantic tokens. |
 | `app-logo.tsx`, `text-link.tsx`, `spread-text.tsx`, `footer-link.tsx`, … | — | Small presentational pieces. |
 

@@ -6,22 +6,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { SAMPLE_USAGE } from "@/constants/webBuilderUsage";
 import { formatTokens } from "../shared/format";
 
-const { contextLimit, contextTokens, sessionTokens } = SAMPLE_USAGE;
+const CONTEXT_LIMIT = 1_000_000;
 
-const USED_PERCENT = Math.round((contextTokens / contextLimit) * 100);
-
-const ROWS = [
-  {
-    label: "Context",
-    value: `${formatTokens(contextTokens)} of ${formatTokens(contextLimit)}`,
-  },
-  { label: "Tokens this session", value: formatTokens(sessionTokens) },
-];
-
-function UsageRing() {
+function UsageRing({ percent }: { percent: number }) {
   return (
     <svg
       viewBox="0 0 20 20"
@@ -34,7 +23,7 @@ function UsageRing() {
         cy="10"
         r="8"
         pathLength={100}
-        strokeDasharray={`${USED_PERCENT} 100`}
+        strokeDasharray={`${percent} 100`}
         className="stroke-primary"
       />
     </svg>
@@ -42,23 +31,36 @@ function UsageRing() {
 }
 
 /** Context used by the session, with the exact figures on click. */
-export function ContextUsage() {
+export function ContextUsage({ contextLength }: { contextLength: number }) {
+  const percent = Math.min(
+    100,
+    Math.round((contextLength / CONTEXT_LIMIT) * 100),
+  );
+  const usedTokens = formatTokens(contextLength);
+  const rows = [
+    {
+      label: "Context",
+      value: `${usedTokens} of ${formatTokens(CONTEXT_LIMIT)}`,
+    },
+    { label: "Total tokens used", value: usedTokens },
+  ];
+
   return (
     <Popover>
       <PopoverTrigger
         render={
           <InputGroupButton
-            aria-label={`${USED_PERCENT}% of the context is used`}
+            aria-label={`${percent}% of the context is used`}
             className="gap-1.5 px-2 font-normal tabular-nums"
           />
         }
       >
-        <UsageRing />
-        {USED_PERCENT}%
+        <UsageRing percent={percent} />
+        {percent}%
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="w-60 p-3">
         <dl className="space-y-2">
-          {ROWS.map(({ label, value }) => (
+          {rows.map(({ label, value }) => (
             <div key={label} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{label}</dt>
               <dd className="tabular-nums">{value}</dd>

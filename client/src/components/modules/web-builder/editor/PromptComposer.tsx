@@ -11,10 +11,12 @@ const MAX_PROMPT_LENGTH = 5000;
 export function PromptComposer({
   onSend,
   isBusy,
+  contextLength,
 }: {
   onSend: (prompt: string) => Promise<boolean>;
   /** A request is in progress: the next one can be written but not sent. */
   isBusy: boolean;
+  contextLength: number;
 }) {
   const [prompt, setPrompt] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -41,7 +43,7 @@ export function PromptComposer({
       maxLength={MAX_PROMPT_LENGTH}
       footer={
         <>
-          <ContextUsage />
+          <ContextUsage contextLength={contextLength} />
           <InputGroupButton
             variant="default"
             size="icon-sm"

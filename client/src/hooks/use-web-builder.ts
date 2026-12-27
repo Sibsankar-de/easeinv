@@ -31,7 +31,8 @@ export const useWebBuilder = () => {
   const dispatch = useDispatch<AppDispatch>();
   const { socket, isConnected } = useSocket();
   const state = useSelector(selectWebBuilderState);
-  const { isInitialized, messages, nextCursor, olderStatus } = state;
+  const { isInitialized, contextLength, messages, nextCursor, olderStatus } =
+    state;
 
   const refresh = useCallback(
     () => dispatch(fetchWebBuilderThunk(storeId)),
@@ -84,6 +85,7 @@ export const useWebBuilder = () => {
     status,
     /** Nothing was requested yet, so the store still has to be set up. */
     isNew: status === "success" && !isInitialized && messages.length === 0,
+    contextLength,
     messages,
     activeMessage: messages.find((m) => ACTIVE_STATUSES.includes(m.status)),
     olderMessages: { hasMore: !!nextCursor, status: olderStatus, load: loadOlder },
