@@ -27,7 +27,7 @@ class TestAskQuestionsTool(unittest.IsolatedAsyncioTestCase):
         self,
     ) -> None:
         publisher = _InMemoryPublisher()
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
         tracker = RunTracker(job_id="job-q1", store_id="store-1", event_streamer=streamer)
         interaction_manager = UserInteractionManager()
         tool = AskQuestionsTool(
@@ -71,7 +71,7 @@ class TestAskQuestionsTool(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(publisher.published), 1)
         queue_name, event_payload = publisher.published[0]
-        self.assertEqual(queue_name, "event-stream-queue")
+        self.assertEqual(queue_name, "event_stream_queue")
         self.assertEqual(event_payload["event_type"], EventType.QUESTIONNAIRE_EVENT)
         self.assertEqual(event_payload["job_id"], "job-q1")
         self.assertEqual(event_payload["timeout_seconds"], 1.0)
@@ -85,7 +85,7 @@ class TestAskQuestionsTool(unittest.IsolatedAsyncioTestCase):
 
     async def test_timeout_falls_back_to_recommended_first_option(self) -> None:
         publisher = _InMemoryPublisher()
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
         tracker = RunTracker(job_id="job-q2", store_id="store-1", event_streamer=streamer)
         interaction_manager = UserInteractionManager()
         tool = AskQuestionsTool(

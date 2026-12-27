@@ -12,7 +12,7 @@ from src.settings import Settings, settings
 from src.tools.git import GitTool, GitToolError
 from src.utils.logger import get_logger
 from src.utils.message_builder import build_message
-from src.utils.store import resolve_repo_dir
+from src.utils.store import remove_external_symlinks, resolve_repo_dir
 
 logger = get_logger(__name__)
 
@@ -85,13 +85,13 @@ class ResultManager:
                 f"'{type(result).__name__}' for store {context.store_id}"
             )
 
-        self._write_documentation(repo_dir, result)
+        remove_external_symlinks(repo_dir)
+        self._write_changelog(repo_dir, result)
         await self._commit_changes(repo_dir, context.store_id, result.commit_message)
         tracker = get_current_run_tracker()
         if tracker is not None:
-            commit_msg = result.commit_message.strip() or "chore: apply store updates"
             await tracker.emit_message(
-                message=f"Finalized store changes: {commit_msg}",
+                message=result.user_message.strip(),
                 stage="result",
                 agent_id=self._llm.last_run.agent_run_id
                 if self._llm.last_run is not None
@@ -99,14 +99,9 @@ class ResultManager:
             )
         return result
 
-    def _write_documentation(self, repo_dir: Path, result: ResultOutput) -> None:
+    def _write_changelog(self, repo_dir: Path, result: ResultOutput) -> None:
         if result.changelog.strip():
             (repo_dir / "changelog.md").write_text(result.changelog, encoding="utf-8")
-
-        if result.architecture is not None and result.architecture.strip():
-            (repo_dir / "architecture.md").write_text(
-                result.architecture, encoding="utf-8"
-            )
 
     async def _commit_changes(
         self, repo_dir: Path, store_id: str, commit_message: str
@@ -136,7 +131,6 @@ class ResultManager:
             self._system_template,
             {
                 "changelog": context.changelog,
-                "architecture": context.architecture,
                 "agent_guidelines": context.agent_guidelines,
             },
         )

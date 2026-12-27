@@ -21,7 +21,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "exclude_dirs": "Directory names to prune from search (e.g. ['node_modules', '.git']).",
         "max_results": "Maximum number of matching paths to return.",
         "case_insensitive": "Set True for case-insensitive pattern matching (-iname).",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

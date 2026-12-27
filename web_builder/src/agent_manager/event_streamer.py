@@ -14,6 +14,7 @@ from src.agent_manager.schemas import (
     TaskEvent,
     TaskEventItem,
     TaskStatus,
+    UsageEvent,
 )
 from src.settings import settings
 from src.utils.logger import get_logger
@@ -21,7 +22,13 @@ from src.utils.logger import get_logger
 logger = get_logger(__name__)
 
 StreamEvent = (
-    TaskEvent | ActionEvent | MessageEvent | QuestionnaireEvent | EndEvent | ErrorEvent
+    TaskEvent
+    | ActionEvent
+    | MessageEvent
+    | QuestionnaireEvent
+    | UsageEvent
+    | EndEvent
+    | ErrorEvent
 )
 
 
@@ -139,6 +146,22 @@ class EventStreamer:
                 if questionnaire_id is not None
                 else {}
             ),
+        )
+        await self.emit(event)
+        return event
+
+    async def emit_usage_event(
+        self,
+        job_id: str,
+        input_tokens: int,
+        output_tokens: int,
+        total_tokens: int,
+    ) -> UsageEvent:
+        event = UsageEvent(
+            job_id=job_id,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            total_tokens=total_tokens,
         )
         await self.emit(event)
         return event

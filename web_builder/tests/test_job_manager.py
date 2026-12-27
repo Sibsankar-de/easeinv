@@ -12,6 +12,7 @@ from src.config.rabbitmq import RabbitMQConfig
 from src.schemas.job import Job, JobPayload, JobType
 from src.services.job_manager import JobManager, WORKER_MAP
 from src.workers.base import BaseJobWorker
+from src.tools.enums import ToolName
 from src.workers.develop_worker import StoreDevelopWorker
 from src.workers.init_worker import StoreInitWorker
 
@@ -261,9 +262,17 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(worker, DummyWorker)
 
     def test_get_worker_unimplemented_type_raises(self) -> None:
-        manager = JobManager(rabbitmq_config=self.rabbitmq_config)
+        manager = JobManager(
+            rabbitmq_config=self.rabbitmq_config, command_executor=MagicMock()
+        )
         worker = manager._get_worker(JobType.WEB_BUILDER_STORE_DEVELOP)
         self.assertIsInstance(worker, StoreDevelopWorker)
+        names = {tool.name for tool in worker._agent_manager._planner._tools}
+        self.assertLessEqual(
+            {ToolName.READ_FILE, ToolName.UPDATE_FILE, ToolName.CREATE_FILE_OR_FOLDER},
+            names,
+        )
+        self.assertNotIn(ToolName.CREATE_ZIP, names)
 
     def test_get_worker_unsupported_type_raises(self) -> None:
         manager = JobManager(

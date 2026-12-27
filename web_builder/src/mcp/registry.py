@@ -38,6 +38,11 @@ def get_tools_map() -> dict[ToolName, BaseTool]:
     return TOOLS_MAP
 
 
+def get_agent_tools() -> list[BaseTool]:
+    """CreateZipTool is left out: it runs on the host and accepts any host path."""
+    return [tool for name, tool in TOOLS_MAP.items() if name != ToolName.CREATE_ZIP]
+
+
 def get_tool(tool_name: ToolName) -> BaseTool:
     return TOOLS_MAP[tool_name]
 

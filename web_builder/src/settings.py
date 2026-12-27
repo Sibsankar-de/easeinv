@@ -45,8 +45,8 @@ class Settings(BaseSettings):
         return f"amqp://{user}:{password}@{self.RABBITMQ_HOST}:{self.RABBITMQ_PORT}"
 
     WEB_BUILDER_JOB_QUEUE: str = "web_builder_job_queue"
-    EVENT_STREAM_QUEUE: str = "event-stream-queue"
-    USER_EVENT_QUEUE: str = "user-event-queue"
+    EVENT_STREAM_QUEUE: str = "event_stream_queue"
+    USER_EVENT_QUEUE: str = "user_event_queue"
     RABBITMQ_RETRY_DELAY_MS: int = 5000
     PLANNER_QUESTION_TIMEOUT_SECONDS: float = 43200.0
 

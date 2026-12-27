@@ -227,8 +227,13 @@ class JobManager:
             )
 
         if issubclass(worker_class, StoreDevelopWorker):
+            if self.command_executor is None:
+                raise RuntimeError(
+                    "CommandExecutionManager is not configured for StoreDevelopWorker"
+                )
             client = self.s3_client if self.s3_client is not None else get_s3_client()
             return worker_class(
+                command_executor=self.command_executor,
                 s3_client=client,
                 app_settings=self.settings,
                 event_streamer=self.event_streamer,

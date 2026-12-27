@@ -22,7 +22,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "include_glob": "Optional filename glob filter (e.g. '*.ts', '*.py').",
         "exclude_dirs": "Directory names to skip during search (e.g. ['node_modules', '.git']).",
         "max_results": "Maximum number of matching lines to return.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

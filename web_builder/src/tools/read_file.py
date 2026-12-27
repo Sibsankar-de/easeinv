@@ -16,7 +16,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "path": "Relative path of the file to read.",
         "start_line": "Optional 1-based inclusive starting line number.",
         "end_line": "Optional 1-based inclusive ending line number.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

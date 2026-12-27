@@ -11,6 +11,8 @@ from src.services.command_execution import (
 )
 from src.tools.base import BaseTool
 
+_REPOSITORY_DIR = "repository"
+
 _CURRENT_STORE_ID: ContextVar[str | None] = ContextVar("current_store_id", default=None)
 
 
@@ -92,9 +94,10 @@ class CommandTool(BaseTool):
         if not resolved_store_id or not resolved_store_id.strip():
             raise ValueError("store_id must be provided or bound in execution context.")
 
+        relative_cwd = self.validate_relative_path(cwd or ".", allow_dot=True)
         return await self.command_manager.execute(
             command=command,
-            cwd=cwd,
+            cwd=str(PurePosixPath(_REPOSITORY_DIR, relative_cwd)),
             store_id=resolved_store_id,
         )
 

@@ -98,7 +98,6 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         dir_res = await tool(
             path="src/components",
             is_directory=True,
-            cwd="repository",
         )
         self.assertEqual(
             dir_res, ToolCallResult(result="Created directory: src/components")
@@ -113,7 +112,6 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
             path="src/index.ts",
             content="export const x = 1;",
             overwrite=False,
-            cwd="repository",
         )
         self.assertEqual(file_res, ToolCallResult(result="Created file: src/index.ts"))
         called_cmd = self.mock_manager.execute.await_args.kwargs["command"]
@@ -202,7 +200,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
                 "node_modules|.git",
                 "repository",
             ],
-            cwd=None,
+            cwd="repository",
             store_id="store-1",
         )
 
@@ -243,7 +241,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
                 "*.ts",
                 "-print",
             ],
-            cwd=None,
+            cwd="repository",
             store_id="store-1",
         )
 
@@ -279,7 +277,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
                 "hello",
                 "src",
             ],
-            cwd=None,
+            cwd="repository",
             store_id="store-1",
         )
 
@@ -307,7 +305,6 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         out_ok = await tool(
             code="import sys; print(sys.argv[1])",
             cli_args=["hello"],
-            cwd="repository",
         )
         self.assertEqual(
             out_ok,
@@ -337,7 +334,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         )
         self.mock_manager.execute.assert_awaited_with(
             command=["python3", "-c", "print(1 / 0)"],
-            cwd=None,
+            cwd="repository",
             store_id="store-1",
         )
 
@@ -438,7 +435,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         self.assertIn("code", llm_schema_props)
         self.mock_manager.execute.assert_awaited_once_with(
             command=["python3", "-c", "print('ok')"],
-            cwd=None,
+            cwd="repository",
             store_id="store-injected-123",
         )
 

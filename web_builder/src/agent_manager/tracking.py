@@ -304,6 +304,21 @@ class RunTracker:
             agent_id=agent_id,
         )
 
+    async def emit_usage_event(
+        self,
+        input_tokens: int,
+        output_tokens: int,
+        total_tokens: int,
+    ) -> None:
+        if self._event_streamer is None:
+            return
+        await self._event_streamer.emit_usage_event(
+            job_id=self._state.job_id,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            total_tokens=total_tokens,
+        )
+
     async def emit_end_event(
         self,
         status: TaskStatus = TaskStatus.COMPLETED,

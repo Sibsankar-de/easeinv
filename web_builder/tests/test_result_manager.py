@@ -55,9 +55,6 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
         (repo_dir / "changelog.md").write_text(
             "# Changelog\n\n- Initial release\n", encoding="utf-8"
         )
-        (repo_dir / "architecture.md").write_text(
-            "# Architecture\n\nNext.js App Router\n", encoding="utf-8"
-        )
         hero = repo_dir / "hero.tsx"
         hero.write_text("export const Hero = () => <div>Old</div>;\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(repo_dir), "add", "."], check=True, capture_output=True)
@@ -74,8 +71,8 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
         repo_dir = self._init_git_repo(modify_hero=True)
         expected = ResultOutput(
             changelog="# Changelog\n\n- Added hero banner section\n- Initial release\n",
-            architecture=None,
             commit_message="feat: add hero banner section",
+            user_message="Your home page now has a banner.",
         )
         self.mock_llm.invoke_loop = AsyncMock(return_value=expected)
 
@@ -89,10 +86,7 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
             (repo_dir / "changelog.md").read_text(encoding="utf-8"),
             expected.changelog,
         )
-        self.assertEqual(
-            (repo_dir / "architecture.md").read_text(encoding="utf-8"),
-            "# Architecture\n\nNext.js App Router\n",
-        )
+        self.assertFalse((repo_dir / "architecture.md").exists())
 
         status = subprocess.run(
             ["git", "-C", str(repo_dir), "status", "--porcelain"],
@@ -110,38 +104,12 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(log.stdout.strip(), "feat: add hero banner section")
 
-    async def test_finalize_updates_architecture_when_provided(self) -> None:
-        repo_dir = self._init_git_repo(modify_hero=True)
-        expected = ResultOutput(
-            changelog="# Changelog\n\n- Added payment gateway\n",
-            architecture="# Architecture\n\nNext.js App Router + Stripe\n",
-            commit_message="feat: integrate payment gateway",
-        )
-        self.mock_llm.invoke_loop = AsyncMock(return_value=expected)
-
-        await self.result_manager.finalize(
-            context=self.context,
-            worker_statements=["- Added payment integration"],
-        )
-
-        self.assertEqual(
-            (repo_dir / "architecture.md").read_text(encoding="utf-8"),
-            "# Architecture\n\nNext.js App Router + Stripe\n",
-        )
-        status = subprocess.run(
-            ["git", "-C", str(repo_dir), "status", "--porcelain"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(status.stdout.strip(), "")
-
     async def test_finalize_handles_no_changes_to_commit(self) -> None:
         self._init_git_repo(modify_hero=False)
         expected = ResultOutput(
             changelog="",
-            architecture=None,
             commit_message="chore: no changes",
+            user_message="Nothing needed to change.",
         )
         self.mock_llm.invoke_loop = AsyncMock(return_value=expected)
 

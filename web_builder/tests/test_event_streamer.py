@@ -7,6 +7,8 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_openrouter import ChatOpenRouter
 from langgraph.graph import END, START, StateGraph
 
 from src.agent_manager.event_streamer import EventStreamer, RabbitMQEventPublisher
@@ -42,10 +44,19 @@ from src.config.rabbitmq import RabbitMQConfig
 from src.llm.openrouter import OpenRouterLLM
 from src.schemas.job import Job, JobPayload, JobType
 from src.services.job_manager import JobManager
+from src.services.command_execution import CommandExecutionResult
 from src.settings import Settings
 from src.tools.base import BaseTool, ToolCallResult
 from src.tools.enums import ToolName
 from src.tools.git import GitChanges
+
+
+def _fake_executor() -> AsyncMock:
+    executor = AsyncMock()
+    executor.execute.return_value = CommandExecutionResult(
+        exit_code=0, stdout="", stderr=""
+    )
+    return executor
 
 
 class _InMemoryPublisher:
@@ -78,7 +89,7 @@ class _FailingTool(BaseTool):
 class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
     async def test_event_streamer_publishes_all_event_types(self) -> None:
         publisher = _InMemoryPublisher()
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
 
         await streamer.emit_task_event(job_id="job-1", task_list=[], task_id="t-1", agent_id="a-1")
         await streamer.emit_action_event(
@@ -117,7 +128,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(len(publisher.published), 6)
-        self.assertTrue(all(q == "event-stream-queue" for q, _ in publisher.published))
+        self.assertTrue(all(q == "event_stream_queue" for q, _ in publisher.published))
         event_types = [payload["event_type"] for _, payload in publisher.published]
         self.assertEqual(
             event_types,
@@ -131,9 +142,62 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
+    async def test_every_llm_call_emits_its_token_usage(self) -> None:
+        publisher = _InMemoryPublisher()
+        tracker = RunTracker(
+            job_id="job-usage",
+            store_id="store-1",
+            event_streamer=EventStreamer(publisher=publisher),
+        )
+        usages = [(100, 20, 120), (150, 30, 180), (200, 40, 240)]
+        contents = ["", "not json", '{"passed": true}']
+        results = [
+            ChatResult(
+                generations=[
+                    ChatGeneration(
+                        message=AIMessage(
+                            content=content,
+                            tool_calls=[
+                                {"id": "c1", "name": "read_file", "args": {"path": "a"}}
+                            ]
+                            if not content
+                            else [],
+                            usage_metadata={
+                                "input_tokens": usage[0],
+                                "output_tokens": usage[1],
+                                "total_tokens": usage[2],
+                            },
+                        )
+                    )
+                ]
+            )
+            for content, usage in zip(contents, usages, strict=True)
+        ]
+        llm = OpenRouterLLM(Settings(OPENROUTER_API_KEY="test", OPENROUTER_MODEL="m"))
+
+        with (
+            patch.object(
+                ChatOpenRouter, "_agenerate", AsyncMock(side_effect=results)
+            ),
+            run_tracker_context(tracker),
+        ):
+            result = await llm.invoke_loop(
+                messages=[HumanMessage(content="verify")],
+                tools=[_FakeReadTool()],
+                output_schema=VerificationResult,
+            )
+
+        self.assertIsInstance(result, VerificationResult)
+        emitted = [
+            (p["job_id"], p["input_tokens"], p["output_tokens"], p["total_tokens"])
+            for _, p in publisher.published
+            if p["event_type"] == EventType.USAGE_EVENT
+        ]
+        self.assertEqual(emitted, [("job-usage", *usage) for usage in usages])
+
     async def test_event_streamer_logs_and_drops_publish_errors(self) -> None:
         publisher = _InMemoryPublisher(should_fail=True)
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
         event = await streamer.emit_message_event(job_id="job-1", message="hello")
         self.assertIsInstance(event, MessageEvent)
         self.assertEqual(len(publisher.published), 0)
@@ -143,7 +207,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             connection_uri="amqp://localhost",
             job_queue_name="jobs",
             retry_delay_ms=1000,
-            event_stream_queue_name="event-stream-queue",
+            event_stream_queue_name="event_stream_queue",
         )
         channel = MagicMock()
         channel.is_closed = False
@@ -152,15 +216,15 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
         channel.default_exchange.publish = AsyncMock()
 
         await config.declare_event_stream_queue(channel)
-        channel.declare_queue.assert_awaited_once_with("event-stream-queue", durable=True)
+        channel.declare_queue.assert_awaited_once_with("event_stream_queue", durable=True)
 
         publisher = RabbitMQEventPublisher(channel)
-        await publisher.publish("event-stream-queue", '{"ok": true}')
+        await publisher.publish("event_stream_queue", '{"ok": true}')
         channel.default_exchange.publish.assert_awaited_once()
 
     async def test_tasking_worker_streams_task_event_and_error_event(self) -> None:
         publisher = _InMemoryPublisher()
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
         tracker = RunTracker(job_id="job-1", store_id="store-1", event_streamer=streamer)
         task = Task(
             task_id="task-1",
@@ -229,7 +293,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
 
     async def test_non_tasking_agent_streams_action_event(self) -> None:
         publisher = _InMemoryPublisher()
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
         tracker = RunTracker(job_id="job-2", store_id="store-2", event_streamer=streamer)
 
         llm = OpenRouterLLM(
@@ -270,7 +334,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
 
     async def test_graph_executor_streams_task_and_error_events(self) -> None:
         publisher = _InMemoryPublisher()
-        streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+        streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
         tracker = RunTracker(job_id="job-3", store_id="store-3", event_streamer=streamer)
         task = Task(
             task_id="task-err",
@@ -328,8 +392,8 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             llm.invoke_loop = AsyncMock(
                 return_value=ResultOutput(
                     changelog="# Changelog",
-                    architecture=None,
                     commit_message="feat: update storefront",
+                    user_message="Your home page has a new banner.",
                 )
             )
             git_tool = MagicMock()
@@ -339,7 +403,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             git_tool.commit = AsyncMock(return_value=True)
 
             publisher = _InMemoryPublisher()
-            streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+            streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
             tracker = RunTracker(job_id="job-4", store_id="store-4", event_streamer=streamer)
 
             manager = ResultManager(
@@ -364,7 +428,9 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                 if p["event_type"] == EventType.MESSAGE_EVENT
             ]
             self.assertEqual(len(msg_events), 1)
-            self.assertIn("feat: update storefront", msg_events[0].message)
+            self.assertEqual(
+                msg_events[0].message, "Your home page has a new banner."
+            )
             self.assertEqual(msg_events[0].stage, "result")
 
     async def test_agent_manager_emits_end_event_and_error_event(self) -> None:
@@ -381,7 +447,6 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             with zipfile.ZipFile(buf, "w") as zf:
                 zf.writestr("design.md", "d")
                 zf.writestr("changelog.md", "c")
-                zf.writestr("architecture.md", "a")
             repo_zip = buf.getvalue()
             s3_client.download_fileobj.side_effect = (
                 lambda Bucket, Key, Fileobj: Fileobj.write(repo_zip)
@@ -390,10 +455,12 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             )
 
             publisher = _InMemoryPublisher()
-            streamer = EventStreamer(publisher=publisher, queue_name="event-stream-queue")
+            streamer = EventStreamer(publisher=publisher, queue_name="event_stream_queue")
 
             manager = AgentManager(
                 s3_client=s3_client,
+                command_executor=_fake_executor(),
+                tools=[MagicMock()],
                 llm=MagicMock(),
                 app_settings=app_settings,
                 event_streamer=streamer,
@@ -416,7 +483,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                 return_value=VerificationResult(passed=True)
             )
             manager._result_manager.finalize = AsyncMock(
-                return_value=ResultOutput(changelog="c")
+                return_value=ResultOutput(changelog="c", user_message="Done.")
             )
 
             job = Job(
@@ -454,10 +521,14 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             connection_uri="amqp://localhost",
             job_queue_name="jobs",
             retry_delay_ms=1000,
-            event_stream_queue_name="event-stream-queue",
+            event_stream_queue_name="event_stream_queue",
         )
-        job_manager = JobManager(rabbitmq_config=config, s3_client=MagicMock())
-        streamer = EventStreamer(publisher=_InMemoryPublisher(), queue_name="event-stream-queue")
+        job_manager = JobManager(
+            rabbitmq_config=config,
+            s3_client=MagicMock(),
+            command_executor=_fake_executor(),
+        )
+        streamer = EventStreamer(publisher=_InMemoryPublisher(), queue_name="event_stream_queue")
         job_manager.event_streamer = streamer
 
         worker = job_manager._get_worker(JobType.WEB_BUILDER_STORE_DEVELOP)

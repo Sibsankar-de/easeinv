@@ -30,9 +30,18 @@ from src.agent_manager.tracking import (
 )
 from src.llm.openrouter import OpenRouterLLM
 from src.schemas.job import Job, JobPayload, JobType
+from src.services.command_execution import CommandExecutionResult
 from src.settings import Settings
 from src.tools.base import BaseTool, ToolCallResult
 from src.tools.enums import ToolName
+
+
+def _fake_executor() -> AsyncMock:
+    executor = AsyncMock()
+    executor.execute.return_value = CommandExecutionResult(
+        exit_code=0, stdout="", stderr=""
+    )
+    return executor
 
 
 class _FakeReadTool(BaseTool):
@@ -166,7 +175,6 @@ class TestTracking(unittest.IsolatedAsyncioTestCase):
             with zipfile.ZipFile(buf, "w") as zf:
                 zf.writestr("design.md", "d")
                 zf.writestr("changelog.md", "c")
-                zf.writestr("architecture.md", "a")
             repo_zip = buf.getvalue()
 
             def fake_download(Bucket: str, Key: str, Fileobj: io.BytesIO) -> None:
@@ -177,6 +185,8 @@ class TestTracking(unittest.IsolatedAsyncioTestCase):
 
             manager = AgentManager(
                 s3_client=s3_client,
+                command_executor=_fake_executor(),
+                tools=[MagicMock()],
                 llm=MagicMock(),
                 app_settings=app_settings,
             )
@@ -198,7 +208,7 @@ class TestTracking(unittest.IsolatedAsyncioTestCase):
                 return_value=VerificationResult(passed=True)
             )
             manager._result_manager.finalize = AsyncMock(
-                return_value=ResultOutput(changelog="c")
+                return_value=ResultOutput(changelog="c", user_message="Done.")
             )
 
             job = Job(

@@ -4,7 +4,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from langgraph.graph import StateGraph
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, create_model, model_validator
 
 WORKER_STATEMENT_STATE_KEY = "_worker_statement"
 
@@ -36,7 +36,20 @@ class StoreContext(BaseModel):
     agent_guidelines: str
 
 
-class WorkflowNode(BaseModel):
+def _require_every_field(json_schema: dict[str, Any]) -> None:
+    properties = json_schema.get("properties", {})
+    json_schema["required"] = list(properties)
+    for field_schema in properties.values():
+        field_schema.pop("default", None)
+
+
+class StrictOutput(BaseModel):
+    """Base for LLM outputs. Strict mode accepts neither optional nor undeclared fields."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_require_every_field)
+
+
+class WorkflowNode(StrictOutput):
     node_id: str
     name: str
     skill: SkillName = Field(
@@ -48,7 +61,7 @@ class WorkflowNode(BaseModel):
     depends_on: list[str]
 
 
-class WorkflowPlan(BaseModel):
+class WorkflowPlan(StrictOutput):
     nodes: list[WorkflowNode]
 
 
@@ -86,7 +99,7 @@ class PlanResult(BaseModel):
         yield self.task_list
 
 
-class NodeOutput(BaseModel):
+class NodeOutput(StrictOutput):
     outputs: dict[str, str] = Field(
         default_factory=dict,
         description="Key-value mapping for each declared output context key.",
@@ -94,6 +107,15 @@ class NodeOutput(BaseModel):
     summary: str = Field(
         default="",
         description="Summary of work completed by the agent in this stage.",
+    )
+
+
+def build_node_output_schema(output_keys: list[str]) -> type[NodeOutput]:
+    """Names each output key as a field: in strict mode a free-form dict always comes back empty."""
+    fields: dict[str, Any] = {key: (str, ...) for key in output_keys}
+    outputs_schema = create_model("NodeOutputs", __base__=StrictOutput, **fields)
+    return create_model(
+        "NodeOutput", __base__=NodeOutput, outputs=(outputs_schema, ...)
     )
 
 
@@ -132,7 +154,7 @@ class GraphExecutionResult(BaseModel):
     worker_statements: list[str] = Field(default_factory=list)
 
 
-class VerificationResult(BaseModel):
+class VerificationResult(StrictOutput):
     passed: bool = Field(
         default=True,
         description="Whether all modified files and changes passed verification.",
@@ -147,20 +169,19 @@ class VerificationResult(BaseModel):
     )
 
 
-class ResultOutput(BaseModel):
+class ResultOutput(StrictOutput):
     changelog: str = Field(
         description="Complete updated contents for changelog.md.",
     )
-    architecture: str | None = Field(
-        default=None,
-        description=(
-            "Complete updated contents for architecture.md if architectural updates "
-            "are required, otherwise None."
-        ),
-    )
     commit_message: str = Field(
         default="chore: apply store updates",
-        description="Concise git commit message summarizing the changes.",
+        description="One-line git commit subject, at most 72 characters, no body.",
+    )
+    user_message: str = Field(
+        description=(
+            "Plain-language message telling the shop owner what changed in their store, "
+            "at most 60 words, without file names or technical details."
+        ),
     )
 
 
@@ -169,6 +190,7 @@ class EventType(StrEnum):
     ACTION_EVENT = "action_event"
     MESSAGE_EVENT = "message_event"
     QUESTIONNAIRE_EVENT = "questionnaire_event"
+    USAGE_EVENT = "usage_event"
     END_EVENT = "end_event"
     ERROR_EVENT = "error_event"
 
@@ -250,6 +272,15 @@ class QuestionnaireEvent(BaseModel):
     agent_id: str | None = None
     questions: list[QuestionItem]
     timeout_seconds: float
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class UsageEvent(BaseModel):
+    event_type: Literal[EventType.USAGE_EVENT] = EventType.USAGE_EVENT
+    job_id: str
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
