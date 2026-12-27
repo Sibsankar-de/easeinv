@@ -11,7 +11,7 @@ This document tracks changes, updates, and milestones made to the **Easeinv Stor
    - Update this changelog **ONLY** when the user explicitly prompts or requests an update to `changelog.md`. Otherwise, do not touch it.
 2. **Mandatory Timestamps**:
    - Every entry in this changelog **MUST** be recorded with a precise timestamp (`YYYY-MM-DD HH:mm:ss [Timezone]` or ISO 8601).
-   - Unlike `architecture.md` (which is maintained strictly without timestamps), `changelog.md` requires strict chronological timestamps for all logged changes.
+   - Entries are kept in strict chronological order.
 
 ---
 
