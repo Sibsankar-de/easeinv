@@ -80,6 +80,13 @@ export const webBuilderEventSchema = z.discriminatedUnion("event_type", [
   }),
   z.object({
     ...eventBase,
+    event_type: z.literal("usage_event"),
+    input_tokens: z.int().nonnegative(),
+    output_tokens: z.int().nonnegative(),
+    total_tokens: z.int().nonnegative(),
+  }),
+  z.object({
+    ...eventBase,
     event_type: z.literal("end_event"),
     status: z.enum(["pending", "running", "completed", "failed"]),
     message: z.string(),

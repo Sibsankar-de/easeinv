@@ -29,6 +29,7 @@ CREATE TABLE "web_builder_sessions" (
     "id" UUID NOT NULL,
     "storeId" UUID NOT NULL,
     "activeJobId" UUID,
+    "contextLength" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -48,6 +49,9 @@ CREATE TABLE "web_builder_messages" (
     "tasks" JSONB NOT NULL DEFAULT '[]',
     "error" TEXT,
     "lastEventAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "inputTokens" INTEGER NOT NULL DEFAULT 0,
+    "outputTokens" INTEGER NOT NULL DEFAULT 0,
+    "totalTokens" INTEGER NOT NULL DEFAULT 0,
     "questionnaireId" TEXT,
     "questions" JSONB,
     "questionsExpiresAt" TIMESTAMP(3),

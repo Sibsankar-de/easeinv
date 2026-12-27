@@ -32,6 +32,7 @@ export interface WebBuilderMessageDto {
   jobType: WebBuilderJobType | null;
   stage: string | null;
   tasks: WebBuilderTask[];
+  totalTokens: number;
   questionnaire: {
     id: string;
     questions: WebBuilderQuestion[];
@@ -50,6 +51,7 @@ export interface WebBuilderMessagePageDto {
 
 export interface WebBuilderStateDto extends WebBuilderMessagePageDto {
   isInitialized: boolean;
+  contextLength: number;
 }
 
 export interface WebBuilderJobDto {
@@ -69,6 +71,7 @@ export const toWebBuilderMessageDto = (
   jobType: message.jobType,
   stage: message.stage,
   tasks: message.tasks as unknown as WebBuilderTask[],
+  totalTokens: message.totalTokens,
   questionnaire: message.questionnaireId
     ? {
         id: message.questionnaireId,

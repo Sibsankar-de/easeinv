@@ -62,9 +62,9 @@ export const env = {
   WEB_BUILDER_JOB_QUEUE:
     process.env.WEB_BUILDER_JOB_QUEUE || "web_builder_job_queue",
   WEB_BUILDER_EVENT_QUEUE:
-    process.env.WEB_BUILDER_EVENT_QUEUE || "event-stream-queue",
+    process.env.WEB_BUILDER_EVENT_QUEUE || "event_stream_queue",
   WEB_BUILDER_USER_EVENT_QUEUE:
-    process.env.WEB_BUILDER_USER_EVENT_QUEUE || "user-event-queue",
+    process.env.WEB_BUILDER_USER_EVENT_QUEUE || "user_event_queue",
 
   EMAIL_VERIFICATION_TOKEN_EXPIRY: 10, // in hours
   PASSWORD_RESET_TOKEN_EXPIRY: 1, // in hours

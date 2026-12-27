@@ -47,7 +47,10 @@ export const emitWebBuilderMessages = async (
   const [store, members] = await Promise.all([
     prisma.store.findUnique({
       where: { id: storeId },
-      select: { isWebStoreInitialized: true },
+      select: {
+        isWebStoreInitialized: true,
+        webBuilderSession: { select: { contextLength: true } },
+      },
     }),
     prisma.storeUser.findMany({
       where: { storeId, role: { in: ManagerLevelRoles } },
@@ -59,6 +62,7 @@ export const emitWebBuilderMessages = async (
   const payload = {
     storeId,
     isInitialized: store.isWebStoreInitialized,
+    contextLength: store.webBuilderSession?.contextLength ?? 0,
     messages: messages.map(toWebBuilderMessageDto),
   };
   members.forEach(({ userId }) =>
@@ -267,12 +271,19 @@ export const getWebBuilderState = async (
   const [store, page] = await Promise.all([
     prisma.store.findUniqueOrThrow({
       where: { id: storeId },
-      select: { isWebStoreInitialized: true },
+      select: {
+        isWebStoreInitialized: true,
+        webBuilderSession: { select: { contextLength: true } },
+      },
     }),
     getWebBuilderMessages(storeId),
   ]);
 
-  return { isInitialized: store.isWebStoreInitialized, ...page };
+  return {
+    isInitialized: store.isWebStoreInitialized,
+    contextLength: store.webBuilderSession?.contextLength ?? 0,
+    ...page,
+  };
 };
 
 const assertAnswersMatch = (

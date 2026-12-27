@@ -21,8 +21,9 @@ const log = createModuleLogger(import.meta.url);
 
 type ProgressEvent = Exclude<
   WebBuilderEvent,
-  { event_type: "end_event" | "error_event" }
+  { event_type: "usage_event" | "end_event" | "error_event" }
 >;
+type UsageEvent = Extract<WebBuilderEvent, { event_type: "usage_event" }>;
 type MessageUpdate = Prisma.WebBuilderMessageUpdateManyMutationInput;
 
 /** Maps an event to the message fields it changes; empty when nothing visible changed. */
@@ -137,10 +138,40 @@ const continueWithDevelopJob = async (
   );
 };
 
+/** Adds one LLM call to the message and session totals, even if the job already ended. */
+const recordTokenUsage = async (event: UsageEvent): Promise<void> => {
+  const message = await prisma.webBuilderMessage.findUnique({
+    where: { jobId: event.job_id },
+    select: { id: true, sessionId: true },
+  });
+  if (!message) return;
+
+  await prisma.$transaction([
+    prisma.webBuilderMessage.update({
+      where: { id: message.id },
+      data: {
+        inputTokens: { increment: event.input_tokens },
+        outputTokens: { increment: event.output_tokens },
+        totalTokens: { increment: event.total_tokens },
+        lastEventAt: new Date(),
+      },
+    }),
+    prisma.webBuilderSession.update({
+      where: { id: message.sessionId },
+      data: { contextLength: { increment: event.total_tokens } },
+    }),
+  ]);
+};
+
 export const handleWebBuilderEvent = async (
   event: WebBuilderEvent,
 ): Promise<void> => {
   const jobId = event.job_id;
+
+  if (event.event_type === "usage_event") {
+    await recordTokenUsage(event);
+    return;
+  }
 
   // Covers single tool failures and attempts that will be retried; only a failed
   // end_event is final.

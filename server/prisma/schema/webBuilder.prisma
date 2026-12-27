@@ -33,12 +33,14 @@ model WebStore {
 }
 
 model WebBuilderSession {
-  id          String   @id @default(uuid()) @db.Uuid
-  storeId     String   @unique @db.Uuid
+  id            String   @id @default(uuid()) @db.Uuid
+  storeId       String   @unique @db.Uuid
   /// Job lock: set while a job is unfinished, claimed with a conditional update.
-  activeJobId String?  @unique @db.Uuid
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  activeJobId   String?  @unique @db.Uuid
+  /// Running total of the tokens used by the whole chat.
+  contextLength Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relations
   store    Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -61,6 +63,11 @@ model WebBuilderMessage {
   tasks       Json               @default("[]")
   error       String?
   lastEventAt DateTime           @default(now())
+
+  // Summed over every LLM call of the job
+  inputTokens  Int @default(0)
+  outputTokens Int @default(0)
+  totalTokens  Int @default(0)
 
   questionnaireId    String?
   questions          Json?
