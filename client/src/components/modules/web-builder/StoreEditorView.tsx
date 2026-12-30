@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStoreNavigation } from "@/hooks/store-navigation";
 import { useWebBuilder } from "@/hooks/use-web-builder";
 import { EditorWorkspace } from "./editor/EditorWorkspace";
+import { StorePreview } from "./editor/StorePreview";
 import { LoadState } from "./shared/LoadState";
 
 export function StoreEditorView() {
@@ -14,10 +15,13 @@ export function StoreEditorView() {
     messages,
     activeMessage,
     contextLength,
+    preview,
     olderMessages,
     refresh,
     sendPrompt,
     submitAnswers,
+    showPreview,
+    stopPreview,
   } = useWebBuilder();
   const { basePath } = useStoreNavigation();
   const router = useRouter();
@@ -34,6 +38,13 @@ export function StoreEditorView() {
       messages={messages}
       activeMessage={activeMessage}
       contextLength={contextLength}
+      preview={
+        <StorePreview
+          preview={preview}
+          onShow={showPreview}
+          onStop={stopPreview}
+        />
+      }
       olderMessages={olderMessages}
       onSend={sendPrompt}
       onSubmitAnswers={submitAnswers}

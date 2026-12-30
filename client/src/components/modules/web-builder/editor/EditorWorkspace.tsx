@@ -1,21 +1,23 @@
 "use client";
 
+import { ReactNode } from "react";
 import { MessageCircleQuestion } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import {
   WebBuilderAnswerDto,
   WebBuilderMessageDto,
+  WebBuilderMessageStatus,
 } from "@/types/dto/webBuilderDto";
 import { EditorPanels } from "./EditorPanels";
 import { MessageThread, type OlderMessages } from "./MessageThread";
 import { PromptComposer } from "./PromptComposer";
 import { QuestionDock } from "./QuestionDock";
-import { StorePreview } from "./StorePreview";
 
 export function EditorWorkspace({
   messages,
   activeMessage,
   contextLength,
+  preview,
   olderMessages,
   onSend,
   onSubmitAnswers,
@@ -23,6 +25,7 @@ export function EditorWorkspace({
   messages: WebBuilderMessageDto[];
   activeMessage?: WebBuilderMessageDto;
   contextLength: number;
+  preview: ReactNode;
   olderMessages: OlderMessages;
   onSend: (prompt: string) => Promise<boolean>;
   onSubmitAnswers: (
@@ -32,7 +35,7 @@ export function EditorWorkspace({
   ) => Promise<void>;
 }) {
   const { status, jobId, questionnaire } = activeMessage ?? {};
-  const isWaitingForAnswer = status === "WAITING_FOR_ANSWER";
+  const isWaitingForAnswer = status === WebBuilderMessageStatus.WAITING_FOR_ANSWER;
 
   const renderDock = () => {
     if (isWaitingForAnswer && jobId && questionnaire) {
@@ -59,7 +62,7 @@ export function EditorWorkspace({
     <div className="flex h-full flex-col">
       <h1 className="sr-only">Store editor</h1>
       <EditorPanels
-        preview={<StorePreview />}
+        preview={preview}
         chat={
           <div className="flex h-full flex-col bg-card">
             {isWaitingForAnswer && (

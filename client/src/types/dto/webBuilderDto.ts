@@ -1,14 +1,39 @@
-export type WebBuilderMessageStatus =
-  | "PENDING"
-  | "RUNNING"
-  | "WAITING_FOR_ANSWER"
-  | "COMPLETED"
-  | "FAILED";
+export enum WebBuilderMessageStatus {
+  PENDING = "PENDING",
+  RUNNING = "RUNNING",
+  WAITING_FOR_ANSWER = "WAITING_FOR_ANSWER",
+  COMPLETED = "COMPLETED",
+  FAILED = "FAILED",
+}
+
+export enum WebBuilderMessageRole {
+  USER = "USER",
+  AGENT = "AGENT",
+}
+
+export enum WebBuilderJobType {
+  WEB_BUILDER_STORE_INIT = "WEB_BUILDER_STORE_INIT",
+  WEB_BUILDER_STORE_DEVELOP = "WEB_BUILDER_STORE_DEVELOP",
+}
+
+export enum WebBuilderTaskState {
+  PENDING = "pending",
+  RUNNING = "running",
+  COMPLETED = "completed",
+  FAILED = "failed",
+}
+
+export enum WebStorePreviewStatus {
+  STOPPED = "STOPPED",
+  STARTING = "STARTING",
+  RUNNING = "RUNNING",
+  FAILED = "FAILED",
+}
 
 export type WebBuilderTaskDto = {
   id: string;
   name: string;
-  state: "pending" | "running" | "completed" | "failed";
+  state: WebBuilderTaskState;
 };
 
 export type WebBuilderQuestionDto = {
@@ -31,17 +56,28 @@ export type WebBuilderQuestionnaireDto = {
 
 export type WebBuilderMessageDto = {
   id: string;
-  role: "USER" | "AGENT";
+  role: WebBuilderMessageRole;
   content: string;
   status: WebBuilderMessageStatus;
   jobId: string | null;
-  jobType: "WEB_BUILDER_STORE_INIT" | "WEB_BUILDER_STORE_DEVELOP" | null;
+  jobType: WebBuilderJobType | null;
   stage: string | null;
   tasks: WebBuilderTaskDto[];
   totalTokens: number;
   questionnaire: WebBuilderQuestionnaireDto | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type WebStorePreviewDto = {
+  status: WebStorePreviewStatus;
+  url: string | null;
+  updatedAt: string;
+};
+
+export type WebStorePreviewEvent = {
+  storeId: string;
+  preview: WebStorePreviewDto;
 };
 
 export type WebBuilderMessagesEvent = {

@@ -14,7 +14,10 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { WebBuilderMessageDto } from "@/types/dto/webBuilderDto";
+import {
+  WebBuilderMessageDto,
+  WebBuilderMessageStatus,
+} from "@/types/dto/webBuilderDto";
 import { formatDuration, formatTokens } from "../shared/format";
 import type { StoreRequest } from "../shared/requests";
 import { RunTimeline } from "./RunTimeline";
@@ -84,7 +87,9 @@ export function RequestTurn({
   const { run } = request;
 
   const renderResult = () => {
-    if (run.status === "FAILED") return <FailedNotice onRetry={onRetry} />;
+    if (run.status === WebBuilderMessageStatus.FAILED) {
+      return <FailedNotice onRetry={onRetry} />;
+    }
     return (
       <Bubble variant="ghost">
         <BubbleContent>
@@ -93,7 +98,9 @@ export function RequestTurn({
       </Bubble>
     );
   };
-  const isFinished = run.status === "COMPLETED" || run.status === "FAILED";
+  const isFinished =
+    run.status === WebBuilderMessageStatus.COMPLETED ||
+    run.status === WebBuilderMessageStatus.FAILED;
 
   return (
     <MessageGroup className="gap-5">
