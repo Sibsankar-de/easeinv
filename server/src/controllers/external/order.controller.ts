@@ -4,6 +4,10 @@ import { ApiResponse } from "../../utils/apiResponseHandler";
 import { StatusCodes } from "http-status-codes";
 import * as orderService from "../../services/order.service";
 import * as shippingService from "../../services/shipping.service";
+import {
+  toExternalOrderDto,
+  toExternalOrderSummaryDto,
+} from "../../dto/external.dto";
 import { validateBody } from "../../utils/validate.utils";
 import {
   orderCreateSchema,
@@ -32,7 +36,7 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
     .json(
       new ApiResponse(
         StatusCodes.CREATED,
-        newOrder,
+        toExternalOrderDto(newOrder),
         "Order created successfully.",
       ),
     );
@@ -48,7 +52,11 @@ export const getOrderById = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(
-        new ApiResponse(StatusCodes.OK, order, "Order fetched successfully."),
+        new ApiResponse(
+          StatusCodes.OK,
+          toExternalOrderDto(order),
+          "Order fetched successfully.",
+        ),
       );
   },
 );
@@ -56,7 +64,7 @@ export const getOrderById = asyncHandler(
 export const searchOrders = asyncHandler(
   async (req: Request, res: Response) => {
     const storeId = req.store!.id;
-    const queryParams = orderQuerySchema.parse(req.query);
+    const queryParams = validateBody(orderQuerySchema, req.query);
 
     const result = await orderService.searchOrders({
       ...queryParams,
@@ -66,7 +74,11 @@ export const searchOrders = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(
-        new ApiResponse(StatusCodes.OK, result, "Orders fetched successfully."),
+        new ApiResponse(
+          StatusCodes.OK,
+          { ...result, docs: result.docs.map(toExternalOrderSummaryDto) },
+          "Orders fetched successfully.",
+        ),
       );
   },
 );

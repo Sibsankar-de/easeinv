@@ -5,6 +5,10 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
 
+from src.services.command_execution import (
+    CommandExecutionError,
+    CommandExecutionManager,
+)
 from src.settings import settings
 from src.tools.base import ToolCallResult
 from src.utils.logger import get_logger
@@ -38,7 +42,12 @@ class GitTool:
     name: str = "git"
     description: str = TOOL_DESCRIPTIONS["description"]
 
-    def __init__(self) -> None:
+    def __init__(self, command_manager: CommandExecutionManager | None = None) -> None:
+        """
+        Pass a command_manager for repositories that agents can write to. Git runs hooks
+        and commands from the repository itself, so those must not execute on the host.
+        """
+        self._command_manager = command_manager
         self._actions: dict[str, GitActionHandler] = {}
         self.register_action("status", self.status)
         self.register_action("diff", self.diff)
@@ -171,6 +180,15 @@ class GitTool:
     async def run(
         self, repo_dir: str | Path, args: Sequence[str]
     ) -> tuple[int, str, str]:
+        if self._command_manager is not None:
+            try:
+                result = await self._command_manager.execute(
+                    ["git", *args], cwd=Path(repo_dir)
+                )
+            except CommandExecutionError as error:
+                return 1, "", str(error)
+            return result.exit_code, result.stdout, result.stderr.strip()
+
         try:
             process = await asyncio.create_subprocess_exec(
                 "git",

@@ -3,7 +3,9 @@ from botocore.client import BaseClient
 from src.agent_manager.event_streamer import EventStreamer
 from src.agent_manager.manager import AgentManager
 from src.config.s3 import get_s3_client
+from src.mcp.registry import get_agent_tools
 from src.schemas.job import Job
+from src.services.command_execution import CommandExecutionManager
 from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings, settings
 from src.utils.logger import get_logger
@@ -15,6 +17,7 @@ logger = get_logger(__name__)
 class StoreDevelopWorker(BaseJobWorker):
     def __init__(
         self,
+        command_executor: CommandExecutionManager,
         s3_client: BaseClient | None = None,
         app_settings: Settings = settings,
         event_streamer: EventStreamer | None = None,
@@ -23,6 +26,8 @@ class StoreDevelopWorker(BaseJobWorker):
         client = s3_client if s3_client is not None else get_s3_client()
         self._agent_manager = AgentManager(
             s3_client=client,
+            command_executor=command_executor,
+            tools=get_agent_tools(),
             app_settings=app_settings,
             event_streamer=event_streamer,
             user_interaction_manager=user_interaction_manager,

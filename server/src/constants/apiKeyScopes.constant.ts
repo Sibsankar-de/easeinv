@@ -1,5 +1,10 @@
 import { ApiKeyScope } from "../enums/apiKey.enum";
 
+export const STORE_READ_SCOPES: ApiKeyScope[] = [
+  ApiKeyScope.ADMIN,
+  ApiKeyScope.STORE_READ,
+];
+
 export const INVENTORY_READ_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.ADMIN,
   ApiKeyScope.PRODUCT_READ,
@@ -22,6 +27,13 @@ export const CUSTOMER_AUTH_SCOPES: ApiKeyScope[] = [
 
 export const ORDER_READ_SCOPES: ApiKeyScope[] = [
   ApiKeyScope.ADMIN,
+  ApiKeyScope.ORDER_READ,
+];
+
+/** Includes order:read because keys created before shipping:read rely on it. */
+export const SHIPPING_READ_SCOPES: ApiKeyScope[] = [
+  ApiKeyScope.ADMIN,
+  ApiKeyScope.SHIPPING_READ,
   ApiKeyScope.ORDER_READ,
 ];
 

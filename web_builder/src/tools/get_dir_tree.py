@@ -22,7 +22,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "show_hidden": "Set True to include hidden files and directories (-a). Keep False by default.",
         "dirs_only": "Set True to list only directories and omit files (-d).",
         "exclude_patterns": "Folder or file patterns to exclude via -I (e.g. ['node_modules', '.git', 'dist']).",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

@@ -9,7 +9,6 @@ import {
 import {
   OrderCreateDto,
   OrderBillItemDto,
-  OrderInvoiceDataDto,
   UpdateOrderStatusDto,
   OrderQueryDto,
   VerifyCouponDto,
@@ -41,7 +40,8 @@ import {
   StoreSettings,
 } from "@prisma/client";
 import { InvoiceCreateUpdateDto } from "../schemas/invoice.schema";
-import { PricePerQuantityType } from "../types/productTypes";
+import { PricePerQuantityDto, UnitGroupDto } from "../schemas/product.schema";
+import { calculatePrice } from "../utils/price-calculator";
 import {
   CalculatedInvoice,
   CalculatedInvoiceItem,
@@ -256,74 +256,81 @@ export interface ResolvedOrderBillItem {
   netQuantity: number;
   totalPrice: number;
   stockUnit: string;
-  pricePerQuantity?: PricePerQuantityType;
+  unitMultiplier: number;
+  pricePerQuantity?: PricePerQuantityDto;
   couponCode?: string;
   couponDiscount?: number;
 }
+
+/** How many base units one `unit` of the product holds. */
+const resolveUnitMultiplier = (product: Product, unit: string): number => {
+  if (unit === product.stockUnit) return 1;
+
+  const unitGroup = (product.unitGroups as UnitGroupDto[]).find(
+    (group) => group.unit === unit,
+  );
+  if (unitGroup && unitGroup.multiplier > 0) return unitGroup.multiplier;
+
+  throw new ApiError(
+    StatusCodes.BAD_REQUEST,
+    `Product "${product.name}" is not sold in unit "${unit}".`,
+  );
+};
+
+const calculateProductPrice = (
+  product: Product,
+  netQuantity: number,
+  stockUnit: string,
+  unitMultiplier: number,
+): Pick<ResolvedOrderBillItem, "totalPrice" | "pricePerQuantity"> => {
+  const { price, chosenTier } = calculatePrice(
+    netQuantity,
+    product.pricePerQuantity as PricePerQuantityDto[],
+    {
+      baseUnit: product.stockUnit,
+      selectedUnit: stockUnit,
+      unitGroups: product.unitGroups as UnitGroupDto[],
+    },
+  );
+  if (chosenTier) return { totalPrice: price, pricePerQuantity: chosenTier };
+
+  if (!product.mrp) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      `Product "${product.name}" has no selling price.`,
+    );
+  }
+  return {
+    totalPrice: Number((product.mrp * netQuantity * unitMultiplier).toFixed(2)),
+  };
+};
 
 export const calculateOrderBillItem = (
   item: OrderBillItemDto,
   product: ProductWithVariants,
 ): ResolvedOrderBillItem => {
   const matchedVariant = resolveMatchingVariant(item, product);
+  const { productId, netQuantity } = item;
+  const stockUnit = item.stockUnit || product.stockUnit;
+  const unitMultiplier = resolveUnitMultiplier(product, stockUnit);
+  const baseItem = { productId, netQuantity, stockUnit, unitMultiplier };
 
   if (matchedVariant) {
-    const totalPrice = Number(
-      (matchedVariant.price * item.netQuantity).toFixed(2),
-    );
     return {
-      productId: item.productId,
+      ...baseItem,
       variantId: matchedVariant.id,
       variantTitle: matchedVariant.title,
       variantOptions:
         (matchedVariant.options as Record<string, string>) ?? undefined,
-      netQuantity: item.netQuantity,
-      totalPrice,
-      stockUnit: item.stockUnit || product.stockUnit,
+      totalPrice: Number(
+        (matchedVariant.price * netQuantity * unitMultiplier).toFixed(2),
+      ),
     };
   }
 
-  let unitPrice = product.buyingPricePerQuantity;
-  let stockUnit = item.stockUnit || product.stockUnit;
-  let resolvedPricePerQuantity = item.pricePerQuantity;
-
-  if (item.pricePerQuantity) {
-    unitPrice =
-      item.pricePerQuantity.quantity > 0
-        ? item.pricePerQuantity.price / item.pricePerQuantity.quantity
-        : item.pricePerQuantity.price;
-    stockUnit =
-      item.stockUnit || item.pricePerQuantity.unit || product.stockUnit;
-  } else {
-    const productTiers = (
-      Array.isArray(product.pricePerQuantity) ? product.pricePerQuantity : []
-    ) as PricePerQuantityType[];
-
-    const matchingTier = item.stockUnit
-      ? productTiers.find((t) => t.unit === item.stockUnit)
-      : productTiers[0];
-
-    if (matchingTier) {
-      unitPrice =
-        matchingTier.quantity > 0
-          ? matchingTier.price / matchingTier.quantity
-          : matchingTier.price;
-      stockUnit = item.stockUnit || matchingTier.unit || product.stockUnit;
-      resolvedPricePerQuantity = matchingTier;
-    } else if (product.mrp && product.mrp > 0) {
-      unitPrice = product.mrp;
-      stockUnit = item.stockUnit || product.stockUnit;
-    }
-  }
-
-  const totalPrice = Number((unitPrice * item.netQuantity).toFixed(2));
-
   return {
-    productId: item.productId,
-    netQuantity: item.netQuantity,
-    totalPrice,
-    stockUnit,
-    pricePerQuantity: resolvedPricePerQuantity,
+    ...baseItem,
+    ...calculateProductPrice(product, netQuantity, stockUnit, unitMultiplier),
   };
 };
 
@@ -416,7 +423,6 @@ const applyFixedCoupon = (
 export interface CalculateOrderParams {
   orderBillItems: OrderBillItemDto[];
   products: ProductWithVariants[];
-  invoiceData: OrderInvoiceDataDto;
   storeSettings?: StoreSettings | null;
   coupon?: Coupon | null;
   applicableProductIds?: string[];
@@ -433,7 +439,6 @@ export const calculateOrder = (
   const {
     orderBillItems,
     products,
-    invoiceData,
     storeSettings,
     coupon,
     applicableProductIds = [],
@@ -446,7 +451,7 @@ export const calculateOrder = (
   );
 
   let finalBillItems = initialBillItems;
-  let invoiceDiscountPercent = invoiceData.discountPercent ?? 0;
+  let invoiceDiscountPercent = 0;
   let invoiceDiscountAmount = 0;
   let taxableBase = initialSubTotal;
 
@@ -484,11 +489,6 @@ export const calculateOrder = (
       // For FIXED: item prices unchanged - tax base is subtotal minus the fixed deduction
       taxableBase = initialSubTotal - invoiceDiscountAmount;
     }
-  } else if (invoiceDiscountPercent > 0) {
-    invoiceDiscountAmount = Number(
-      ((invoiceDiscountPercent * initialSubTotal) / 100).toFixed(2),
-    );
-    taxableBase = initialSubTotal - invoiceDiscountAmount;
   }
 
   const billItems: CalculatedInvoiceItem[] = finalBillItems.map((item) => {
@@ -496,7 +496,7 @@ export const calculateOrder = (
     const totalProfit = Number(
       (
         item.totalPrice -
-        product.buyingPricePerQuantity * item.netQuantity
+        product.buyingPricePerQuantity * item.netQuantity * item.unitMultiplier
       ).toFixed(2),
     );
 
@@ -522,19 +522,13 @@ export const calculateOrder = (
     billItems.reduce((sum, item) => sum + item.totalProfit, 0).toFixed(2),
   );
 
-  const taxRate =
-    invoiceData.taxRate !== undefined
-      ? invoiceData.taxRate
-      : (storeSettings?.defaultTaxRate ?? 0);
+  const taxRate = storeSettings?.defaultTaxRate ?? 0;
 
   const taxAmount = Number(((taxRate * taxableBase) / 100).toFixed(2));
 
   const total = Number((taxableBase + taxAmount).toFixed(2));
   const roundupTotal = false;
 
-  const paidAmount =
-    invoiceData.paidAmount !== undefined ? invoiceData.paidAmount : total;
-  const dueAmount = Number(Math.max(0, total - paidAmount).toFixed(2));
   const totalProfit = Number(
     (subTotalProfit - invoiceDiscountAmount).toFixed(2),
   );
@@ -546,8 +540,8 @@ export const calculateOrder = (
     taxAmount,
     taxRate,
     total,
-    paidAmount,
-    dueAmount,
+    paidAmount: 0,
+    dueAmount: total,
     totalProfit,
     roundupTotal,
     billItems,
@@ -562,7 +556,6 @@ export const calculateOrder = (
 export const calculateOrderTotal = (
   orderBillItems: OrderBillItemDto[],
   products: ProductWithVariants[],
-  invoiceData: OrderInvoiceDataDto,
   storeSettings?: StoreSettings | null,
 ): number => {
   const billItems = calculateOrderBillItems(orderBillItems, products);
@@ -570,19 +563,10 @@ export const calculateOrderTotal = (
     billItems.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2),
   );
 
-  const discountPercent = invoiceData.discountPercent ?? 0;
-  const discountAmount = Number(
-    ((discountPercent * subTotal) / 100).toFixed(2),
-  );
-  const taxableBase = subTotal - discountAmount;
+  const taxRate = storeSettings?.defaultTaxRate ?? 0;
 
-  const taxRate =
-    invoiceData.taxRate !== undefined
-      ? invoiceData.taxRate
-      : (storeSettings?.defaultTaxRate ?? 0);
-
-  const taxAmount = Number(((taxRate * taxableBase) / 100).toFixed(2));
-  return Number((taxableBase + taxAmount).toFixed(2));
+  const taxAmount = Number(((taxRate * subTotal) / 100).toFixed(2));
+  return Number((subTotal + taxAmount).toFixed(2));
 };
 
 const loadOrderProducts = async (
@@ -707,7 +691,6 @@ export const createOrder = async (
       const initialTotal = calculateOrderTotal(
         orderData.invoiceData.billItems,
         products,
-        orderData.invoiceData,
         storeSettings,
       );
 
@@ -730,7 +713,6 @@ export const createOrder = async (
     const { calculations, billItems } = calculateOrder({
       orderBillItems: orderData.invoiceData.billItems,
       products,
-      invoiceData: orderData.invoiceData,
       storeSettings,
       coupon: appliedCoupon,
       applicableProductIds,

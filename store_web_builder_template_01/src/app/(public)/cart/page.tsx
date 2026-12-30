@@ -235,7 +235,7 @@ export default function CartPage() {
 
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground text-center pt-2">
                   <ShieldCheck className="size-3.5 text-emerald-600" />
-                  <span>[STORE_NAME] Verified 256-bit Encrypted Checkout</span>
+                  <span>256-bit Encrypted Checkout</span>
                 </div>
               </CardFooter>
             </Card>

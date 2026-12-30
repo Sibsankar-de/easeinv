@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     SERVER_HOST: str = "127.0.0.1"
     SERVER_PORT: int = 5000
 
-    S3_ENDPOINT_URL: str = "http://localhost:8333"
+    S3_ENDPOINT_URL: str = "http://localhost:8334"
     S3_ACCESS_KEY_ID: str = "admin"
     S3_SECRET_ACCESS_KEY: str = "secret"
     S3_REGION_NAME: str = "us-east-1"
@@ -45,8 +45,8 @@ class Settings(BaseSettings):
         return f"amqp://{user}:{password}@{self.RABBITMQ_HOST}:{self.RABBITMQ_PORT}"
 
     WEB_BUILDER_JOB_QUEUE: str = "web_builder_job_queue"
-    EVENT_STREAM_QUEUE: str = "event-stream-queue"
-    USER_EVENT_QUEUE: str = "user-event-queue"
+    EVENT_STREAM_QUEUE: str = "event_stream_queue"
+    USER_EVENT_QUEUE: str = "user_event_queue"
     RABBITMQ_RETRY_DELAY_MS: int = 5000
     PLANNER_QUESTION_TIMEOUT_SECONDS: float = 43200.0
 

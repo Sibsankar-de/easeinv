@@ -14,7 +14,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     "params": {
         "code": "Inline Python code string to execute.",
         "cli_args": "Optional list of command-line arguments passed to the Python process.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

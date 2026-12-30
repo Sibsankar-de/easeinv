@@ -7,7 +7,9 @@ from src.utils.store import normalize_store_id, resolve_repo_dir
 
 logger = get_logger(__name__)
 
-_GUIDELINES_PATH = Path(__file__).parent.parent / "prompt" / "agent-guidelines.md"
+_PROMPT_DIR = Path(__file__).parent.parent / "prompt"
+_GUIDELINES_PATH = _PROMPT_DIR / "agent-guidelines.md"
+_STORE_ARCHITECTURE_PATH = _PROMPT_DIR / "store-architecture.md"
 
 
 class ContextBuildError(Exception):
@@ -15,7 +17,7 @@ class ContextBuildError(Exception):
 
 
 class ContextBuilder:
-    _REQUIRED_FILES = ("design.md", "changelog.md", "architecture.md")
+    _REQUIRED_FILES = ("design.md", "changelog.md")
 
     def __init__(self, app_settings: Settings = settings) -> None:
         self._settings = app_settings
@@ -25,7 +27,9 @@ class ContextBuilder:
 
         design = self._read_file(repo_dir / "design.md", "design.md", store_id)
         changelog = self._read_file(repo_dir / "changelog.md", "changelog.md", store_id)
-        architecture = self._read_file(repo_dir / "architecture.md", "architecture.md", store_id)
+        architecture = self._read_file(
+            _STORE_ARCHITECTURE_PATH, "store-architecture.md", store_id
+        )
         agent_guidelines = self._read_file(_GUIDELINES_PATH, "agent-guidelines.md", store_id)
 
         logger.info(f"StoreContext built for store {store_id}")

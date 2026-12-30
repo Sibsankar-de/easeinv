@@ -6,6 +6,7 @@ import {
   Layers,
   Package,
   ShoppingBag,
+  Store,
   Tag,
   Users,
   type LucideIcon,
@@ -25,6 +26,7 @@ import { MethodBadge } from "./MethodBadge";
 import { cn } from "@/utils/cn";
 
 const collectionIcons: Record<ApiCollection, LucideIcon> = {
+  store: Store,
   products: Package,
   categories: Tag,
   collections: Layers,

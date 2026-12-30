@@ -10,7 +10,9 @@ You are responsible for verifying the code and configuration changes produced by
 2. **Test & Change Verification**:
    - Utilize available tools (such as running tests, reading modified files, or checking syntax/types) when needed to verify that the modified files are correct, consistent with the changelog and worker statements, and free of regressions.
    - Do not increase unnecessary tool-calling iterations; conclude as soon as verification is complete.
-3. **Output Format**:
+3. **Architecture Compliance (STRICT)**:
+   - Check every modified file against the Architecture Guide below. Report each violation in `issues`, naming the file and the rule, and set `passed` to `false`.
+4. **Output Format**:
    - Conclude with a structured `VerificationResult` containing:
      - `passed`: `true` if all verified changes and tests pass with no issues, `false` otherwise.
      - `issues`: A list of concrete issues found (empty list `[]` if `passed` is `true`).
@@ -20,6 +22,9 @@ You are responsible for verifying the code and configuration changes produced by
 
 ### Changelog
 {changelog}
+
+### Architecture Guide (STRICT)
+{architecture}
 
 ### Agent Guidelines
 {agent_guidelines}

@@ -8,6 +8,7 @@ from src.agent_manager.schemas import (
     NodeOutput,
     StoreContext,
     WorkflowNode,
+    build_node_output_schema,
 )
 from src.agent_manager.tracking import (
     get_current_run_tracker,
@@ -69,7 +70,9 @@ class AgentWorker:
             result = await self.llm.invoke_loop(
                 messages=messages,
                 tools=self.tools,
-                output_schema=NodeOutput,
+                output_schema=build_node_output_schema(
+                    self.node.output_context_keys
+                ),
                 store_id=self.context.store_id,
             )
 
@@ -127,7 +130,7 @@ class AgentWorker:
 
     def _extract_outputs(self, result: Any) -> dict[str, Any]:
         if isinstance(result, NodeOutput):
-            outputs = dict(result.outputs)
+            outputs = result.model_dump()["outputs"]
         elif isinstance(result, dict):
             outputs = dict(result)
         else:

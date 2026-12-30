@@ -1,9 +1,18 @@
 import asyncio
+import json
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, TypeVar
 from uuid import uuid4
 
-from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
+from langchain_core.callbacks import AsyncCallbackHandler
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    ToolCall,
+    ToolMessage,
+)
+from langchain_core.outputs import ChatGeneration, LLMResult
 from langchain_core.tools import BaseTool as LCBaseTool, StructuredTool
 from langchain_openrouter import ChatOpenRouter
 
@@ -23,10 +32,9 @@ from src.agent_manager.tracking import (
 if TYPE_CHECKING:
     from src.agent_manager.tracking import RunTracker
 from src.settings import Settings, settings
-from src.tools.base import BaseTool
+from src.tools.base import BaseTool, ToolCallResult
 from src.tools.command_base import reset_current_store_id, set_current_store_id
 from src.utils.logger import get_logger
-from src.utils.parser import parse_output_schema
 
 logger = get_logger(__name__)
 
@@ -70,6 +78,33 @@ async def _execute_tool(tool: LCBaseTool | BaseTool | Any, args: dict[str, Any])
     raise ValueError(f"Cannot execute tool: {type(tool)}")
 
 
+def _to_result_text(result: Any) -> str:
+    value = result.result if isinstance(result, ToolCallResult) else result
+    if isinstance(value, dict | list):
+        return json.dumps(value, ensure_ascii=False, default=str)
+    return str(value)
+
+
+class TokenUsageCallback(AsyncCallbackHandler):
+    """Reads usage from the raw response, which structured output calls do not return."""
+
+    async def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
+        tracker = get_current_run_tracker()
+        if tracker is None:
+            return
+        for generations in response.generations:
+            for generation in generations:
+                if not isinstance(generation, ChatGeneration):
+                    continue
+                usage = getattr(generation.message, "usage_metadata", None)
+                if usage:
+                    await tracker.emit_usage_event(
+                        input_tokens=usage["input_tokens"],
+                        output_tokens=usage["output_tokens"],
+                        total_tokens=usage["total_tokens"],
+                    )
+
+
 class OpenRouterLLM:
     def __init__(self, app_settings: Settings = settings) -> None:
         self._settings = app_settings
@@ -79,14 +114,23 @@ class OpenRouterLLM:
         return ChatOpenRouter(
             model=self._settings.OPENROUTER_MODEL,
             openrouter_api_key=self._settings.OPENROUTER_API_KEY,
+            callbacks=[TokenUsageCallback()],
         )
+
+    async def _generate_structured(
+        self, messages: list[BaseMessage], output_schema: type[T]
+    ) -> T:
+        model = self.get_chat_model().with_structured_output(
+            output_schema, method="json_schema", strict=True
+        )
+        return await model.ainvoke(messages)
 
     async def invoke_loop(
         self,
         messages: list[BaseMessage],
         tools: Sequence[Any] | None = None,
         output_schema: type[T] | None = None,
-        max_iterations: int = 10,
+        max_iterations: int = 40,
         store_id: str | None = None,
     ) -> T | AIMessage | str:
         agent_run_id = str(uuid4())
@@ -149,10 +193,7 @@ class OpenRouterLLM:
     ) -> T | AIMessage | str:
         if not tools:
             if output_schema is not None:
-                model = self.get_chat_model().with_structured_output(
-                    output_schema, method="json_schema"
-                )
-                return await model.ainvoke(messages)
+                return await self._generate_structured(messages, output_schema)
             chat_model = self.get_chat_model()
             return await chat_model.ainvoke(messages)
 
@@ -180,22 +221,16 @@ class OpenRouterLLM:
                             ToolMessage(content=out_str, tool_call_id=tool_id)
                         )
                 else:
-                    if output_schema is not None:
-                        try:
-                            content_str = (
-                                response.content
-                                if isinstance(response.content, str)
-                                else str(response.content)
-                            )
-                            return parse_output_schema(content_str, output_schema)
-                        except Exception:
-                            structured_model = (
-                                self.get_chat_model().with_structured_output(
-                                    output_schema, method="json_schema"
-                                )
-                            )
-                            return await structured_model.ainvoke(current_messages)
-                    return response
+                    if output_schema is None:
+                        return response
+                    # A separate call, because models skip the tools when they are
+                    # sent together with an output schema.
+                    current_messages.append(
+                        HumanMessage(content="Return the final structured output now.")
+                    )
+                    return await self._generate_structured(
+                        current_messages, output_schema
+                    )
 
             raise LLMLoopError(
                 f"LLM loop exceeded maximum iterations ({max_iterations}) without concluding."
@@ -254,7 +289,7 @@ class OpenRouterLLM:
                 f"Action [{action.action_id}] ({action.action_title}) "
                 f"state={action.action_state}"
             )
-            return str(result)
+            return _to_result_text(result)
         except Exception as error:
             out_str = f"Error executing tool '{tool_name}': {error}"
             await self._mark_action_failed(tracker, action, out_str)

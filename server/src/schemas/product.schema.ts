@@ -187,6 +187,19 @@ export const productExtraDataSchema = z.object({
 
 export type PricePerQuantityDto = z.infer<typeof pricePerQuantityItemSchema>;
 export type UnitGroupDto = z.infer<typeof unitGroupSchema>;
+/** Sorting by a private field, such as the buying price, would reveal its order. */
+export const externalProductSortSchema = z
+  .enum([
+    "createdAt",
+    "updatedAt",
+    "name",
+    "sku",
+    "mrp",
+    "averageRating",
+    "reviewCount",
+  ])
+  .default("createdAt");
+
 export type VariantOptionDto = z.infer<typeof variantOptionSchema>;
 export type ProductVariantDto = z.infer<typeof productVariantSchema>;
 export type ProductSeoDto = z.infer<typeof productSeoSchema>;

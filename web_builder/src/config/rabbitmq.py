@@ -28,8 +28,8 @@ class RabbitMQConfig:
         connection_uri: str,
         job_queue_name: str,
         retry_delay_ms: int,
-        event_stream_queue_name: str = "event-stream-queue",
-        user_event_queue_name: str = "user-event-queue",
+        event_stream_queue_name: str = "event_stream_queue",
+        user_event_queue_name: str = "user_event_queue",
     ) -> None:
         self.connection_uri: str = connection_uri
         self.job_queue_name: str = job_queue_name

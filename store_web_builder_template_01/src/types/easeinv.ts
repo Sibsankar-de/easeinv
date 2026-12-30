@@ -48,7 +48,6 @@ export interface EaseinvPricePerQuantityDTO {
   price: number;
   quantity: number;
   unit: string;
-  profitMargin?: number;
 }
 
 export interface EaseinvUnitGroupDTO {
@@ -108,7 +107,6 @@ export interface EaseinvProductSummaryDTO {
   shortDescription: string | null;
   thumbnailUrl: string | null;
   price: number;
-  buyingPricePerQuantity: number;
   mrp: number | null;
   totalStock: number;
   stockUnit: string;
@@ -117,14 +115,12 @@ export interface EaseinvProductSummaryDTO {
   stockStatus: EaseinvStockStatus;
   averageRating: number;
   reviewCount: number;
-  alertThreshold: number;
   createdAt: string;
   collections: EaseinvCollectionRefDTO[];
 }
 
 export interface EaseinvProductDetailDTO {
   id: string;
-  userId: string;
   storeId: string;
   name: string;
   slug: string | null;
@@ -134,12 +130,9 @@ export interface EaseinvProductDetailDTO {
   shortDescription: string | null;
   description: string | null;
   thumbnailImageId: string | null;
-  buyingPricePerQuantity: number;
   mrp: number | null;
   totalStock: number;
   trackInventory: boolean;
-  alertThreshold: number;
-  emailAlert: boolean;
   deliverToAllLocations: boolean;
   stockUnit: string;
   stockStatus: EaseinvStockStatus;
@@ -153,8 +146,6 @@ export interface EaseinvProductDetailDTO {
   collections: EaseinvCollectionRefDTO[];
   images: EaseinvProductImageDTO[];
   shippingProfiles: EaseinvProductShippingProfileDTO[];
-  lastStockAmount: number;
-  lastStockAddedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -190,9 +181,6 @@ export interface EaseinvCustomerDTO {
   address: string;
   totalDue: number;
   advance: number;
-  paymentBehaviour: string;
-  mark: string;
-  source: string;
   createdAt: string;
   updatedAt: string;
   totalInvoices: number;
@@ -205,10 +193,6 @@ export interface EaseinvCustomerSummaryDTO {
   phoneNumber: string;
   address: string;
   email: string;
-  source: string;
-  totalDue: number;
-  totalInvoices: number;
-  dueCount: number;
 }
 
 export interface EaseinvCustomerSessionDTO {
@@ -277,7 +261,6 @@ export interface EaseinvOrderBillItemRequestDTO {
   productId: string;
   netQuantity: number;
   stockUnit?: string;
-  pricePerQuantity?: EaseinvPricePerQuantityDTO;
   variantId?: string;
 }
 
@@ -317,9 +300,6 @@ export interface EaseinvCreateOrderRequestDTO {
   invoiceData: {
     invoiceNumber?: string;
     issueDate?: string;
-    paidAmount?: number;
-    discountPercent?: number;
-    taxRate?: number;
     note?: string;
     billItems: EaseinvOrderBillItemRequestDTO[];
   };

@@ -33,7 +33,6 @@ export interface StoreThemeDTO {
 
 export interface StoreConfigDTO {
   id: string;
-  slug: string;
   name: string;
   tagline?: string;
   announcementText?: string;

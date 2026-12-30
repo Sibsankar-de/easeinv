@@ -7,6 +7,7 @@ import httpx
 
 from src.schemas.job import Job
 from src.services.command_execution import CommandExecutionManager
+from src.services.easeinv_client import EaseinvApiError, EaseinvClient
 from src.settings import Settings, settings
 from src.tools.create_zip import CreateZipTool
 from src.utils.logger import get_logger
@@ -20,21 +21,12 @@ from src.utils.store import (
 
 logger = get_logger(__name__)
 
-_WORKER_STORE_KEYS_PATH = "/backend/api/v1/worker/store-keys"
-_DEFAULT_TIMEOUT_SECONDS = 30.0
 _ENV_API_URL_KEY = "EASEINV_API_URL"
 _ENV_STORE_API_KEY = "STORE_API_KEY"
 
 
 class StoreInitError(Exception):
     pass
-
-
-def _strip_store_prefix(store_id: str) -> str:
-    cleaned = store_id.strip()
-    if cleaned.lower().startswith("store-"):
-        return cleaned[6:]
-    return cleaned
 
 
 def _build_env_content(existing_content: str, updates: dict[str, str]) -> str:
@@ -66,7 +58,7 @@ class StoreInitManager:
         self.zip_tool: CreateZipTool = (
             zip_tool if zip_tool is not None else CreateZipTool()
         )
-        self.http_client: httpx.AsyncClient | None = http_client
+        self.easeinv_client: EaseinvClient = EaseinvClient(http_client, app_settings)
         self.settings: Settings = app_settings
 
     async def init_store(self, job: Job) -> None:
@@ -207,52 +199,12 @@ class StoreInitManager:
             raise StoreInitError("EASEINV_WORKER_AUTH_TOKEN is not configured")
 
     async def _create_store_key(self, store_id: str) -> str:
-        base_url = self.settings.EASEINV_API_URL.rstrip("/")
-        raw_store_id = _strip_store_prefix(store_id)
-        url = f"{base_url}{_WORKER_STORE_KEYS_PATH}/{raw_store_id}"
-        headers = {
-            "Authorization": f"Bearer {self.settings.EASEINV_WORKER_AUTH_TOKEN}",
-            "Content-Type": "application/json",
-        }
-
         try:
-            payload = {"environment": StoreEnvironment.DEVELOPMENT.name}
-            if self.http_client is not None:
-                response = await self.http_client.post(
-                    url, headers=headers, json=payload
-                )
-            else:
-                async with httpx.AsyncClient(
-                    timeout=_DEFAULT_TIMEOUT_SECONDS
-                ) as client:
-                    response = await client.post(url, headers=headers, json=payload)
-        except httpx.HTTPError as error:
+            return await self.easeinv_client.get_or_create_store_key(store_id)
+        except EaseinvApiError as error:
             raise StoreInitError(
                 f"Failed to create store key for store {store_id}: {error}"
             ) from error
-
-        try:
-            body = response.json()
-        except ValueError:
-            body = {}
-
-        if response.status_code >= 400:
-            detail = (
-                (body.get("message") or body.get("messege"))
-                if isinstance(body, dict)
-                else None
-            ) or response.text
-            raise StoreInitError(
-                f"Store key creation failed ({response.status_code}): {detail}"
-            )
-
-        data = body.get("data") if isinstance(body, dict) else None
-        key = data.get("key") if isinstance(data, dict) else None
-        if not isinstance(key, str) or not key.strip():
-            raise StoreInitError(
-                f"Store key response missing 'data.key' for store {store_id}"
-            )
-        return key.strip()
 
     def _initialize_environments(
         self,

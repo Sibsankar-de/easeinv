@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
+from pydantic import ValidationError
+
 from src.agent_manager.agent_worker import AgentWorker
 from src.agent_manager.planner import Planner
 from src.agent_manager.schemas import (
@@ -10,6 +12,7 @@ from src.agent_manager.schemas import (
     StoreContext,
     WorkflowNode,
     WorkflowPlan,
+    build_node_output_schema,
 )
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import SKILL_PROMPT_MAP, PromptLoader
@@ -167,3 +170,25 @@ class TestAgentWorker(unittest.IsolatedAsyncioTestCase):
         outputs_str = self.worker._extract_outputs("raw result")
         self.assertEqual(outputs_str["header_component"], "raw result")
         self.assertEqual(outputs_str["nav_items"], "raw result")
+
+    async def test_execute_returns_the_declared_keys_as_a_dict(self) -> None:
+        schema = build_node_output_schema(["header_component", "nav_items"])
+        output = schema.model_validate(
+            {"outputs": {"header_component": "H", "nav_items": "N"}, "summary": "s"}
+        )
+        self.assertEqual(
+            self.worker._extract_outputs(output),
+            {"header_component": "H", "nav_items": "N"},
+        )
+
+    def test_output_schema_requires_each_declared_key(self) -> None:
+        schema = build_node_output_schema(["hero_spec"])
+        with self.assertRaises(ValidationError):
+            schema.model_validate({"outputs": {}, "summary": "s"})
+
+        json_schema = schema.model_json_schema()
+        self.assertEqual(json_schema["required"], ["outputs", "summary"])
+        self.assertFalse(json_schema["additionalProperties"])
+        self.assertEqual(
+            json_schema["$defs"]["NodeOutputs"]["required"], ["hero_spec"]
+        )

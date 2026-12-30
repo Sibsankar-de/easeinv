@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
+  Store,
   Terminal,
   Ticket,
   Truck,
@@ -20,8 +21,10 @@ import {
   Files,
   FolderTree,
   Gauge,
+  Globe,
   Layers,
   MapPin,
+  MessageSquareText,
   Package,
   Printer,
   Tag,
@@ -30,6 +33,7 @@ import {
 
 /** API reference resources (one generated page each). */
 export const API_RESOURCES = [
+  { key: "store", title: "Store", icon: Store },
   { key: "products", title: "Products", icon: Package },
   { key: "categories", title: "Categories", icon: Tag },
   { key: "collections", title: "Collections", icon: Layers },
@@ -212,6 +216,29 @@ export const docsNav: DocGroup[] = [
             description: "Where you deliver and what each delivery costs.",
             icon: MapPin,
             file: "shipping/zones-and-rules",
+          },
+        ],
+      },
+      {
+        title: "Online store",
+        href: "/docs/online-store",
+        description: "A website for your business, built from your store.",
+        icon: Globe,
+        file: "online-store",
+        children: [
+          {
+            title: "Setting up",
+            href: "/docs/online-store/setup",
+            description: "Answer three questions to create your store.",
+            icon: Rocket,
+            file: "online-store/setup",
+          },
+          {
+            title: "Requesting changes",
+            href: "/docs/online-store/editor",
+            description: "Send requests, follow progress and answer questions.",
+            icon: MessageSquareText,
+            file: "online-store/editor",
           },
         ],
       },

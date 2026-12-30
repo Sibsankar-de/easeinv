@@ -19,7 +19,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "new_text": "Replacement text for old_text when patching a file.",
         "content": "Full file content for complete overwrite (mutually exclusive with old_text/new_text).",
         "replace_all": "Set True to replace all occurrences of old_text instead of requiring a single match.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

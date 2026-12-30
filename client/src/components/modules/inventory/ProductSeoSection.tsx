@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Globe, Plus, RotateCcw, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Globe, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-layout";
 import { Input } from "@/components/ui/input";
+import { KeywordInput } from "@/components/ui/keyword-input";
 import { Textarea } from "@/components/ui/textarea";
 import { ProductSeoType } from "@/types/dto/productDto";
 
@@ -45,29 +44,8 @@ export const ProductSeoSection = ({
   onDoneEditing,
   disabled = false,
 }: ProductSeoSectionProps) => {
-  const [keywordInput, setKeywordInput] = useState("");
-
   const effectiveTitle = value.title || defaultTitle;
   const effectiveDescription = value.description || defaultDescription;
-
-  const addKeyword = (raw?: string) => {
-    const kw = (raw ?? keywordInput).trim();
-    if (!kw) return;
-    const exists = value.keywords.some(
-      (k) => k.toLowerCase() === kw.toLowerCase(),
-    );
-    if (!exists) {
-      onChange({ ...value, keywords: [...value.keywords, kw] });
-    }
-    setKeywordInput("");
-  };
-
-  const removeKeyword = (index: number) => {
-    onChange({
-      ...value,
-      keywords: value.keywords.filter((_, idx) => idx !== index),
-    });
-  };
 
   return (
     <div className="space-y-4">
@@ -145,60 +123,12 @@ export const ProductSeoSection = ({
           </FormField>
 
           <FormField label="Keywords (optional)" htmlFor="seo-keywords">
-            <div className="space-y-2">
-              {value.keywords.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {value.keywords.map((kw, idx) => (
-                    <Badge
-                      key={`${kw}-${idx}`}
-                      variant="secondary"
-                      className="gap-1 rounded-md px-2 py-0.5 text-xs"
-                    >
-                      <span>{kw}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeKeyword(idx)}
-                        disabled={disabled}
-                        aria-label={`Remove keyword ${kw}`}
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              <div className="flex gap-2">
-                <Input
-                  id="seo-keywords"
-                  placeholder="Type a keyword and press Enter"
-                  value={keywordInput}
-                  onValueChange={(val) => {
-                    if (val.endsWith(",")) {
-                      addKeyword(val.slice(0, -1));
-                      return;
-                    }
-                    setKeywordInput(val);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addKeyword();
-                    }
-                  }}
-                  disabled={disabled}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => addKeyword()}
-                  disabled={disabled || !keywordInput.trim()}
-                >
-                  <Plus className="size-4" />
-                  Add
-                </Button>
-              </div>
-            </div>
+            <KeywordInput
+              id="seo-keywords"
+              value={value.keywords}
+              onChange={(keywords) => onChange({ ...value, keywords })}
+              disabled={disabled}
+            />
           </FormField>
 
           <div className="flex justify-end">

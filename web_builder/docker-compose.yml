@@ -3,12 +3,13 @@ services:
     image: chrislusf/seaweedfs:latest
     container_name: easeinv_seaweedfs
     ports:
-      - "8333:8333"
-      - "8888:8888"
-      - "9333:9333"
-    command: "server -s3 -dir=/data -s3.port=8333 -ip.bind=0.0.0.0"
+      - "8334:8333"
+      - "8889:8888"
+      - "9334:9333"
+    command: "server -s3 -dir=/data -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0"
     volumes:
       - seaweedfs_data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     restart: unless-stopped
 
   qdrant:

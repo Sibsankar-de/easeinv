@@ -100,8 +100,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Never trust client-supplied prices or customerId; omit pricePerQuantity so the server computes authoritative pricing,
-    // and explicitly set paidAmount: 0 because payment collection APIs are deferred.
+    // The customer comes from the verified session, and Easeinv calculates every amount.
     const order = await createOrder({
       customerId: session.customer.id,
       shippingAddress: parsed.data.shippingAddress,
@@ -112,8 +111,6 @@ export async function POST(request: NextRequest) {
           stockUnit: item.stockUnit,
           variantId: item.variantId,
         })),
-        paidAmount: 0,
-        discountPercent: 0,
         note: parsed.data.note,
       },
       couponCode: parsed.data.couponCode || null,

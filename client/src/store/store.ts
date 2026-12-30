@@ -21,6 +21,7 @@ import orderReducer from "./features/orderSlice";
 import shippingProfileReducer from "./features/shippingProfileSlice";
 import reviewReducer from "./features/reviewSlice";
 import collectionReducer from "./features/collectionSlice";
+import webBuilderReducer from "./features/webBuilderSlice";
 
 export function makeStore() {
   return configureStore({
@@ -37,6 +38,7 @@ export function makeStore() {
       shippingProfile: shippingProfileReducer,
       review: reviewReducer,
       collections: collectionReducer,
+      webBuilder: webBuilderReducer,
       globalError: globalErrorReducer,
       gallery: galleryReducer,
       apiKey: apikeyReducer,

@@ -35,11 +35,13 @@ x-api-key: <STORE_API_KEY>
 
 | Scope | Grants Access To |
 | --- | --- |
+| `store:read` | Get store details |
 | `product:read` | List products, search products, get product details, get product reviews |
 | `category:read` | List store categories |
 | `collection:read` | List store collections (paginated) and fetch a single collection by slug or ID |
 | `customer:auth` | Initiate customer login, verify customer session, revoke customer session |
-| `order:read` | List/search orders, get order details, calculate shipping, check deliverability |
+| `order:read` | List/search orders and get order details. Server-side keys only |
+| `shipping:read` | Calculate shipping, check deliverability |
 | `order:create` | Create new orders |
 | `coupon:validate` | Verify coupon codes and preview discount amounts |
 | `admin` | Wildcard scope granting access to all external endpoints |
@@ -118,6 +120,48 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
 
 ---
 
+## Section: store
+
+### Get Store Details
+
+- **Endpoint**: `GET /api/v1/store`
+- **Scope**: `store:read` (or `admin`)
+- **When to use**: Never from storefront code. Store details are hard coded in the store config and returned by `getStoreConfig()`. To read the current values, call the `get_store_details` tool, then update the store config.
+- **What it does**: Returns the public details of the API key's store.
+
+#### Response (`200 OK`)
+
+```json
+{
+  "statuscode": 200,
+  "data": {
+    "name": "Aura Soundworks",
+    "currencyCode": "INR",
+    "country": "India",
+    "logoUrl": "https://cdn.example.com/store_logo/logo.png",
+    "faviconUrl": null,
+    "contact": {
+      "email": "support@example.com",
+      "phone": "+91 5550000000",
+      "address": "12 Park Street, Kolkata, India",
+      "supportHours": null
+    },
+    "seo": {
+      "title": "Aura Soundworks",
+      "description": null,
+      "keywords": ["headphones", "audio"]
+    }
+  },
+  "messege": "Store fetched",
+  "success": true
+}
+```
+
+- The `get_store_details` tool also returns the store `id`, and fills an empty contact email, phone, and address from the general store details. This endpoint does not.
+- `null` or an empty `keywords` list means the owner has not set the value.
+
+---
+
 ## Section: products
 
 ### 1. List Products
@@ -134,7 +178,7 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
 | `page` | number | `1` | 1-based page number |
 | `limit` | number | `20` | Items per page |
 | `query` | string | `""` | Case-insensitive match against `name`, `sku`, or `gtin` |
-| `sortBy` | string | `"createdAt"` | Product model field to sort by (e.g. `createdAt`, `name`, `mrp`, `averageRating`) |
+| `sortBy` | string | `"createdAt"` | `createdAt`, `updatedAt`, `name`, `sku`, `mrp`, `averageRating`, or `reviewCount`. Any other value returns `400` |
 | `sortOrder` | `"asc" \| "desc"` | `"asc"` | Sort direction (`"desc"` or anything else treated as `"asc"`) |
 | `categoryId` | string (UUID) | — | Filter products assigned to this category |
 | `collectionId` | string (UUID) | — | Filter products assigned to this collection |
@@ -156,18 +200,16 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
         "shortDescription": "Neutral studio sound signature.",
         "thumbnailUrl": "https://res.cloudinary.com/.../headphones.jpg",
         "price": 199,
-        "buyingPricePerQuantity": 120,
         "mrp": 249,
         "totalStock": 34,
         "stockUnit": "pcs",
         "pricePerQuantity": [
-          { "id": 1, "price": 199, "quantity": 1, "unit": "pcs", "profitMargin": 0 }
+          { "id": 1, "price": 199, "quantity": 1, "unit": "pcs" }
         ],
         "unitGroups": [],
         "stockStatus": "AVAILABLE",
         "averageRating": 4.8,
         "reviewCount": 14,
-        "alertThreshold": 5,
         "createdAt": "2026-01-15T10:00:00.000Z",
         "categories": [
           {
@@ -202,7 +244,7 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
 
 > **Important**: Summary items include `thumbnailUrl` and calculated single-quantity base-unit `price` (computed server-side from `pricePerQuantity` and `unitGroups` for `stockUnit`). They do **NOT** include `images`, `variants`, `variantOptions`, `description`, `seo`, or `deliverToAllLocations` — call `GET /api/v1/inventory/products/:slug` for full product details.
 >
-> **Important Pricing Note**: Always display `price` (or variant `price` on detail pages) as the customer selling price. Never display `buyingPricePerQuantity` (cost price).
+> **Important Pricing Note**: Always display `price` (or variant `price` on detail pages) as the customer selling price.
 
 ---
 
@@ -235,18 +277,16 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
       "shortDescription": "Neutral studio sound signature.",
       "thumbnailUrl": "https://res.cloudinary.com/.../headphones.jpg",
       "price": 199,
-      "buyingPricePerQuantity": 120,
       "mrp": 249,
       "totalStock": 34,
       "stockUnit": "pcs",
       "pricePerQuantity": [
-        { "id": 1, "price": 199, "quantity": 1, "unit": "pcs", "profitMargin": 0 }
+        { "id": 1, "price": 199, "quantity": 1, "unit": "pcs" }
       ],
       "unitGroups": [],
       "stockStatus": "AVAILABLE",
       "averageRating": 4.8,
       "reviewCount": 14,
-      "alertThreshold": 5,
       "createdAt": "2026-01-15T10:00:00.000Z",
       "categories": [],
       "collections": []
@@ -279,7 +319,6 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
   "statuscode": 200,
   "data": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
-    "userId": "110e8400-e29b-41d4-a716-446655440000",
     "storeId": "770e8400-e29b-41d4-a716-446655440002",
     "name": "Wireless Studio Headphones",
     "slug": "wireless-studio-headphones",
@@ -289,12 +328,9 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
     "shortDescription": "Neutral studio sound signature.",
     "description": "<p>Full HTML or Markdown product description.</p>",
     "thumbnailImageId": "880e8400-e29b-41d4-a716-446655440003",
-    "buyingPricePerQuantity": 120,
     "mrp": 249,
     "totalStock": 34,
     "trackInventory": true,
-    "alertThreshold": 5,
-    "emailAlert": false,
     "deliverToAllLocations": true,
     "stockUnit": "pcs",
     "stockStatus": "AVAILABLE",
@@ -302,7 +338,7 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
     "reviewCount": 14,
     "unitGroups": [],
     "pricePerQuantity": [
-      { "id": 1, "price": 199, "quantity": 1, "unit": "pcs", "profitMargin": 0 }
+      { "id": 1, "price": 199, "quantity": 1, "unit": "pcs" }
     ],
     "variantOptions": [
       { "name": "Color", "values": ["Matte Black", "Silver"] }
@@ -361,8 +397,6 @@ All inventory, product, category, and review endpoints are mounted under `/api/v
         "isActive": true
       }
     ],
-    "lastStockAmount": 34,
-    "lastStockAddedAt": "2026-01-15T10:00:00.000Z",
     "createdAt": "2026-01-15T10:00:00.000Z",
     "updatedAt": "2026-01-16T12:00:00.000Z"
   },
@@ -633,9 +667,6 @@ Easeinv handles customer login and signup via a **hosted OTP authentication page
       "address": "742 Evergreen Terrace",
       "totalDue": 0,
       "advance": 0,
-      "paymentBehaviour": "NEUTRAL",
-      "mark": "NONE",
-      "source": "EXTERNAL",
       "createdAt": "2026-01-12T09:00:00.000Z",
       "updatedAt": "2026-01-12T09:00:00.000Z",
       "totalInvoices": 2,
@@ -691,7 +722,7 @@ Easeinv handles customer login and signup via a **hosted OTP authentication page
 ### 1. Check Product Deliverability
 
 - **Endpoint**: `POST /api/v1/orders/check-deliverability`
-- **Scope**: `order:read` (or `admin`)
+- **Scope**: `shipping:read` (or `order:read`, `admin`)
 - **When to use**: Pincode/address deliverability checker on product detail pages and pre-checkout validation.
 - **What it does**: Checks whether a specific product can be delivered to the provided location by matching against its assigned active shipping profiles (or all active store profiles when `deliverToAllLocations` is `true`, or default profile if none assigned).
 
@@ -737,7 +768,7 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
 ### 2. Calculate Shipping Charge
 
 - **Endpoint**: `POST /api/v1/orders/calculate-shipping`
-- **Scope**: `order:read` (or `admin`)
+- **Scope**: `shipping:read` (or `order:read`, `admin`)
 - **When to use**: Checkout page shipping fee preview whenever the customer changes their shipping address or cart contents.
 - **What it does**: Evaluates matching shipping profile rules (`FLAT` or `PRICE_BASED` by subtotal) for the given address, subtotal, and optional product ID(s). When multiple `productIds` are provided, returns the highest calculated shipping charge among matched profiles.
 
@@ -899,8 +930,6 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
         "variantId": "990e8400-e29b-41d4-a716-446655440004"
       }
     ],
-    "paidAmount": 0,
-    "discountPercent": 0,
     "note": "Leave at front door"
   },
   "couponCode": "SAVE10",
@@ -915,13 +944,11 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
 - `invoiceData.billItems` (required, min 1) — Each item requires:
   - `productId` (UUID, required)
   - `netQuantity` (number > 0, required)
-  - `stockUnit` (string, optional)
+  - `stockUnit` (string, optional) — Defaults to the product's `stockUnit`. Must be that unit or a unit from its `unitGroups`; any other returns `400`.
   - `variantId` (UUID, optional) — Required whenever the product has variants. Server validates it belongs to the product, uses the variant's authoritative DB price, and snapshots `variantId`, `variantTitle`, and `variantOptions` onto the order invoice item. Returns `400` if missing for a variant product, invalid, or passed for a non-variant product.
-  - `pricePerQuantity` (optional `{ id, price, quantity, unit, profitMargin? }`) — Only used for non-variant products; if omitted, backend resolves price from product's `pricePerQuantity` tiers (or `mrp`). For variant products, server always uses the matched variant's authoritative DB price. **Do not trust client-supplied prices in your BFF handler.**
 - `invoiceData.invoiceNumber` (string, optional) — Auto-generated if omitted.
 - `invoiceData.issueDate` (ISO string/Date, optional) — Defaults to now.
-- `invoiceData.paidAmount` (number >= 0, optional) — Defaults to computed `total` in backend if omitted! **Always explicitly pass `paidAmount: 0` when payment has not yet been collected.**
-- `invoiceData.taxRate` (number >= 0, optional) — Defaults to store `defaultTaxRate`.
+- **Amounts are calculated by the server**: Prices, discounts, tax rate, and paid amount are not accepted, and any that are sent are ignored. Items use the variant price or the matching `pricePerQuantity` tier for the ordered quantity and unit (`mrp` if there are no tiers), discounts come only from `couponCode`, and tax uses the store's default rate. Every new order is unpaid (`paidAmount: 0`).
 - **Exact Pricing (No Roundup)**: Order totals are never rounded, even when store roundup is enabled (`roundupTotal` is always `false`).
 - `couponCode` (string | null, optional)
 - `note` (string, optional)
@@ -943,11 +970,7 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
       "name": "Alex Morgan",
       "phoneNumber": "+15550192834",
       "address": "742 Evergreen Terrace",
-      "email": "alex@example.com",
-      "source": "EXTERNAL",
-      "totalDue": 0,
-      "totalInvoices": 0,
-      "dueCount": 0
+      "email": "alex@example.com"
     },
     "invoiceId": "223e4567-e89b-12d3-a456-426614174001",
     "invoice": {
@@ -966,13 +989,11 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
           "variantOptions": { "Color": "Matte Black" },
           "netQuantity": 2,
           "totalPrice": 358.2,
-          "stockUnit": "pcs",
-          "totalProfit": 118.2
+          "stockUnit": "pcs"
         }
       ],
       "subTotal": 358.2,
       "total": 386.86,
-      "totalProfit": 78.4,
       "discountAmount": 39.8,
       "discountPercent": 10,
       "taxAmount": 28.66,
@@ -984,7 +1005,6 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
       "paymentStatus": "UNPAID",
       "paymentMethod": null,
       "paymentReference": null,
-      "paymentNote": null,
       "createdAt": "2026-01-20T15:00:00.000Z",
       "updatedAt": "2026-01-20T15:00:00.000Z"
     },
@@ -1045,7 +1065,7 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
 ### 2. List / Search Orders
 
 - **Endpoint**: `GET /api/v1/orders`
-- **Scope**: `order:read` (or `admin`)
+- **Scope**: `order:read` (or `admin`), server-side keys only
 - **When to use**: Customer order history page (always pass `customerId` from verified session in your BFF layer!).
 - **What it does**: Returns a paginated list of order summaries for the store.
 
@@ -1070,7 +1090,7 @@ At least **one** of `pincode`, `city`, `state`, or `country` is required.
 ### 3. Get Order by ID
 
 - **Endpoint**: `GET /api/v1/orders/:orderId`
-- **Scope**: `order:read` (or `admin`)
+- **Scope**: `order:read` (or `admin`), server-side keys only
 - **When to use**: Order confirmation details, order tracking / receipt view.
 - **What it does**: Returns the full populated `OrderResponseDto` including `customer`, `invoice`, `coupon`, `address`, `extraData`, and `eventLogs`.
 
@@ -1094,7 +1114,7 @@ Same `OrderResponseDto` structure as `POST /api/v1/orders`.
 | --- | --- |
 | `400 Bad Request` | Validation error (invalid UUID, missing field, expired/invalid coupon, invalid `redirect_url`) |
 | `401 Unauthorized` | Missing, invalid, inactive, or expired `STORE_API_KEY` or customer session token |
-| `403 Forbidden` | Insufficient API key scope, store inactive, customer auth disabled, or cross-store session token |
+| `403 Forbidden` | Insufficient API key scope, orders read with a client-side key, store inactive, customer auth disabled, or cross-store session token |
 | `404 Not Found` | Product, customer, or order not found in this store |
 | `429 Too Many Requests` | OTP rate limit / max attempts exceeded (on hosted auth flow) |
 | `500 Internal Server Error` | Unexpected server error |
@@ -1103,7 +1123,7 @@ Same `OrderResponseDto` structure as `POST /api/v1/orders`.
 
 Do **NOT** invent or call endpoints for the following — they do not currently exist in `/api/v1/*`:
 
-- Store configuration/branding/settings endpoint (no `GET /api/v1/store/config`)
+- Store settings beyond the details in `GET /api/v1/store`, and any endpoint that changes them
 - Product list items do not include `images`, `description`, or `variants` (only `thumbnailUrl` and calculated `price`; call `GET /api/v1/inventory/products/:slug` for full details)
 - Category metadata (`slug`, `description`, `imageUrl`, `productCount`) — use Collections instead
 - Customer profile update / saved addresses CRUD

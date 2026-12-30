@@ -7,15 +7,18 @@ from unittest.mock import AsyncMock, MagicMock
 
 from botocore.exceptions import ClientError
 
-from src.agent_manager.manager import AgentManager
+from src.agent_manager.manager import AgentManager, AgentManagerError
 from src.agent_manager.schemas import (
     GraphExecutionResult,
     ResultOutput,
     StoreContext,
     VerificationResult,
 )
+from src.prompt.loader import PromptLoader
 from src.schemas.job import Job, JobPayload, JobType
+from src.services.command_execution import CommandExecutionResult
 from src.settings import Settings
+from src.utils.store import remove_external_symlinks
 
 
 def _build_zip_bytes(files: dict[str, bytes]) -> bytes:
@@ -24,6 +27,14 @@ def _build_zip_bytes(files: dict[str, bytes]) -> bytes:
         for name, content in files.items():
             archive.writestr(name, content)
     return buffer.getvalue()
+
+
+def _fake_executor() -> AsyncMock:
+    executor = AsyncMock()
+    executor.execute.return_value = CommandExecutionResult(
+        exit_code=0, stdout="", stderr=""
+    )
+    return executor
 
 
 class TestAgentManager(unittest.IsolatedAsyncioTestCase):
@@ -39,6 +50,8 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
         self.s3_client = MagicMock()
         self.manager = AgentManager(
             s3_client=self.s3_client,
+            command_executor=_fake_executor(),
+            tools=[MagicMock()],
             llm=MagicMock(),
             app_settings=self.settings,
         )
@@ -88,12 +101,47 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((repo_dir / "package.json").exists())
         self.assertFalse((repo_dir / ".env").exists())
 
+    async def test_requires_tools(self) -> None:
+        with self.assertRaises(AgentManagerError):
+            AgentManager(
+                s3_client=self.s3_client,
+                command_executor=_fake_executor(),
+                tools=[],
+                llm=MagicMock(),
+            )
+
+    def test_links_that_leave_the_repository_are_removed(self) -> None:
+        repo_dir = self.workspace_dir / "repository"
+        repo_dir.mkdir()
+        (repo_dir / "a.txt").write_text("a", encoding="utf-8")
+        (repo_dir / "inner").symlink_to("a.txt")
+        (repo_dir / "outer").symlink_to("/etc")
+
+        remove_external_symlinks(repo_dir)
+
+        self.assertTrue((repo_dir / "inner").is_symlink())
+        self.assertFalse((repo_dir / "outer").is_symlink())
+
+    async def test_context_uses_the_common_architecture_guide(self) -> None:
+        repo_dir = self.workspace_dir / "store-150" / "repository"
+        repo_dir.mkdir(parents=True)
+        (repo_dir / "design.md").write_text("design", encoding="utf-8")
+        (repo_dir / "changelog.md").write_text("changelog", encoding="utf-8")
+
+        context = await self.manager._context_builder.build("store-150", "Add a banner")
+        guide = PromptLoader.load("store-architecture.md")
+
+        self.assertEqual(context.architecture, guide)
+        self.assertIn(
+            guide, self.manager._verification_manager._build_system_message(context)
+        )
+        self.assertIn(guide, self.manager._planner._build_system_message(context))
+
     async def test_run_updates_env_in_s3_and_excludes_from_zip(self) -> None:
         repo_zip = _build_zip_bytes(
             {
                 "design.md": b"design",
                 "changelog.md": b"changelog",
-                "architecture.md": b"arch",
             }
         )
 
@@ -129,7 +177,7 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
             return_value=VerificationResult(passed=True)
         )
         self.manager._result_manager.finalize = AsyncMock(
-            return_value=ResultOutput(changelog="changelog")
+            return_value=ResultOutput(changelog="changelog", user_message="Done.")
         )
 
         job = Job(
@@ -197,7 +245,7 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
 
         async def spy_finalize(**kwargs: object) -> ResultOutput:
             call_order.append("finalize")
-            return ResultOutput(changelog="changelog")
+            return ResultOutput(changelog="changelog", user_message="Done.")
 
         self.manager._verification_manager.verify = AsyncMock(side_effect=spy_verify)
         self.manager._result_manager.finalize = AsyncMock(side_effect=spy_finalize)

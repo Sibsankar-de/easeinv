@@ -37,7 +37,7 @@ class VerificationManager:
         worker_statements: Sequence[str] | None = None,
     ) -> VerificationResult | None:
         repo_dir = resolve_repo_dir(context.store_id, self._settings.WORKSPACE_DIR)
-        changes = await self._git_tool.collect_changes(repo_dir, include_untracked=False)
+        changes = await self._git_tool.collect_changes(repo_dir, include_untracked=True)
 
         statements = [s.strip() for s in (worker_statements or []) if s and s.strip()]
         system_message = self._build_system_message(context)
@@ -94,6 +94,7 @@ class VerificationManager:
             self._system_template,
             {
                 "changelog": context.changelog,
+                "architecture": context.architecture,
                 "agent_guidelines": context.agent_guidelines,
             },
         )

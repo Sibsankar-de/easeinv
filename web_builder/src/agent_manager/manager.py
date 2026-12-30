@@ -17,8 +17,10 @@ from src.agent_manager.tracking import RunTracker, run_tracker_context
 from src.agent_manager.verification_manager import VerificationManager
 from src.llm.openrouter import OpenRouterLLM, get_openrouter_llm
 from src.schemas.job import Job
+from src.services.command_execution import CommandExecutionManager
 from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings, settings
+from src.tools.base import BaseTool
 from src.tools.create_zip import CreateZipTool
 from src.tools.git import GitTool
 from src.utils.logger import get_logger
@@ -27,6 +29,7 @@ from src.utils.store import (
     get_store_env_s3_key,
     get_store_s3_key,
     move_env_to_s3,
+    remove_external_symlinks,
     resolve_repo_dir,
 )
 
@@ -41,20 +44,26 @@ class AgentManager:
     def __init__(
         self,
         s3_client: BaseClient,
+        command_executor: CommandExecutionManager,
+        tools: Sequence[BaseTool],
         llm: OpenRouterLLM | None = None,
-        tools: Sequence[object] | None = None,
         zip_tool: CreateZipTool | None = None,
         git_tool: GitTool | None = None,
         app_settings: Settings = settings,
         event_streamer: EventStreamer | None = None,
         user_interaction_manager: UserInteractionManager | None = None,
     ) -> None:
+        if not tools:
+            raise AgentManagerError("AgentManager needs tools to change a store")
         self._s3_client = s3_client
+        self._command_executor = command_executor
         self._settings = app_settings
         self._event_streamer = event_streamer
         self._user_interaction_manager = user_interaction_manager
         self._llm = llm if llm is not None else get_openrouter_llm(app_settings)
-        self._git_tool = git_tool if git_tool is not None else GitTool()
+        self._git_tool = (
+            git_tool if git_tool is not None else GitTool(command_executor)
+        )
         self._context_builder = ContextBuilder(app_settings=app_settings)
         self._planner = Planner(
             llm=self._llm,
@@ -167,6 +176,8 @@ class AgentManager:
             ) from error
 
         zip_buffer.seek(0)
+        # Files left by a previous run may not be deletable by the host user yet.
+        await self._command_executor.create_store_user(store_id)
         if repo_dir.exists():
             shutil.rmtree(repo_dir)
         repo_dir.mkdir(parents=True, exist_ok=True)
@@ -175,6 +186,8 @@ class AgentManager:
             zf.extractall(repo_dir)
 
         self._download_env(store_id, repo_dir)
+        # The host extracted the files, so hand them to the store user the tools run as.
+        await self._command_executor.create_store_user(store_id)
         logger.info(f"Repository extracted to {repo_dir} for store {store_id}")
 
     def _download_env(self, store_id: str, repo_dir: Path) -> None:
@@ -210,6 +223,7 @@ class AgentManager:
     async def _save_workspace(self, store_id: str) -> None:
         repo_dir = resolve_repo_dir(store_id, self._settings.WORKSPACE_DIR)
         store_workspace = repo_dir.parent
+        remove_external_symlinks(repo_dir)
 
         try:
             move_env_to_s3(
@@ -223,6 +237,15 @@ class AgentManager:
             raise AgentManagerError(
                 f"Failed to upload updated .env for store {store_id}: {error}"
             ) from error
+
+        # Keeps installed packages and build output out of the archive.
+        clean_result = await self._command_executor.execute(
+            ["git", "clean", "-fdX"], cwd=repo_dir, store_id=store_id
+        )
+        if clean_result.exit_code != 0:
+            raise AgentManagerError(
+                f"git clean failed for store {store_id}: {clean_result.stderr}"
+            )
 
         zip_path = store_workspace / "repository.zip"
         if zip_path.exists():

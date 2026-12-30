@@ -7,9 +7,13 @@ import {
   checkProductDeliverability,
   verifyCoupon,
 } from "../../controllers/external/order.controller";
-import { verifyApiKeyScope } from "../../middlewares/verifyApiKey.middleware";
+import {
+  verifyApiKeyScope,
+  verifyServerOnlyKey,
+} from "../../middlewares/verifyApiKey.middleware";
 import {
   ORDER_READ_SCOPES,
+  SHIPPING_READ_SCOPES,
   ORDER_CREATE_SCOPES,
   COUPON_VALIDATE_SCOPES,
 } from "../../constants/apiKeyScopes.constant";
@@ -19,13 +23,13 @@ const router = Router();
 // Calculate shipping & check deliverability
 router.post(
   "/calculate-shipping",
-  verifyApiKeyScope(ORDER_READ_SCOPES),
+  verifyApiKeyScope(SHIPPING_READ_SCOPES),
   calculateOrderShipping,
 );
 
 router.post(
   "/check-deliverability",
-  verifyApiKeyScope(ORDER_READ_SCOPES),
+  verifyApiKeyScope(SHIPPING_READ_SCOPES),
   checkProductDeliverability,
 );
 
@@ -36,10 +40,20 @@ router.post(
 );
 
 // Search / list orders
-router.get("/", verifyApiKeyScope(ORDER_READ_SCOPES), searchOrders);
+router.get(
+  "/",
+  verifyApiKeyScope(ORDER_READ_SCOPES),
+  verifyServerOnlyKey,
+  searchOrders,
+);
 
 // Single order by ID
-router.get("/:orderId", verifyApiKeyScope(ORDER_READ_SCOPES), getOrderById);
+router.get(
+  "/:orderId",
+  verifyApiKeyScope(ORDER_READ_SCOPES),
+  verifyServerOnlyKey,
+  getOrderById,
+);
 
 // Create order
 router.post("/", verifyApiKeyScope(ORDER_CREATE_SCOPES), createOrder);

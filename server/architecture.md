@@ -33,6 +33,7 @@ This document defines the system architecture, layered structure, infrastructure
    - S3 / SeaweedFS bucket check & creation (`connectS3` in `src/lib/s3.ts`), logging a warning if unavailable at startup
    - RabbitMQ Email worker (`startWorker`)
    - RabbitMQ Notification worker (`startNotificationWorker`)
+   - Web builder event consumer (`startWebBuilderEventWorker`), which restarts itself when its channel closes
    - Elasticsearch connection + indexing worker (`connectElasticsearch` → `startElasticsearchWorker`), gracefully degrading to Prisma search if Elasticsearch is unavailable
    - Cron scheduler (`startCronJobs`)
 
@@ -73,13 +74,14 @@ Mounted via `src/routes/worker/index.ts` for machine-to-machine worker integrati
 - **Authentication (`verifyAuthToken`):** Requires a Bearer auth token stored in `auth_tokens` (cookie fallback is disallowed).
 - **Worker Guard (`verifyWorker`):** Restricts access strictly to users with `UserRole.WORKER`.
 - **Route modules (`src/routes/worker/`):**
+  - `/store` (`src/routes/worker/store.routes.ts`): `GET /:storeId` returns the store details for its online store.
   - `/store-keys` (`src/routes/worker/storeKey.routes.ts`):
     - `POST /:storeId`: Creates a store-wide accessor key (`sk_store_*`) for the requested `environment` (`DEVELOPMENT` or `PRODUCTION`) with `rotationAt` set to `now + env.STORE_KEY_ROTATION_PERIOD` days if none exists for that `(storeId, environment)`, or returns the existing key (`200`) if already present.
     - `GET /:storeId?environment=DEVELOPMENT|PRODUCTION`: Fetches the store's accessor key for that environment (`404` if not created yet).
 
 ### Internal Application API (`/backend/api/v1`)
 Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed CORS (`env.CORS_ORIGIN`).
-- **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/collections`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`.
+- **Route modules (`src/routes/internal/`):** `/users`, `/stores`, `/products`, `/categories`, `/collections`, `/coupons`, `/customers`, `/invoices`, `/orders`, `/shipping-profiles`, `/reviews`, `/analytics`, `/oauth`, `/search`, `/gallery`, `/api-keys`, `/notifications`, `/webhooks`, `/customer-queries`, `/contact`, `/web-builder`.
 - **Admin routes (`src/routes/admin/adminApi.routes.ts`):** Mounted directly at `/backend/api/v1/admin` in `src/routes/index.ts`, sharing `internalCorsMiddleware`.
 - **Authentication (`verifyAuth`):** Supports Bearer auth tokens (stored in `auth_tokens`) and signed/cookie-based JWT access & refresh tokens (`verifyAccessToken`). `verifyAuthToken` enforces Bearer `auth_tokens` authentication only.
 - **Store RBAC (`verifyStoreAccess`):** Requires verified email, loads and validates the active store via `getActiveStoreById` (`src/services/store.service.ts`), verifies membership in `store_users`, and enforces role access (`Owner`, `Manager`, `Employee` role groups in `src/constants/userStoreRoles.ts`).
@@ -88,8 +90,10 @@ Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed C
 
 ### External Storefront API (`/api/v1`)
 Mounted via `src/routes/external/index.ts` with `verifyApiKey` and `externalCorsMiddleware` (strictly storefront-facing endpoints):
-- **Mounted endpoints:** `/inventory` (read-only products, search, product reviews, categories, and collections), `/customers` (customer OTP auth, session verification, and logout), `/orders` (deliverability check, shipping calculation, coupon verification/preview, order placement, and order reads) (`src/routes/external/*`).
-- **API Key & Store Key Verification (`verifyApiKey`):** Extracts key from `Authorization: Bearer <key>` or `x-api-key`. Keys prefixed with `sk_store_` are validated against `store_keys` (one row per `(storeId, environment)` pair for `DEVELOPMENT`/`PRODUCTION`, full external API permissions, `req.user` set to store owner, server-only since `req.apiKey` is unset for CORS). Standard `sk_inv_*` keys are validated against `api_keys` (status `ACTIVE`, expiration, store status, scopes: `product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `coupon:validate`, `admin`).
+- **Mounted endpoints:** `/store` (details of the key's store for its online store: identity, logo, favicon, contact and SEO), `/inventory` (read-only products, search, product reviews, categories, and collections), `/customers` (customer OTP auth, session verification, and logout), `/orders` (deliverability check, shipping calculation, coupon verification/preview, order placement, and order reads) (`src/routes/external/*`).
+- **Server-only order reads (`verifyServerOnlyKey`):** `GET /orders` and `GET /orders/:orderId` reject every key with `allowClientRequest`, whatever its scopes, because orders hold customer data. `order:read` cannot be saved on such a key. `/calculate-shipping` and `/check-deliverability` use `shipping:read` and still accept `order:read` for older keys.
+- **Response safety (`src/dto/external.dto.ts`):** Product, customer and order responses are mapped with allowlists that leave out costs, margins, profit, stock alerts, staff IDs, customer ratings and payment notes. External controllers must never return an internal DTO of these resources directly. Products can only be sorted by public fields, and `errorMiddleware` hides the message of unexpected errors.
+- **API Key & Store Key Verification (`verifyApiKey`):** Extracts key from `Authorization: Bearer <key>` or `x-api-key`. Keys prefixed with `sk_store_` are validated against `store_keys` (one row per `(storeId, environment)` pair for `DEVELOPMENT`/`PRODUCTION`, full external API permissions, `req.user` set to store owner, server-only since `req.apiKey` is unset for CORS). Standard `sk_inv_*` keys are validated against `api_keys` (status `ACTIVE`, expiration, store status, scopes: `shipping:read`, `store:read`, `product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `coupon:validate`, `admin`).
 - **External Customer Auth Guard (`verifyExternalCustomerAuthEnabled`):** Enforces `StoreSettings.enableExternalCustomerAuth` alongside `CUSTOMER_AUTH_SCOPES` (`customer:auth`, `admin`) on `/customers/authenticate` and `/customers/authenticate/session` (while `/customers/authenticate/logout` checks `CUSTOMER_AUTH_SCOPES` only so active sessions remain revocable).
 
 ---
@@ -98,7 +102,7 @@ Mounted via `src/routes/external/index.ts` with `verifyApiKey` and `externalCors
 
 Prisma uses multi-file schema organization connected to PostgreSQL:
 
-- **Identity & Tenancy:** `user.prisma` (including `UserRole.WORKER`), `store.prisma` (including `StoreSettings.enableExternalCustomerAuth` and `storeKeys`), `storeUser.prisma`, `authToken.prisma`, `refreshToken.prisma`, `verificationToken.prisma`, `apiKey.prisma`, `storeKey.prisma` (one full-access accessor key per `(storeId, environment)` with `StoreKeyEnvironment` enum `DEVELOPMENT | PRODUCTION` and `rotationAt`).
+- **Identity & Tenancy:** `user.prisma` (including `UserRole.WORKER`), `store.prisma` (including `StoreSettings.enableExternalCustomerAuth`, the online store settings `onlineStoreFaviconUrl`, `onlineStoreContact` JSON, `onlineStoreSeo` JSON and `autoAnswerQuestions`, and `storeKeys`), `storeUser.prisma`, `authToken.prisma`, `refreshToken.prisma`, `verificationToken.prisma`, `apiKey.prisma`, `storeKey.prisma` (one full-access accessor key per `(storeId, environment)` with `StoreKeyEnvironment` enum `DEVELOPMENT | PRODUCTION` and `rotationAt`).
 - **Catalog & Media:**
   - `product.prisma`: `Product` (including optional `shortDescription`, `barcodeType` enum `GTIN | UPC | EAN | BARCODE`, nullable unique-per-store `slug`, `averageRating`, `reviewCount`, `variantOptions` JSON, `seo` JSON, `deliverToAllLocations`, pricing tiers, unit groups, stock status), `ProductVariant` (options map, SKU, GTIN, price, stock, optional image, sort order), `Category`, `ProductCategory`, `Collection` (store-scoped name, unique-per-store `slug`, optional `description`, optional `thumbnailImageId` referencing `GalleryImage`), `ProductCollection`, `ProductImage`.
   - `review.prisma`: `ProductReview` (store/product/customer/order-linked verified customer ratings and comments, unique on `[orderId, productId]`) and `ReviewToken` (SHA-256 hashed single-use review sharing tokens with long expiry and `usedAt` timestamp).
@@ -106,6 +110,7 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 - **Sales & Customers:** `customer.prisma` (indexed on `[storeId, email]` for store-scoped OTP lookups; `source` enum `INTERNAL | EXTERNAL` distinguishing dashboard/billing-created customers from external storefront signups), `customerQuery.prisma`, `coupon.prisma`, `invoice.prisma`, `order.prisma`.
 - **Shipping & Fulfillment:**
   - `shipping.prisma`: `ShippingProfile` (store-scoped default/active profiles and fallback rate), `ShippingZone` (`PINCODE`, `CITY`, `STATE`, `COUNTRY`), `ShippingRule` (`FLAT`, `PRICE_BASED`, `WEIGHT_BASED`), and `ShippingProduct` (`shipping_products` join table linking products to specific shipping profiles).
+- **Web Builder:** `webBuilder.prisma`: `WebStore` (one per store; deployment checkpoints `isDeployed`, `deployedVersion`, `versionCount`, not written yet, and `initializedAt`), `WebBuilderSession` (one per store; `activeJobId` is the job lock, `contextLength` the running token total of the chat) and `WebBuilderMessage` (`USER` / `AGENT`; agent messages carry the job status, stage, tasks, questionnaire, answers and the token usage summed over the job's LLM calls). `Store.isWebStoreInitialized` is set once the init job succeeds.
 - **Engagement & Analytics:** `notification.prisma`, `webhook.prisma`, `stats.prisma` (pre-aggregated daily invoice, product, and customer statistics).
 
 ---
@@ -131,9 +136,13 @@ Active queues and consumers:
 - **Notifications (`${RABBITMQ_NOTIFICATION_QUEUE}_v1`):** `notificationPublisher.service.ts` processes notification jobs with concurrency `10`, persists notifications to PostgreSQL, pushes real-time events to authenticated Socket.IO user rooms (`emitToUser`), and triggers store webhooks (`triggerWebhooks`).
 - **Elasticsearch Sync (`elasticsearch_queue_v1`):** `elasticsearchPublisher.service.ts` and `elasticsearchWorker.service.ts` asynchronously index/delete product and customer documents in Elasticsearch.
 
+- **Web Builder jobs (`WEB_BUILDER_JOB_QUEUE`) and answers (`WEB_BUILDER_USER_EVENT_QUEUE`):** `webBuilderPublisher.service.ts` publishes on a dedicated confirm channel (`createConfirmChannel`). Queue names and arguments must match `web_builder`.
+- **Web Builder events (`WEB_BUILDER_EVENT_QUEUE`):** `webBuilderWorker.service.ts` consumes on its own channel, running jobs in parallel and the events of one job in order. Invalid or repeatedly failing events go to `<queue>_dlq`. Ordering is kept in process memory, so only one server instance may consume this queue.
+
 ### Real-Time WebSockets (`src/lib/socket.ts`)
 - Socket.IO authenticates connections via `handshake.auth.token` or access-token cookies verified with `ACCESS_TOKEN_SECRET`.
-- Authenticated sockets join user-scoped rooms (`user:<userId>`) for live notification delivery.
+- Authenticated sockets join user-scoped rooms (`user:<userId>`) for live notification delivery and `web-builder:messages` updates.
+- `join:store` admits a socket to `store:<storeId>` only if its user is a member of that store.
 
 ### Scheduled Jobs (`src/cron/index.ts`)
 - **`dailyStatCompute.cron.ts` (`0 * * * *`):** Recomputes hourly daily aggregate metrics across invoices, products, and customers into stats tables.
@@ -156,9 +165,28 @@ Active queues and consumers:
 - `checkProductDeliverability` powers `POST /api/v1/orders/check-deliverability` (external API) to report deliverability (`available`) and matched profile/zone details.
 - `calculateShippingCharge` evaluates order line items via `findSuitableShippingProfileForProduct` and applies the highest calculated charge across items in an order.
 
+### Order Pricing (`src/services/order.service.ts`)
+- Orders are priced only by the server. `orderCreateSchema` has no price, discount, tax rate or paid amount, so any that a caller sends are ignored; those belong to invoicing.
+- `calculateOrderBillItem` uses the variant price, or `calculatePrice` (the same tiers and unit groups as billing), and falls back to the MRP. A unit the product is not sold in returns `400`. The buying price is never used as a selling price.
+- Discounts come only from the coupon and tax from `StoreSettings.defaultTaxRate`. New orders are unpaid (`paidAmount` 0).
+
+### Web Builder Jobs (`src/services/webBuilder.service.ts`, `webBuilderEvent.service.ts`)
+- **Routes (`/web-builder/:storeId`, manager level and above):** `GET /` (state and the latest 20 messages), `GET /messages?cursor=` (the 20 messages before `cursor`; both return `nextCursor`, null on the oldest page), `POST /init`, `POST /messages`, `POST /jobs/:jobId/answers`.
+- **Single active job:** `submitJob` claims `WebBuilderSession.activeJobId` with a conditional update in the transaction that stores the user and agent messages; a second prompt gets `409`. The lock is released when the job ends or cannot be published.
+- **Init chaining:** a successful `WEB_BUILDER_STORE_INIT` job marks the store initialized and moves the same agent message to a new `WEB_BUILDER_STORE_DEVELOP` job, whose prompt is the user message that started the init.
+- **Results:** `handleWebBuilderEvent` persists each change, then emits it to managers, admins and owners. Events for finished jobs are ignored. `error_event` is only logged; a failed `end_event` is final. Each `usage_event` (one LLM call) increments the message token counts and the session `contextLength` in one transaction. It is not emitted by itself: each `web-builder:messages` payload and `GET /` carry the current `contextLength`, and each message its `totalTokens`. Tool calls and raw errors are never sent to the client.
+- **Questions:** answers are accepted once, while the questionnaire is open, and forwarded to the worker.
+- **Stale jobs:** a job without events for 2 hours, or 1 hour past its question deadline, is failed on the next read or submission.
+
 ### Shared Store Verification (`src/services/store.service.ts`)
 - `assertStoreActive` throws `403` when a store's status is `DELETED` or `SUSPENDED`.
 - `getActiveStoreById` loads a store with `settings`, throws `404` if missing, and validates it with `assertStoreActive` — reused by `verifyStoreAccess`, `verifyCustomerAuthAccess`, and `verifyCustomerOtp`.
+
+### Online Store Details (`src/services/store.service.ts`, `src/dto/store.dto.ts`)
+- Contact and SEO are saved through `POST /stores/:storeId/update-settings`; `POST /stores/:storeId/upload-favicon` stores a PNG or ICO favicon.
+- `GET /api/v1/store` (`toExternalStoreDto`) is safe to show to shoppers: it returns only values entered for the online store and never the general contact details.
+- `GET /backend/api/v1/worker/store/:storeId` (`toWorkerStoreDto`) adds the store ID and fills empty contact fields from the general store details. `web_builder` reads it to update the details hard coded in a store's code.
+- `autoAnswerQuestions` is a stored preference that nothing reads yet.
 
 ### External Customer OTP Authentication (`src/services/customerAuth.service.ts`)
 1. **Auth Ticket & Redirect:** `GET /api/v1/customers/authenticate?redirect_url=...` validates `redirect_url` via `validateHttpUrl` (`src/utils/url-utils.ts`), stores a short-lived Redis ticket (`createCustomerAuthTicket`), and responds with a `302` redirect to the hosted `/customer-auth?ticket=...` page.

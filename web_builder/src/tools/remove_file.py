@@ -15,7 +15,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     "params": {
         "path": "Relative path of the file or directory to remove.",
         "recursive": "Set True to recursively remove directories and their contents.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

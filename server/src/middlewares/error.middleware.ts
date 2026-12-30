@@ -28,9 +28,15 @@ export const errorMiddleware = (
   }
 
   if (!(error instanceof ApiError)) {
-    const statusCode = error.statusCode || 500;
-    const message = error.message || "Internal Server Error";
-    error = new ApiError(statusCode, message, err?.errors || [], err.stack);
+    // Unexpected errors can carry internal details such as hosts and ports.
+    const isClientError =
+      error.statusCode < 500 || error.name === "MulterError";
+    error = new ApiError(
+      error.statusCode || 500,
+      isClientError ? error.message : "Internal Server Error",
+      isClientError ? err.errors || [] : [],
+      err.stack,
+    );
   }
 
   const response = {

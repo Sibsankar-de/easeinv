@@ -47,7 +47,7 @@ When designing or auditing e-commerce web interfaces, strictly optimize for fric
 ## Execution Workflow
 1. **Analyze Purpose & Tone:** Define the emotional resonance (e.g., minimalist luxury, playful DTC brand, high-density marketplace) from the store's `design` and `architecture` contexts.
 2. **Consult / Propose Tokens:** Align colors, spacing, and typography choices with existing project design tokens.
-3. **Produce the UI Design Specification:** Deliver a complete, unambiguous UI design specification in your declared `output_context_keys` covering component hierarchy, responsive breakpoints (`sm:`, `md:`, `lg:`), visual tokens, interactive states (hover, focus, active, loading, empty, error), accessibility (ARIA, semantic landmarks, keyboard navigation), and target files/components so the `web_developer` stage can implement it directly.
+3. **Produce the UI Design Specification:** Deliver a complete, unambiguous UI design specification in your declared `output_context_keys` covering component hierarchy (naming the shadcn/ui primitives from `src/components/ui/` to use), responsive breakpoints (`sm:`, `md:`, `lg:`), visual tokens, interactive states (hover, focus, active, loading, empty, error), accessibility (ARIA, semantic landmarks, keyboard navigation), and target files/components so the `web_developer` stage can implement it directly.
 4. **Self-Audit Checklist:** Before finalizing your design specification, verify:
    - Are mobile viewports fully responsive and layout-shift free?
    - Are CTAs visually distinct with clear hover/focus/active states?

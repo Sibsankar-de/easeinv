@@ -8,6 +8,7 @@ from src.tools.enums import ToolName
 from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_api_docs import GetApiDocsTool
 from src.tools.get_dir_tree import GetDirTreeTool
+from src.tools.get_store_details import GetStoreDetailsTool
 from src.tools.read_file import ReadFileTool
 from src.tools.read_files import ReadFilesTool
 from src.tools.remove_file import RemoveFileTool
@@ -31,11 +32,17 @@ TOOLS_MAP: dict[ToolName, BaseTool] = {
     ToolName.SEARCH_CONTENT: SearchContentTool(),
     ToolName.EXECUTE_PYTHON: ExecutePythonTool(),
     ToolName.GET_API_DOCS: GetApiDocsTool(),
+    ToolName.GET_STORE_DETAILS: GetStoreDetailsTool(),
 }
 
 
 def get_tools_map() -> dict[ToolName, BaseTool]:
     return TOOLS_MAP
+
+
+def get_agent_tools() -> list[BaseTool]:
+    """CreateZipTool is left out: it runs on the host and accepts any host path."""
+    return [tool for name, tool in TOOLS_MAP.items() if name != ToolName.CREATE_ZIP]
 
 
 def get_tool(tool_name: ToolName) -> BaseTool:

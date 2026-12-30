@@ -18,7 +18,6 @@ from src.agent_manager.tracking import get_current_run_tracker, stage_execution_
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.services.user_interaction import UserInteractionManager
-from src.tools.ask_questions import AskQuestionsTool
 from src.utils.logger import get_logger
 from src.utils.message_builder import build_message
 
@@ -68,6 +67,9 @@ class Planner:
             HumanMessage(content=human_message),
         ]
         tracker = get_current_run_tracker()
+
+        from src.tools.ask_questions import AskQuestionsTool
+
         ask_tool = AskQuestionsTool(
             interaction_manager=self._user_interaction_manager,
             timeout_seconds=self._question_timeout_seconds,

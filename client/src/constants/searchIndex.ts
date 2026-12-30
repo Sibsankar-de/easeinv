@@ -159,6 +159,14 @@ export const searchIndex: SearchIndexItem[] = [
     isStorePage: true,
   },
   {
+    id: "online-store-settings",
+    title: "Online Store Settings",
+    description: "Manage your online store's favicon, contact details, and SEO.",
+    path: "settings/online-store",
+    keywords: ["settings", "online", "store", "favicon", "contact", "seo"],
+    isStorePage: true,
+  },
+  {
     id: "shipping-settings",
     title: "Shipping Settings",
     description: "Manage shipping profiles, delivery zones, and rate rules.",

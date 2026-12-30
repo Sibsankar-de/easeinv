@@ -3,6 +3,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 import json
 from typing import Any
+from weakref import WeakValueDictionary
 import aio_pika
 from aio_pika.abc import (
     AbstractIncomingMessage,
@@ -14,7 +15,7 @@ from botocore.client import BaseClient
 from pydantic import ValidationError
 
 from src.agent_manager.event_streamer import EventStreamer, RabbitMQEventPublisher
-from src.agent_manager.schemas import QuestionAnswerEvent
+from src.agent_manager.schemas import QuestionAnswerEvent, TaskStatus
 from src.config.rabbitmq import RabbitMQConfig, get_rabbitmq_config
 from src.config.s3 import get_s3_client
 from src.schemas.job import Job, JobType
@@ -22,6 +23,7 @@ from src.services.command_execution import CommandExecutionManager
 from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings, settings
 from src.utils.logger import get_logger
+from src.utils.store import normalize_store_id
 from src.workers.base import BaseJobWorker
 from src.workers.develop_worker import StoreDevelopWorker
 from src.workers.init_worker import StoreInitWorker
@@ -72,6 +74,9 @@ class JobManager:
         self.consumer_tag: str | None = None
         self.user_event_consumer_tag: str | None = None
         self._active_tasks: set[asyncio.Task[None]] = set()
+        self._store_locks: WeakValueDictionary[str, asyncio.Lock] = (
+            WeakValueDictionary()
+        )
         self._is_running: bool = False
 
     async def start(self) -> None:
@@ -189,17 +194,41 @@ class JobManager:
                     payload=job.model_dump_json(),
                     headers={"x-error-reason": "Job expired"},
                 )
+                await self._emit_failed_end_event(job, "Job expired")
                 await message.ack()
                 return
 
         try:
-            worker = self._get_worker(job.type)
-            await worker.execute(job)
+            await self._execute_job(job)
             await message.ack()
             logger.info(f"Successfully processed job {job.job_id} ({job.type})")
         except Exception as error:
             logger.error(f"Execution failed for job {job.job_id}: {error}")
             await self._handle_failure(job, message, str(error))
+
+    async def _execute_job(self, job: Job) -> None:
+        # Jobs of one store share a workspace, so one must not clean up under another.
+        store_lock = self._store_locks.setdefault(
+            normalize_store_id(job.store_id), asyncio.Lock()
+        )
+        async with store_lock:
+            worker = self._get_worker(job.type)
+            try:
+                await worker.execute(job)
+            finally:
+                await self._cleanup_workspace(job)
+
+    async def _cleanup_workspace(self, job: Job) -> None:
+        if self.command_executor is None:
+            return
+        try:
+            await self.command_executor.remove_store_workspace(job.store_id)
+            logger.info(f"Removed workspace of store {job.store_id}")
+        except Exception as error:
+            logger.warning(
+                f"Failed to remove workspace of store {job.store_id} "
+                f"after job {job.job_id}: {error}"
+            )
 
     def _get_worker(self, job_type: JobType) -> BaseJobWorker:
         if self.worker_factory is not None:
@@ -222,11 +251,17 @@ class JobManager:
                 command_executor=self.command_executor,
                 s3_client=client,
                 app_settings=self.settings,
+                event_streamer=self.event_streamer,
             )
 
         if issubclass(worker_class, StoreDevelopWorker):
+            if self.command_executor is None:
+                raise RuntimeError(
+                    "CommandExecutionManager is not configured for StoreDevelopWorker"
+                )
             client = self.s3_client if self.s3_client is not None else get_s3_client()
             return worker_class(
+                command_executor=self.command_executor,
                 s3_client=client,
                 app_settings=self.settings,
                 event_streamer=self.event_streamer,
@@ -262,8 +297,21 @@ class JobManager:
                 payload=job.model_dump_json(),
                 headers={"x-error-reason": f"Max retries exceeded: {error_message}"},
             )
+            await self._emit_failed_end_event(
+                job, f"Max retries exceeded: {error_message}"
+            )
 
         await message.ack()
+
+    async def _emit_failed_end_event(self, job: Job, reason: str) -> None:
+        if self.event_streamer is None:
+            return
+        await self.event_streamer.emit_end_event(
+            job_id=job.job_id,
+            store_id=job.store_id,
+            status=TaskStatus.FAILED,
+            message=reason,
+        )
 
     async def _publish_to_queue(
         self,

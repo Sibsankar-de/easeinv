@@ -4,6 +4,10 @@ export const apiKeyStatus = {
   EXPIRED: "EXPIRED",
 };
 
+export const storeScope = {
+  STORE_READ: "store:read",
+};
+
 export const productScope = {
   PRODUCT_READ: "product:read",
 };
@@ -26,13 +30,19 @@ export const orderScope = {
   COUPON_VALIDATE: "coupon:validate",
 };
 
+export const shippingScope = {
+  SHIPPING_READ: "shipping:read",
+};
+
 export const apiKeyScope = {
   ADMIN: "admin",
+  ...storeScope,
   ...productScope,
   ...categoryScope,
   ...collectionScope,
   ...customerScope,
   ...orderScope,
+  ...shippingScope,
 };
 
 export type ApiKeyScope = (typeof apiKeyScope)[keyof typeof apiKeyScope];

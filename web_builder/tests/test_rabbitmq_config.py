@@ -78,7 +78,7 @@ class TestRabbitMQConfig(unittest.IsolatedAsyncioTestCase):
             connection_uri="amqp://localhost",
             job_queue_name="orders",
             retry_delay_ms=4000,
-            user_event_queue_name="user-event-queue",
+            user_event_queue_name="user_event_queue",
         )
         channel = MagicMock()
         channel.declare_queue = AsyncMock(return_value=MagicMock(name="user_events"))
@@ -86,7 +86,7 @@ class TestRabbitMQConfig(unittest.IsolatedAsyncioTestCase):
         queue = await config.declare_user_event_queue(channel)
         self.assertIsNotNone(queue)
         channel.declare_queue.assert_called_once_with(
-            "user-event-queue", durable=True
+            "user_event_queue", durable=True
         )
 
 

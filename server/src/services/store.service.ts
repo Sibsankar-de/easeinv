@@ -235,6 +235,37 @@ export const uploadStoreLogo = async (
   return logoUrl;
 };
 
+const FAVICON_MIME_TYPES = [
+  "image/png",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+];
+
+export const uploadStoreFavicon = async (
+  storeId: string,
+  file?: Express.Multer.File,
+) => {
+  if (!file || !FAVICON_MIME_TYPES.includes(file.mimetype)) {
+    throw new ApiError(
+      StatusCodes.BAD_REQUEST,
+      "Favicon must be a PNG or ICO file",
+    );
+  }
+
+  const { url } = await uploadToS3(
+    file.buffer,
+    file.originalname,
+    storageFolders.STORE_FAVICON,
+    file.mimetype,
+  );
+  await prisma.storeSettings.update({
+    where: { storeId },
+    data: { onlineStoreFaviconUrl: url },
+  });
+
+  return url;
+};
+
 export const uploadInvoicePaymentQrCode = async (
   storeId: string,
   file?: Express.Multer.File,

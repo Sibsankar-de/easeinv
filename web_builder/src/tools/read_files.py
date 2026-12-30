@@ -15,7 +15,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
     ),
     "params": {
         "paths": "List of relative file paths (directory + filename) to read.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 

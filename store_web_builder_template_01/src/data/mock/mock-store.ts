@@ -1,8 +1,7 @@
 import type { StoreConfigDTO } from "@/types";
 
 export const MOCK_STORE_CONFIG: StoreConfigDTO = {
-  id: "store_[STORE_SLUG]_01",
-  slug: "[STORE_SLUG]",
+  id: "[STORE_ID]",
   name: "[STORE_NAME]",
   tagline: "[STORE_TAGLINE]",
   announcementText: "[STORE_ANNOUNCEMENT_TEXT]",
@@ -11,7 +10,7 @@ export const MOCK_STORE_CONFIG: StoreConfigDTO = {
   manifestoQuote: "[STORE_BRAND_MANIFESTO]",
   manifestoAuthor: "[STORE_BRAND_MANIFESTO_AUTHOR]",
   logoUrl: "[STORE_LOGO_URL]",
-  faviconUrl: "[STORE_FAVICON_URL]",
+  faviconUrl: "/favicon.ico",
   currency: "USD",
   currencySymbol: "$",
   locale: "en-US",
@@ -28,7 +27,7 @@ export const MOCK_STORE_CONFIG: StoreConfigDTO = {
     github: "[STORE_GITHUB_URL]",
   },
   seo: {
-    metaTitle: "[STORE_NAME] — [STORE_TAGLINE]",
+    metaTitle: "[STORE_META_TITLE]",
     metaDescription: "[STORE_META_DESCRIPTION]",
     keywords: ["[STORE_KEYWORD_1]", "[STORE_KEYWORD_2]", "[STORE_KEYWORD_3]"],
   },

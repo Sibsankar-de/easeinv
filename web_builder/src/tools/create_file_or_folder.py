@@ -17,7 +17,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "is_directory": "Set True to create a directory instead of a file.",
         "content": "Initial text content to write when creating a file.",
         "overwrite": "Set True to overwrite an existing file.",
-        "cwd": "Optional working directory relative to the store workspace.",
+        "cwd": "Optional working directory relative to the store repository.",
     },
 }
 
