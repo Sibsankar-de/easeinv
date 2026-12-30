@@ -32,5 +32,14 @@ class Settings(BaseSettings):
         password = quote(self.RABBITMQ_PASSWORD, safe="")
         return f"amqp://{user}:{password}@{self.RABBITMQ_HOST}:{self.RABBITMQ_PORT}"
 
+    DEPLOYMENT_JOB_QUEUE: str = "deployment_job_queue"
+    DEPLOYMENT_EVENT_QUEUE: str = "deployment_event_queue"
+    RABBITMQ_RETRY_DELAY_MS: int = 5000
+
+    PREVIEW_CONTAINER_NAME: str = "easeinv-preview"
+    PREVIEW_WILDCARD_URL: str = "http://*.preview.localhost:8090"
+    PREVIEW_PORT_START: int = 3000
+    PREVIEW_PORT_END: int = 30000
+
 
 settings = Settings()

@@ -5,6 +5,15 @@ from src.config.rabbitmq import RabbitMQConfig, RabbitMQConnectionProvider
 from src.settings import Settings
 
 
+def build_config() -> RabbitMQConfig:
+    return RabbitMQConfig(
+        connection_uri="amqp://localhost",
+        job_queue_name="jobs",
+        event_queue_name="events",
+        retry_delay_ms=4000,
+    )
+
+
 class TestRabbitMQConfig(unittest.IsolatedAsyncioTestCase):
     def test_from_settings_escapes_credentials(self) -> None:
         config = RabbitMQConfig.from_settings(
@@ -23,7 +32,7 @@ class TestRabbitMQConfig(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_connect_uses_connection_uri(self) -> None:
-        config = RabbitMQConfig(connection_uri="amqp://localhost")
+        config = build_config()
 
         with patch(
             "src.config.rabbitmq.aio_pika.connect_robust", new_callable=AsyncMock
@@ -37,10 +46,32 @@ class TestRabbitMQConfig(unittest.IsolatedAsyncioTestCase):
         connection = MagicMock()
         connection.channel = AsyncMock()
 
-        channel = await RabbitMQConfig("amqp://localhost").get_channel(connection)
+        channel = await build_config().get_channel(connection)
 
         connection.channel.assert_awaited_once_with()
         self.assertIs(channel, connection.channel.return_value)
+
+    async def test_declare_job_queues_routes_failures_through_retry(self) -> None:
+        channel = MagicMock()
+        channel.declare_queue = AsyncMock()
+
+        await build_config().declare_job_queues(channel)
+
+        dlq, retry, main = channel.declare_queue.await_args_list
+        self.assertEqual(dlq.args, ("jobs_dlq",))
+        self.assertEqual(retry.args, ("jobs_retry",))
+        self.assertEqual(
+            retry.kwargs["arguments"],
+            {
+                "x-dead-letter-exchange": "",
+                "x-dead-letter-routing-key": "jobs",
+                "x-message-ttl": 4000,
+            },
+        )
+        self.assertEqual(main.args, ("jobs",))
+        self.assertEqual(
+            main.kwargs["arguments"]["x-dead-letter-routing-key"], "jobs_retry"
+        )
 
 
 if __name__ == "__main__":

@@ -57,6 +57,7 @@ Maintain a clean, self-documenting codebase. Unnecessary comments add noise, deg
    - Do not write comments explaining what the code is visibly doing (e.g., `# parse request`, `# call service`, `# return response`, `# loop through items`, `# initialize list`).
    - Do not add section separator comments (e.g., `# ==================== IMPORTS ====================`).
    - Do not add file header banners or author signatures.
+   - Do not write future-supportive comments about planned, upcoming, or possible later work (e.g., `# will be done in future`, `# TODO: support X later`, `# placeholder for ...`). Comments describe only what the code does today.
 2. **Never leave dead or commented-out code:**
    - Dead code must be deleted immediately. Version control preserves history.
 3. **No redundant docstrings:**
