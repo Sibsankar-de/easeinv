@@ -6,6 +6,7 @@ import { initSocketServer } from "./lib/socket";
 import { startWorker } from "./services/emailPublisher.service";
 import { startNotificationWorker } from "./services/notificationPublisher.service";
 import { startWebBuilderEventWorker } from "./services/webBuilderWorker.service";
+import { startDeploymentEventWorker } from "./services/deploymentWorker.service";
 import { startElasticsearchWorker } from "./services/elasticsearchWorker.service";
 import { connectElasticsearch } from "./lib/elasticsearch";
 import { connectRedis } from "./lib/redis";
@@ -36,6 +37,7 @@ connectDB().then(() => {
   });
 
   startWebBuilderEventWorker();
+  startDeploymentEventWorker();
 
   // connect to Redis for customer auth sessions & OTPs
   connectRedis().catch((err) => {

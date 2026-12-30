@@ -16,13 +16,29 @@ enum WebBuilderMessageStatus {
   FAILED
 }
 
+enum WebStorePreviewStatus {
+  STOPPED
+  STARTING
+  RUNNING
+  FAILED
+}
+
 model WebStore {
   id              String    @id @default(uuid()) @db.Uuid
   storeId         String    @unique @db.Uuid
+  /// Public hostname label of the web store, unrelated to its API key.
+  storeKey        String    @unique
   isDeployed      Boolean   @default(false)
   deployedVersion Int?
   versionCount    Int       @default(0)
   initializedAt   DateTime?
+
+  /// Latest preview job; results of older jobs are ignored.
+  previewJobId  String?               @unique @db.Uuid
+  previewStatus WebStorePreviewStatus @default(STOPPED)
+  /// Set only while the preview is running.
+  previewUrl    String?
+
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

@@ -3,12 +3,15 @@ import {
   WebBuilderMessage,
   WebBuilderMessageRole,
   WebBuilderMessageStatus,
+  WebStore,
+  WebStorePreviewStatus,
 } from "@prisma/client";
+import { WebBuilderTaskState } from "../enums/webBuilder.enum";
 
 export interface WebBuilderTask {
   id: string;
   name: string;
-  state: "pending" | "running" | "completed" | "failed";
+  state: WebBuilderTaskState;
 }
 
 export interface WebBuilderQuestion {
@@ -49,9 +52,17 @@ export interface WebBuilderMessagePageDto {
   nextCursor: string | null;
 }
 
+export interface WebStorePreviewDto {
+  status: WebStorePreviewStatus;
+  url: string | null;
+  updatedAt: Date;
+}
+
 export interface WebBuilderStateDto extends WebBuilderMessagePageDto {
   isInitialized: boolean;
   contextLength: number;
+  /** Null until the online store is set up. */
+  preview: WebStorePreviewDto | null;
 }
 
 export interface WebBuilderJobDto {
@@ -59,6 +70,14 @@ export interface WebBuilderJobDto {
   status: WebBuilderMessageStatus;
   messages: WebBuilderMessageDto[];
 }
+
+export const toWebStorePreviewDto = (
+  webStore: Pick<WebStore, "previewStatus" | "previewUrl" | "updatedAt">,
+): WebStorePreviewDto => ({
+  status: webStore.previewStatus,
+  url: webStore.previewUrl,
+  updatedAt: webStore.updatedAt,
+});
 
 export const toWebBuilderMessageDto = (
   message: WebBuilderMessage,

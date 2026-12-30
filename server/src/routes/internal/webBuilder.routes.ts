@@ -3,6 +3,8 @@ import {
   getWebBuilderMessages,
   getWebBuilderState,
   initWebStore,
+  showWebStorePreview,
+  stopWebStorePreview,
   submitWebBuilderAnswers,
   submitWebBuilderMessage,
 } from "../../controllers/internal/webBuilder.controller";
@@ -29,6 +31,12 @@ router.post(
   "/:storeId/jobs/:jobId/answers",
   verifyManagerLevelAccess,
   submitWebBuilderAnswers,
+);
+router.post("/:storeId/preview", verifyManagerLevelAccess, showWebStorePreview);
+router.delete(
+  "/:storeId/preview",
+  verifyManagerLevelAccess,
+  stopWebStorePreview,
 );
 
 export default router;

@@ -10,16 +10,19 @@ import { StatusCodes } from "http-status-codes";
 import { ManagerLevelRoles } from "../constants/userStoreRoles";
 import {
   toWebBuilderMessageDto,
+  toWebStorePreviewDto,
   WebBuilderJobDto,
   WebBuilderMessagePageDto,
   WebBuilderQuestion,
   WebBuilderStateDto,
 } from "../dto/webBuilder.dto";
+import { SocketEvent } from "../enums/socket.enum";
 import { prisma } from "../lib/prisma";
 import { emitToUser } from "../lib/socket";
 import { SubmitWebBuilderAnswersDTO } from "../schemas/webBuilder.schema";
 import { ApiError } from "../utils/apiErrorHandler";
 import { createModuleLogger } from "../utils/logger";
+import { generateSecureToken } from "../utils/token-generator";
 import {
   publishWebBuilderAnswers,
   publishWebBuilderJob,
@@ -37,43 +40,53 @@ export const ACTIVE_JOB_STATUSES: WebBuilderMessageStatus[] = [
   WebBuilderMessageStatus.WAITING_FOR_ANSWER,
 ];
 
+const generateWebStoreKey = () => `store_${generateSecureToken(32)}`;
+
 const getJobExpiry = () => new Date(Date.now() + JOB_IDLE_TIMEOUT_MS);
 
-/** Pushes messages to every store member who may use the web builder. */
+/** Pushes an event to every store member who may use the web builder. */
+export const emitToWebBuilderUsers = async (
+  storeId: string,
+  event: SocketEvent,
+  payload: unknown,
+): Promise<void> => {
+  const members = await prisma.storeUser.findMany({
+    where: { storeId, role: { in: ManagerLevelRoles } },
+    select: { userId: true },
+  });
+  members.forEach(({ userId }) => emitToUser(userId, event, payload));
+};
+
 export const emitWebBuilderMessages = async (
   storeId: string,
   messages: WebBuilderMessage[],
 ): Promise<void> => {
-  const [store, members] = await Promise.all([
-    prisma.store.findUnique({
-      where: { id: storeId },
-      select: {
-        isWebStoreInitialized: true,
-        webBuilderSession: { select: { contextLength: true } },
-      },
-    }),
-    prisma.storeUser.findMany({
-      where: { storeId, role: { in: ManagerLevelRoles } },
-      select: { userId: true },
-    }),
-  ]);
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      isWebStoreInitialized: true,
+      webBuilderSession: { select: { contextLength: true } },
+    },
+  });
   if (!store) return;
 
-  const payload = {
+  await emitToWebBuilderUsers(storeId, SocketEvent.WEB_BUILDER_MESSAGES, {
     storeId,
     isInitialized: store.isWebStoreInitialized,
     contextLength: store.webBuilderSession?.contextLength ?? 0,
     messages: messages.map(toWebBuilderMessageDto),
-  };
-  members.forEach(({ userId }) =>
-    emitToUser(userId, "web-builder:messages", payload),
-  );
+  });
 };
+
+type FinishedJobStatus = Extract<
+  WebBuilderMessageStatus,
+  "COMPLETED" | "FAILED"
+>;
 
 /** Ends an active job and releases the session lock. Returns null if it already ended. */
 export const finishWebBuilderJob = async (
   jobId: string,
-  status: "COMPLETED" | "FAILED",
+  status: FinishedJobStatus,
   error: string | null = null,
 ): Promise<WebBuilderMessage | null> =>
   prisma.$transaction(async (tx) => {
@@ -114,7 +127,7 @@ const releaseStaleJob = async (storeId: string): Promise<void> => {
 
   const failed = await finishWebBuilderJob(
     session.activeJobId,
-    "FAILED",
+    WebBuilderMessageStatus.FAILED,
     "Job timed out without a result",
   );
   if (failed) await emitWebBuilderMessages(storeId, [failed]);
@@ -140,7 +153,7 @@ export const dispatchWebBuilderJob = async (
     log.error(`[Web Builder] Failed to publish job ${jobId}: ${error}`);
     const failed = await finishWebBuilderJob(
       jobId,
-      "FAILED",
+      WebBuilderMessageStatus.FAILED,
       "Job could not be queued",
     );
     if (failed) await emitWebBuilderMessages(storeId, [failed]);
@@ -192,7 +205,7 @@ const submitJob = async (
     if (isInit) {
       await tx.webStore.upsert({
         where: { storeId },
-        create: { storeId },
+        create: { storeId, storeKey: generateWebStoreKey() },
         update: {},
       });
     }
@@ -274,6 +287,9 @@ export const getWebBuilderState = async (
       select: {
         isWebStoreInitialized: true,
         webBuilderSession: { select: { contextLength: true } },
+        webStore: {
+          select: { previewStatus: true, previewUrl: true, updatedAt: true },
+        },
       },
     }),
     getWebBuilderMessages(storeId),
@@ -282,6 +298,7 @@ export const getWebBuilderState = async (
   return {
     isInitialized: store.isWebStoreInitialized,
     contextLength: store.webBuilderSession?.contextLength ?? 0,
+    preview: store.webStore && toWebStorePreviewDto(store.webStore),
     ...page,
   };
 };
