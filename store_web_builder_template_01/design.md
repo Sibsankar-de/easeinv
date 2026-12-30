@@ -161,3 +161,7 @@ Base radius `--radius: 0.625rem` (10px):
 - Value proposition strip: Express Tracked Delivery, Secure Payments, 30-Day Guarantee.
 - Four-column directory: Store Profile & Contact, Collections, Customer Care, and About & Policies.
 - Mandatory bottom attribution: `Built with Easeinv` linking to `https://easeinv.app` (permanently locked across all store instances).
+
+### 5.8 Not Found (`src/app/not-found.tsx`)
+- Shown for unknown addresses and for products or collections that do not exist, inside the regular header and footer.
+- Centered layout with a monospace `404` tag, title, one-line explanation, and buttons to the home page and the shopping bag.
