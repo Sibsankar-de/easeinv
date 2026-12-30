@@ -14,18 +14,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s | [STORE_NAME]",
-    default: "[STORE_NAME] — [STORE_TAGLINE]",
-  },
-  description:
-    "[STORE_META_DESCRIPTION]",
-  robots: {
-    index: true,
-    follow: true,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const store = await getStoreConfig();
+  return {
+    title: {
+      template: `%s | ${store.name}`,
+      default: store.seo.metaTitle,
+    },
+    description: store.seo.metaDescription,
+    keywords: store.seo.keywords,
+    icons: { icon: store.faviconUrl ?? "/favicon.ico" },
+    robots: {
+      index: true,
+      follow: true,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,

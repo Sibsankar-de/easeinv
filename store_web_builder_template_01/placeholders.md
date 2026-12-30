@@ -32,10 +32,10 @@ find src/ -type f \( -name "*.tsx" -o -name "*.ts" \) -exec sed -i 's/\[STORE_NA
 | Placeholder Flag | Description | Sample Real-World Value | Primary File Locations |
 |---|---|---|---|
 | `[STORE_NAME]` | Primary merchant or brand name displayed across header, footer, page titles, and receipts. | `Aura Soundworks` | `mock-store.ts`, `store-header.tsx`, `store-footer.tsx`, `layout.tsx`, `checkout/page.tsx` |
-| `[STORE_SLUG]` | URL-friendly unique store identifier used in slugs and API routes. | `aura-soundworks` | `mock-store.ts`, `mock-products.ts` |
+| `[STORE_ID]` | Easeinv ID of the store. | `770e8400-e29b-41d4-a716-446655440002` | `mock-store.ts`, `mock-products.ts` |
 | `[STORE_TAGLINE]` | Short, punchy brand tagline displayed in hero copy, footer, and meta tags. | `Acoustic Hardware for Discerning Creators` | `mock-store.ts`, `(public)/page.tsx`, `layout.tsx` |
 | `[STORE_LOGO_URL]` | Image path or CDN URL for the store's primary logo. | `/store-logo.svg` | `mock-store.ts`, `store-header.tsx` |
-| `[STORE_FAVICON_URL]` | Browser tab favicon path. | `/favicon.ico` | `mock-store.ts` |
+| `[STORE_FAVICON_URL]` | Browser tab favicon path. | `/favicon.ico` (default) | `mock-store.ts`, `layout.tsx` |
 
 ### 2.2 Editorial & Marketing Copy
 
@@ -93,7 +93,6 @@ import path from "path";
 
 const REPLACEMENTS: Record<string, string> = {
   "[STORE_NAME]": "Horizon Goods Co.",
-  "[STORE_SLUG]": "horizon-goods",
   "[STORE_TAGLINE]": "Thoughtfully crafted everyday essentials.",
   "[STORE_CONTACT_EMAIL]": "hello@horizongoods.com",
   "[STORE_CONTACT_PHONE]": "+1 (888) 420-9900",

@@ -20,6 +20,7 @@ Your job is to analyze the provided store context and decompose the user's reque
    - Whenever the user request involves UI/UX changes, visual updates, or new UI components/pages, plan a `uiux_designer` node first to design the UI update and pass its output specification (via `output_context_keys` → `input_context_keys`) to a subsequent `web_developer` node to implement it.
    - For purely non-UI coding tasks, assign `web_developer` directly.
    - When a task involves Easeinv storefront APIs (products, categories, reviews, customer authentication, shipping, deliverability, orders), instruct the node to call `get_api_docs` first, execute all external `/api/v1/*` calls strictly on the Next.js server (never from client code), never spawn or call undocumented endpoints, and never plan any database or other backend service connection.
+   - When a task fills in or updates store details (name, logo, favicon, contact, or SEO), instruct the node to call `get_store_details` first and update the hard coded values in the store code. Never ask the owner for details this tool returns.
 
 7. **User clarification (`ask_questions`)**:
    - The questions are shown to the shop owner, who is not technical. Ask when their preference matters, and decide the rest yourself.

@@ -179,6 +179,7 @@ Shopify-style two-column layout from `components/ui/form-layout.tsx`, full page 
   **live summary** that reflects unsaved edits (preview, price range, margin, stock health,
   discount sentence…).
 * Fields: `FormField` (label, required marker, info tooltip, hint). Toggles: `FormSwitch`.
+  Keyword lists: `KeywordInput`.
   Dependent fields appear only when their switch is on (e.g. quantity under "Track quantity").
 * Actions: primary save in the header action slot **and** in `FormActions` at the bottom.
 

@@ -3,6 +3,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 import json
 from typing import Any
+from weakref import WeakValueDictionary
 import aio_pika
 from aio_pika.abc import (
     AbstractIncomingMessage,
@@ -22,6 +23,7 @@ from src.services.command_execution import CommandExecutionManager
 from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings, settings
 from src.utils.logger import get_logger
+from src.utils.store import normalize_store_id
 from src.workers.base import BaseJobWorker
 from src.workers.develop_worker import StoreDevelopWorker
 from src.workers.init_worker import StoreInitWorker
@@ -72,6 +74,9 @@ class JobManager:
         self.consumer_tag: str | None = None
         self.user_event_consumer_tag: str | None = None
         self._active_tasks: set[asyncio.Task[None]] = set()
+        self._store_locks: WeakValueDictionary[str, asyncio.Lock] = (
+            WeakValueDictionary()
+        )
         self._is_running: bool = False
 
     async def start(self) -> None:
@@ -194,13 +199,36 @@ class JobManager:
                 return
 
         try:
-            worker = self._get_worker(job.type)
-            await worker.execute(job)
+            await self._execute_job(job)
             await message.ack()
             logger.info(f"Successfully processed job {job.job_id} ({job.type})")
         except Exception as error:
             logger.error(f"Execution failed for job {job.job_id}: {error}")
             await self._handle_failure(job, message, str(error))
+
+    async def _execute_job(self, job: Job) -> None:
+        # Jobs of one store share a workspace, so one must not clean up under another.
+        store_lock = self._store_locks.setdefault(
+            normalize_store_id(job.store_id), asyncio.Lock()
+        )
+        async with store_lock:
+            worker = self._get_worker(job.type)
+            try:
+                await worker.execute(job)
+            finally:
+                await self._cleanup_workspace(job)
+
+    async def _cleanup_workspace(self, job: Job) -> None:
+        if self.command_executor is None:
+            return
+        try:
+            await self.command_executor.remove_store_workspace(job.store_id)
+            logger.info(f"Removed workspace of store {job.store_id}")
+        except Exception as error:
+            logger.warning(
+                f"Failed to remove workspace of store {job.store_id} "
+                f"after job {job.job_id}: {error}"
+            )
 
     def _get_worker(self, job_type: JobType) -> BaseJobWorker:
         if self.worker_factory is not None:

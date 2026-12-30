@@ -195,6 +195,41 @@ class TestDockerCommandExecutionManager(unittest.IsolatedAsyncioTestCase):
             await self.manager.execute(["ls"])
         self.assertIn("docker executable not found", str(ctx.exception))
 
+    @patch("asyncio.create_subprocess_exec")
+    async def test_remove_store_workspace_runs_script_as_root(
+        self, mock_subprocess: AsyncMock
+    ) -> None:
+        mock_proc = AsyncMock()
+        mock_proc.returncode = 0
+        mock_proc.communicate.return_value = (b"", b"")
+        mock_subprocess.return_value = mock_proc
+
+        await self.manager.remove_store_workspace("100")
+
+        self.assertEqual(
+            mock_subprocess.call_args[0],
+            (
+                "docker",
+                "exec",
+                "-i",
+                "-u",
+                "0",
+                "test_executor_container",
+                "/scripts/remove_store_workspace.sh",
+                "store-100",
+                "/workspace/store-100",
+            ),
+        )
+
+    @patch("asyncio.create_subprocess_exec")
+    async def test_remove_store_workspace_rejects_unsafe_store_id(
+        self, mock_subprocess: AsyncMock
+    ) -> None:
+        for store_id in ("store-1/../store-2", "store-1/..", "store-1 x"):
+            with self.assertRaises(CommandExecutionError):
+                await self.manager.remove_store_workspace(store_id)
+        mock_subprocess.assert_not_called()
+
     def test_factory_function(self) -> None:
         executor = get_command_execution_manager(self.settings)
         self.assertIsInstance(executor, DockerCommandExecutionManager)
@@ -259,6 +294,33 @@ class TestDockerCommandExecutionIntegration(unittest.IsolatedAsyncioTestCase):
         # Path traversal from Store 1 manager boundary check
         with self.assertRaises(CommandExecutionError):
             await self.manager.execute(["ls"], cwd="/workspace/store-test-store-int-2", store_id=store_1)
+
+    async def test_remove_store_workspace_deletes_locked_files_and_processes(self) -> None:
+        store_id = "store-file-test"
+        await self.manager.create_store_user(store_id)
+        setup_res = await self.manager.execute(
+            "mkdir locked && touch locked/a && chmod 500 locked; "
+            "nohup sleep 300 >/dev/null 2>&1 &",
+            store_id=store_id,
+        )
+        self.assertEqual(setup_res.exit_code, 0)
+
+        await self.manager.remove_store_workspace(store_id)
+
+        store_dir = Path(self.manager.settings.WORKSPACE_DIR) / store_id
+        self.assertFalse(store_dir.exists())
+        # A killed orphan stays listed as a zombie because PID 1 does not reap it.
+        live_owners = await self.manager.execute(
+            "for p in /proc/[0-9]*; do "
+            "grep -q '^State:.*Z' $p/status 2>/dev/null || stat -c %U $p 2>/dev/null; "
+            "done; true"
+        )
+        self.assertIn("root", live_owners.stdout.split())
+        self.assertNotIn(store_id, live_owners.stdout.split())
+
+        await self.manager.create_store_user(store_id)
+        reuse_res = await self.manager.execute("touch again.txt", store_id=store_id)
+        self.assertEqual(reuse_res.exit_code, 0)
 
     async def test_create_file_inside_store_workspace(self) -> None:
         store_id = "store-file-test"

@@ -173,6 +173,23 @@ export const verifyApiKeyScope = (allowedScopes: (ApiKeyScope | string)[]) => {
   };
 };
 
+/** A key used in a browser is visible to every visitor, so it must not reach customer data. */
+export const verifyServerOnlyKey = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.apiKey?.allowClientRequest) {
+    return next(
+      new ApiError(
+        StatusCodes.FORBIDDEN,
+        "Orders can only be read with a server-side API key. Use a key that does not allow client requests.",
+      ),
+    );
+  }
+  next();
+};
+
 export const verifyExternalCustomerAuthEnabled = (
   req: Request,
   res: Response,

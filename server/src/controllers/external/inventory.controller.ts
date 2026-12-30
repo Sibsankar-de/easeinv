@@ -9,6 +9,11 @@ import * as reviewService from "../../services/review.service";
 import { uuidSchema } from "../../schemas/base.schema";
 import { collectionListQuerySchema } from "../../schemas/collection.schema";
 import { externalReviewQuerySchema } from "../../schemas/review.schema";
+import {
+  toExternalProductDto,
+  toExternalProductSummaryDto,
+} from "../../dto/external.dto";
+import { externalProductSortSchema } from "../../schemas/product.schema";
 import { validateBody } from "../../utils/validate.utils";
 
 export const getProducts = asyncHandler(async (req: Request, res: Response) => {
@@ -16,7 +21,10 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
   const page = parseInt((req.query.page as string) || "1");
   const limit = parseInt((req.query.limit as string) || "20");
   const query = (req.query.query as string) || "";
-  const sortBy = (req.query.sortBy as string) || "createdAt";
+  const sortBy = validateBody(
+    externalProductSortSchema,
+    req.query.sortBy || undefined,
+  );
   const sortOrder = req.query.sortOrder === "desc" ? "desc" : "asc";
   const categoryId = (req.query.categoryId as string) || undefined;
   const collectionId = (req.query.collectionId as string) || undefined;
@@ -32,9 +40,16 @@ export const getProducts = asyncHandler(async (req: Request, res: Response) => {
     collectionId,
   });
 
-  return res
-    .status(StatusCodes.OK)
-    .json(new ApiResponse(StatusCodes.OK, productList, "Products fetched"));
+  return res.status(StatusCodes.OK).json(
+    new ApiResponse(
+      StatusCodes.OK,
+      {
+        ...productList,
+        docs: productList.docs.map(toExternalProductSummaryDto),
+      },
+      "Products fetched",
+    ),
+  );
 });
 
 export const getProductBySlug = asyncHandler(
@@ -49,7 +64,13 @@ export const getProductBySlug = asyncHandler(
 
     return res
       .status(StatusCodes.OK)
-      .json(new ApiResponse(StatusCodes.OK, product, "Product fetched"));
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          toExternalProductDto(product),
+          "Product fetched",
+        ),
+      );
   },
 );
 
@@ -62,7 +83,13 @@ export const searchProducts = asyncHandler(
 
     return res
       .status(StatusCodes.OK)
-      .json(new ApiResponse(StatusCodes.OK, searchResults, "Products fetched"));
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          searchResults.map(toExternalProductSummaryDto),
+          "Products fetched",
+        ),
+      );
   },
 );
 

@@ -34,7 +34,21 @@ Maintaining clean, production-grade code quality is mandatory for every change:
 
 ---
 
-## 3. Code Commenting Policy (No AI-tic or Bad Comments)
+## 3. External API Safety (MANDATORY)
+
+Everything returned by an external API (`/api/v1/*`) can reach shoppers and third parties. Whenever you add or change one, make sure no sensitive or EaseInv-internal data can leak through it:
+
+- **Never return internal data:** costs and buying prices, profit and margins, stock alert settings, staff or owner IDs, internal customer ratings and marks, payment notes, general store contact details, bank details, keys and tokens, or infrastructure details.
+- **Allowlist every response:** Never return a Prisma record or an internal DTO directly. Map the result with a `toExternal*Dto` mapper that lists each exposed field (see `src/dto/external.dto.ts`), including nested objects. Never build it by removing fields from an internal object, because fields added later would leak.
+- **Check indirect leaks:** Allowlist sort and filter fields (sorting by buying price reveals the cost order), and keep internal details out of error messages.
+- **Protect customer data:** Endpoints that read customer or order data must reject browser keys with `verifyServerOnlyKey`. Give every endpoint the narrowest API key scope that fits.
+- **Never trust amounts from the caller:** Prices, discounts, taxes, and paid amounts are always calculated on the server.
+- **Keep internal needs separate:** If an internal service such as `web_builder` needs more data, add a worker API (`/backend/api/v1/worker/*`) instead of widening an external response.
+- **Verify the real response:** Before finishing, call the endpoint and check the full JSON, including nested objects and error cases, for anything listed above.
+
+---
+
+## 4. Code Commenting Policy (No AI-tic or Bad Comments)
 
 Keep code clean and self-documenting. Bad or AI-generated filler comments are strictly prohibited:
 
@@ -46,7 +60,7 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 
 ---
 
-## 4. Architecture Maintenance (`architecture.md`)
+## 5. Architecture Maintenance (`architecture.md`)
 
 - **Separation of concerns:** Keep `AGENTS.md` strictly for rules and engineering guidelines; document system design and component details in `architecture.md`.
 - **Keep `architecture.md` up to date (MANDATORY):** Before completing any task that introduces or modifies architectural or structural elements in `server/` (such as new services, infrastructure clients/containers, middlewares, route groups, auth flows, cron jobs, utilities, constants, or database models/relationships), always review and update `architecture.md` to reflect the changes accurately.
@@ -54,14 +68,14 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 
 ---
 
-## 5. User-Facing Documentation Sync
+## 6. User-Facing Documentation Sync
 
 - **Check docs impact & ask before editing:** Whenever a change affects public APIs, endpoints, parameters, request/response shapes, scopes, status codes, settings, or user-facing flows, check whether the corresponding docs in `client/` (`src/components/doc-markdowns/`, `src/app/(pages)/(public)/(docs)/`, `src/constants/docs-nav.ts`, `src/lib/api-explorer/`) need to be added or updated. Keep dashboard workflows strictly in *User guides* and API endpoints/schemas/scopes strictly in *API reference* (`src/lib/api-explorer/endpoints.ts` / *Developer reference*) — never put API details in user guides. Always ask the user for permission before modifying docs unless they explicitly requested the docs update.
 - **Sync `web_builder` external API doc:** Whenever any external API (`/api/v1/*`) endpoint, parameter, request schema, response shape, scope, or status code changes, always check `../web_builder/src/prompt/api-docs.md` and ask the user for permission to update it, then update it once approved.
 
 ---
 
-## 6. Maintaining `AGENTS.md`
+## 7. Maintaining `AGENTS.md`
 
 - **Update when guidelines evolve:** Whenever a new code-specific rule, layer boundary, or recurring engineering convention needs to be enforced in `server/`, update `AGENTS.md` directly so future agents follow it.
 - **No dates or changelogs:** Do not add dates, timestamps, or chronological logs to `AGENTS.md`.

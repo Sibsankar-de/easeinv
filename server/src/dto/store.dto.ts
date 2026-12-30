@@ -1,4 +1,8 @@
 import { Store, StoreSettings } from "@prisma/client";
+import { productSeoConverter } from "../converters/product.converter";
+import { onlineStoreContactConverter } from "../converters/store.converter";
+import { ProductSeoDto } from "../schemas/product.schema";
+import { OnlineStoreContactDto } from "../schemas/store.schema";
 
 export type StoreWithSettings = Store & {
   settings: StoreSettings | null;
@@ -29,6 +33,10 @@ export interface StoreSettingsResponseDto {
   invoicePaymentQrCode: string;
   invoiceBankDetails?: StoreBankDetailsDto;
   customUnits: { key: string; value: string }[];
+  onlineStoreFaviconUrl: string;
+  onlineStoreContact: OnlineStoreContactDto;
+  onlineStoreSeo: ProductSeoDto;
+  autoAnswerQuestions: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -70,6 +78,29 @@ export interface StoreSummaryResponseDto {
   createdAt: Date;
 }
 
+export interface ExternalStoreResponseDto {
+  name: string;
+  currencyCode: string;
+  country: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+  contact: {
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+    supportHours: string | null;
+  };
+  seo: {
+    title: string | null;
+    description: string | null;
+    keywords: string[];
+  };
+}
+
+export interface WorkerStoreResponseDto extends ExternalStoreResponseDto {
+  id: string;
+}
+
 export const toStoreSettingsDto = (
   settings: StoreSettings,
 ): StoreSettingsResponseDto => ({
@@ -92,6 +123,10 @@ export const toStoreSettingsDto = (
     ? (settings.invoiceBankDetails as unknown as StoreBankDetailsDto)
     : undefined,
   customUnits: (settings.customUnits as { key: string; value: string }[]) ?? [],
+  onlineStoreFaviconUrl: settings.onlineStoreFaviconUrl,
+  onlineStoreContact: onlineStoreContactConverter(settings.onlineStoreContact),
+  onlineStoreSeo: productSeoConverter(settings.onlineStoreSeo),
+  autoAnswerQuestions: settings.autoAnswerQuestions,
   createdAt: settings.createdAt,
   updatedAt: settings.updatedAt,
 });
@@ -122,6 +157,56 @@ export const toStoreDto = (
   createdAt: store.createdAt,
   updatedAt: store.updatedAt,
 });
+
+const formatStoreAddress = (store: Store): string =>
+  [store.addressLine, store.city, store.state, store.zipCode, store.country]
+    .filter(Boolean)
+    .join(", ");
+
+/** Public: holds only what the owner entered for the online store, never the general contact details. */
+export const toExternalStoreDto = (
+  store: Store & { settings?: StoreSettings | null },
+): ExternalStoreResponseDto => {
+  const { settings } = store;
+  const contact = onlineStoreContactConverter(settings?.onlineStoreContact);
+  const seo = productSeoConverter(settings?.onlineStoreSeo);
+
+  return {
+    name: store.name,
+    currencyCode: store.currencyCode,
+    country: store.country,
+    logoUrl: store.logoUrl || settings?.invoiceStoreLogoUrl || null,
+    faviconUrl: settings?.onlineStoreFaviconUrl || null,
+    contact: {
+      email: contact.email || null,
+      phone: contact.phone || null,
+      address: contact.address || null,
+      supportHours: contact.supportHours || null,
+    },
+    seo: {
+      title: seo.title || null,
+      description: seo.description || null,
+      keywords: seo.keywords,
+    },
+  };
+};
+
+/** Contact fields left empty in the online store settings use the general store details. */
+export const toWorkerStoreDto = (
+  store: StoreWithSettings,
+): WorkerStoreResponseDto => {
+  const details = toExternalStoreDto(store);
+  return {
+    id: store.id,
+    ...details,
+    contact: {
+      ...details.contact,
+      email: details.contact.email || store.contactEmail || null,
+      phone: details.contact.phone || store.contactNo || null,
+      address: details.contact.address || formatStoreAddress(store) || null,
+    },
+  };
+};
 
 export const toStoreSummaryDto = (
   storeWithRole: Store,

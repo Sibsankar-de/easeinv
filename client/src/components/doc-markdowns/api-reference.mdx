@@ -1,6 +1,6 @@
 # API Reference
 
-The EaseInv REST API powers external web storefronts—letting your storefront browse products and categories, authenticate customers, calculate shipping, and place or read orders.
+The EaseInv REST API powers external web storefronts—letting your storefront read store details, browse products and categories, authenticate customers, calculate shipping, and place or read orders.
 
 <SubPageCards />
 
@@ -62,9 +62,15 @@ Failed requests return a non-2xx status with `success: false`, `data: null`, a `
 | :--- | :--- |
 | `400` | Invalid body or query parameters. |
 | `401` | API key missing, invalid, inactive or expired. |
-| `403` | The key lacks a required scope, or the store is suspended. |
+| `403` | The key lacks a required scope, a client-side key was used to read orders, or the store is suspended. |
 | `404` | The resource doesn't exist in this store. |
 | `500` | Unexpected server error — retry later. |
+
+---
+
+## What responses leave out
+
+Responses contain only data that is safe for a storefront. Buying prices, profit, stock alert settings, internal customer ratings, and payment notes are never returned.
 
 ---
 

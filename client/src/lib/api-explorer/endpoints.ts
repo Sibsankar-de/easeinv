@@ -6,6 +6,7 @@
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 export type ApiCollection =
+  | "store"
   | "products"
   | "categories"
   | "collections"
@@ -56,6 +57,8 @@ export interface ApiEndpoint {
 // ---------------------------------------------------------------------------
 // Scope constants (mirrors server/src/constants/apiKeyScopes.constant.ts)
 // ---------------------------------------------------------------------------
+const STORE_READ_SCOPES = ["admin", "store:read"];
+
 const PRODUCT_READ_SCOPES = ["admin", "product:read"];
 
 const CATEGORY_READ_SCOPES = ["admin", "category:read"];
@@ -65,11 +68,53 @@ const COLLECTION_READ_SCOPES = ["admin", "collection:read"];
 const CUSTOMER_AUTH_SCOPES = ["admin", "customer:auth"];
 
 const ORDER_READ_SCOPES = ["admin", "order:read"];
+const SHIPPING_READ_SCOPES = ["admin", "shipping:read", "order:read"];
 const ORDER_CREATE_SCOPES = ["admin", "order:create"];
 const COUPON_VALIDATE_SCOPES = ["admin", "coupon:validate"];
 
 // Endpoint definitions
 export const API_ENDPOINTS: ApiEndpoint[] = [
+  // Store
+  {
+    id: "get-store",
+    method: "GET",
+    path: "/api/v1/store",
+    name: "Get Store",
+    description:
+      "Retrieve the public details of the store the API key belongs to: name, currency, branding, contact details, and SEO details. Contact and SEO details come from the online store settings. Details that are not set are null, and keywords is an empty list.",
+    collection: "store",
+    scopes: STORE_READ_SCOPES,
+    responses: [
+      {
+        status: 200,
+        description: "Store details fetched.",
+        template: {
+          statuscode: "number",
+          success: "boolean",
+          messege: "string",
+          data: {
+            name: "string",
+            currencyCode: "string",
+            country: "string",
+            logoUrl: "string | null",
+            faviconUrl: "string | null",
+            contact: {
+              email: "string | null",
+              phone: "string | null",
+              address: "string | null",
+              supportHours: "string | null",
+            },
+            seo: {
+              title: "string | null",
+              description: "string | null",
+              keywords: ["string"],
+            },
+          },
+        },
+      },
+    ],
+  },
+
   // Products
   {
     id: "list-products",
@@ -106,7 +151,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         name: "sortBy",
         type: "string",
         required: false,
-        desc: "Field to sort by (default: createdAt).",
+        desc: "Field to sort by: createdAt, updatedAt, name, sku, mrp, averageRating, or reviewCount (default: createdAt).",
         in: "query",
       },
       {
@@ -470,8 +515,6 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
               address: "string",
               totalDue: "number",
               advance: "number",
-              paymentBehaviour: "NEUTRAL | ADVANCE | OVERDUE",
-              mark: "REGULAR | BLACKLISTED | INACTIVE",
               createdAt: "string (ISO date)",
               updatedAt: "string (ISO date)",
               totalInvoices: "number",
@@ -526,7 +569,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     description:
       "Check whether a product can be delivered to a given location (pincode, city, state, country) against its assigned shipping profiles or deliver-to-all-locations setting.",
     collection: "orders",
-    scopes: ORDER_READ_SCOPES,
+    scopes: SHIPPING_READ_SCOPES,
     bodyFields: [
       {
         name: "productId",
@@ -649,7 +692,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     description:
       "Pre-calculate applicable shipping rates for an order based on customer delivery address, items, and active shipping profiles / delivery zones.",
     collection: "orders",
-    scopes: ORDER_READ_SCOPES,
+    scopes: SHIPPING_READ_SCOPES,
     bodyFields: [
       {
         name: "shippingAddress",
@@ -686,7 +729,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/api/v1/orders",
     name: "List Orders",
     description:
-      "Retrieve a paginated list of customer orders with optional status, search query, and customer filtering.",
+      "Retrieve a paginated list of customer orders with optional status, search query, and customer filtering. Server-side only: keys with Allow Client Request enabled are rejected with 403.",
     collection: "orders",
     scopes: ORDER_READ_SCOPES,
     params: [
@@ -747,7 +790,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/api/v1/orders/:orderId",
     name: "Get Order",
     description:
-      "Retrieve full details of a specific order including linked customer, draft/issued invoice, bill items, and shipping metadata.",
+      "Retrieve full details of a specific order including linked customer, draft/issued invoice, bill items, and shipping metadata. Server-side only: keys with Allow Client Request enabled are rejected with 403.",
     collection: "orders",
     scopes: ORDER_READ_SCOPES,
     params: [
@@ -766,7 +809,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     path: "/api/v1/orders",
     name: "Create Order",
     description:
-      "Place a new order for an existing customer with product line items and delivery address. Shipping fees, exact line item totals (without invoice roundup), and authoritative variant pricing are automatically calculated on the server using store shipping profiles and product variants.",
+      "Place a new order for an existing customer with product line items and delivery address. Shipping fees, exact line item totals (without invoice roundup), and authoritative variant pricing are automatically calculated on the server using your saved prices, store shipping profiles and product variants. Prices, discounts, tax rate and paid amount are not accepted: any that are sent are ignored, discounts come only from a coupon, and new orders are unpaid.",
     collection: "orders",
     scopes: ORDER_CREATE_SCOPES,
     bodyFields: [
@@ -786,7 +829,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
         name: "invoiceData",
         type: "object",
         required: true,
-        desc: "Invoice payload with billItems array containing productId, netQuantity, optional stockUnit, and variantId (required when the product has variants). Exact pricing is always used (no roundup).",
+        desc: "Object with a billItems array containing productId, netQuantity, optional stockUnit (the product's base unit or one of its unit groups), and variantId (required when the product has variants). Optional invoiceNumber, issueDate and note. Exact pricing is always used (no roundup).",
       },
       {
         name: "couponCode",
@@ -836,6 +879,7 @@ export const ENDPOINT_COLLECTIONS: {
   key: ApiCollection;
   title: string;
 }[] = [
+  { key: "store", title: "Store" },
   { key: "products", title: "Products" },
   { key: "categories", title: "Categories" },
   { key: "collections", title: "Collections" },

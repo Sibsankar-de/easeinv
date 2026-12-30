@@ -30,7 +30,7 @@ export const MOCK_COLLECTIONS: ProductCollectionDTO[] = [
 export const MOCK_PRODUCTS: ProductDTO[] = [
   {
     id: "prod_01",
-    storeId: "store_[STORE_SLUG]_01",
+    storeId: "[STORE_ID]",
     title: "Aura Pro Wireless ANC Studio Headphones",
     slug: "aura-pro-wireless-headphones",
     shortDescription: "Flagship wireless headphones featuring hybrid active noise cancellation and 48-hour endurance.",
@@ -113,7 +113,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
   },
   {
     id: "prod_02",
-    storeId: "store_[STORE_SLUG]_01",
+    storeId: "[STORE_ID]",
     title: "OmniDesk Pro Solid Bamboo Standing Desk",
     slug: "omnidesk-pro-solid-bamboo-desk",
     shortDescription: "Commercial-grade dual motor adjustable standing desk crafted from 100% sustainable bamboo.",
@@ -184,7 +184,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
   },
   {
     id: "prod_03",
-    storeId: "store_[STORE_SLUG]_01",
+    storeId: "[STORE_ID]",
     title: "Verve 75% CNC Wireless Mechanical Keyboard",
     slug: "verve-75-cnc-mechanical-keyboard",
     shortDescription: "Gasket-mounted CNC aluminum wireless keyboard with hot-swappable switches and PBT keycaps.",
@@ -253,7 +253,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
   },
   {
     id: "prod_04",
-    storeId: "store_[STORE_SLUG]_01",
+    storeId: "[STORE_ID]",
     title: "Apex Waterproof Technical Commuter Backpack 24L",
     slug: "apex-technical-commuter-backpack",
     shortDescription: "Weatherproof 24-liter everyday backpack made with recycled X-Pac fabric and modular compartments.",
@@ -300,7 +300,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
   },
   {
     id: "prod_05",
-    storeId: "store_[STORE_SLUG]_01",
+    storeId: "[STORE_ID]",
     title: "Minimalist Merino Wool Overshirt",
     slug: "minimalist-merino-wool-overshirt",
     shortDescription: "Thermoregulating 100% ultrafine merino wool tailored overshirt for year-round layering.",
@@ -340,7 +340,7 @@ export const MOCK_PRODUCTS: ProductDTO[] = [
   },
   {
     id: "prod_06",
-    storeId: "store_[STORE_SLUG]_01",
+    storeId: "[STORE_ID]",
     title: "Lumix Studio Desktop Monitor Light Bar",
     slug: "lumix-studio-monitor-light-bar",
     shortDescription: "Zero-glare asymmetrical desk light bar with wireless desktop dial and CRI 95+ LEDs.",

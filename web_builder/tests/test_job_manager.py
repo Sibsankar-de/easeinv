@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 import json
 import unittest
@@ -368,6 +369,95 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
 
         await self.job_manager._on_user_event_message(message)
         message.ack.assert_called_once()
+
+    def _job_message(self, job_id: str, store_id: str) -> MagicMock:
+        job = Job(
+            job_id=job_id,
+            store_id=store_id,
+            type=JobType.WEB_BUILDER_STORE_DEVELOP,
+            payload=JobPayload(prompt="Update store"),
+        )
+        message = MagicMock()
+        message.body = job.model_dump_json().encode("utf-8")
+        message.ack = AsyncMock()
+        return message
+
+    async def test_workspace_removed_after_success_and_failure(self) -> None:
+        for should_fail in (False, True):
+            with self.subTest(should_fail=should_fail):
+                executor = AsyncMock()
+                self.job_manager.command_executor = executor
+                self.worker.should_fail = should_fail
+
+                await self.job_manager._process_message(
+                    self._job_message("job-clean", "store-clean")
+                )
+
+                executor.remove_store_workspace.assert_awaited_once_with("store-clean")
+
+    async def test_workspace_removed_when_job_is_cancelled(self) -> None:
+        executor = AsyncMock()
+        self.job_manager.command_executor = executor
+        started = asyncio.Event()
+
+        async def hang(_: Job) -> None:
+            started.set()
+            await asyncio.Event().wait()
+
+        self.worker.execute = hang  # type: ignore[method-assign]
+        message = self._job_message("job-cancel", "store-cancel")
+        task = asyncio.create_task(self.job_manager._process_message(message))
+        await started.wait()
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+
+        executor.remove_store_workspace.assert_awaited_once_with("store-cancel")
+        message.ack.assert_not_called()
+
+    async def test_cleanup_failure_does_not_fail_job(self) -> None:
+        executor = AsyncMock()
+        executor.remove_store_workspace.side_effect = RuntimeError("docker down")
+        self.job_manager.command_executor = executor
+        message = self._job_message("job-ok", "store-ok")
+
+        await self.job_manager._process_message(message)
+
+        message.ack.assert_called_once()
+        self.mock_exchange.publish.assert_not_called()
+
+    async def test_only_jobs_of_same_store_wait_for_each_other(self) -> None:
+        events: list[str] = []
+        release = asyncio.Event()
+        other_done = asyncio.Event()
+        executor = AsyncMock()
+
+        async def remove(store_id: str) -> None:
+            events.append(f"clean {store_id}")
+
+        async def work(job: Job) -> None:
+            events.append(f"start {job.job_id}")
+            if job.job_id == "a1":
+                await release.wait()
+            if job.job_id == "b1":
+                other_done.set()
+
+        executor.remove_store_workspace.side_effect = remove
+        self.job_manager.command_executor = executor
+        self.worker.execute = work  # type: ignore[method-assign]
+
+        tasks = [
+            asyncio.create_task(
+                self.job_manager._process_message(self._job_message(job_id, store_id))
+            )
+            for job_id, store_id in (("a1", "a"), ("a2", "store-a"), ("b1", "b"))
+        ]
+        await asyncio.wait_for(other_done.wait(), timeout=2)
+        self.assertNotIn("start a2", events)
+        release.set()
+        await asyncio.gather(*tasks)
+
+        self.assertLess(events.index("clean a"), events.index("start a2"))
 
 
 if __name__ == "__main__":

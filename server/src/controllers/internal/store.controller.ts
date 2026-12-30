@@ -102,6 +102,27 @@ export const uploadStoreLogo = asyncHandler(
   },
 );
 
+export const uploadStoreFavicon = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { storeId } = req.params;
+
+    const faviconUrl = await storeService.uploadStoreFavicon(
+      storeId as string,
+      req.file,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(
+        new ApiResponse(
+          StatusCodes.OK,
+          { faviconUrl },
+          "Favicon uploaded successfully!",
+        ),
+      );
+  },
+);
+
 export const uploadInvoicePaymentQrCode = asyncHandler(
   async (req: Request, res: Response) => {
     const { storeId } = req.params;

@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { getStoreConfig } from "@/services";
 
-export default function AuthLayout({
+export default async function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const store = await getStoreConfig();
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {/* Top Bar with Return Link */}
@@ -19,9 +22,9 @@ export default function AuthLayout({
         </Link>
         <Link href="/" className="flex items-center gap-2 font-bold text-sm tracking-tight">
           <span className="flex size-6 items-center justify-center rounded bg-brand text-brand-foreground text-xs font-semibold">
-            S
+            {store.name.startsWith("[") ? "S" : store.name.charAt(0).toUpperCase()}
           </span>
-          <span>[STORE_NAME]</span>
+          <span>{store.name}</span>
         </Link>
       </header>
 
@@ -31,7 +34,7 @@ export default function AuthLayout({
       </main>
 
       <footer className="py-6 text-center text-xs text-muted-foreground border-t border-border/40">
-        <p>© 2026 [STORE_NAME]. Secured with passwordless OTP authentication.</p>
+        <p>© 2026 {store.name}. Secured with passwordless OTP authentication.</p>
       </footer>
     </div>
   );

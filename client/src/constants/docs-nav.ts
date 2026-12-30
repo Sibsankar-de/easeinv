@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
+  Store,
   Terminal,
   Ticket,
   Truck,
@@ -32,6 +33,7 @@ import {
 
 /** API reference resources (one generated page each). */
 export const API_RESOURCES = [
+  { key: "store", title: "Store", icon: Store },
   { key: "products", title: "Products", icon: Package },
   { key: "categories", title: "Categories", icon: Tag },
   { key: "collections", title: "Collections", icon: Layers },

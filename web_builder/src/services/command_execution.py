@@ -23,6 +23,9 @@ class CommandExecutionManager(ABC):
     async def create_store_user(self, store_id: str) -> None: ...
 
     @abstractmethod
+    async def remove_store_workspace(self, store_id: str) -> None: ...
+
+    @abstractmethod
     async def execute(
         self,
         command: str | list[str],
@@ -124,9 +127,25 @@ class DockerCommandExecutionManager(CommandExecutionManager):
         return self.container_workspace / PurePosixPath(cwd_str)
 
     async def create_store_user(self, store_id: str) -> None:
-        store_folder = self.normalize_store_id(store_id)
+        await self._run_store_script(
+            "create_store_user.sh", store_id, "create store user"
+        )
+
+    async def remove_store_workspace(self, store_id: str) -> None:
+        # The script deletes as root, so the id must not be able to leave the workspace.
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", self.normalize_store_id(store_id)):
+            raise CommandExecutionError(
+                f"Refusing to remove workspace for invalid store id '{store_id}'"
+            )
+        await self._run_store_script(
+            "remove_store_workspace.sh", store_id, "remove workspace of store user"
+        )
+
+    async def _run_store_script(
+        self, script_name: str, store_id: str, action: str
+    ) -> None:
         username = self.get_store_username(store_id)
-        store_home = f"{self.container_workspace}/{store_folder}"
+        store_home = f"{self.container_workspace}/{self.normalize_store_id(store_id)}"
 
         cmd = [
             "docker",
@@ -135,7 +154,7 @@ class DockerCommandExecutionManager(CommandExecutionManager):
             "-u",
             "0",
             self.container_name,
-            "/scripts/create_store_user.sh",
+            f"/scripts/{script_name}",
             username,
             store_home,
         ]
@@ -155,7 +174,7 @@ class DockerCommandExecutionManager(CommandExecutionManager):
         if process.returncode != 0:
             err_msg = stderr_bytes.decode("utf-8", errors="replace")
             raise CommandExecutionError(
-                f"Failed to create store user '{username}': {err_msg}"
+                f"Failed to {action} '{username}': {err_msg}"
             )
 
     async def execute(

@@ -11,8 +11,8 @@ interface StoreFooterProps {
 
 export function StoreFooter({
   storeName = "[STORE_NAME]",
-  contactEmail = "[STORE_CONTACT_EMAIL]",
-  supportPhone = "[STORE_CONTACT_PHONE]",
+  contactEmail,
+  supportPhone,
   collections = [],
 }: StoreFooterProps) {
   const brandInitial = storeName.startsWith("[") ? "S" : storeName.charAt(0).toUpperCase();
@@ -76,16 +76,20 @@ export function StoreFooter({
               Curated modern goods, accessories, and essentials engineered for everyday living.
             </p>
             <div className="pt-2 text-xs text-muted-foreground space-y-1">
-              <div>
-                <span>Direct Support: </span>
-                <a href={`mailto:${contactEmail}`} className="font-medium text-foreground hover:underline">
-                  {contactEmail}
-                </a>
-              </div>
-              <div>
-                <span>Phone: </span>
-                <span className="font-medium text-foreground">{supportPhone}</span>
-              </div>
+              {contactEmail && (
+                <div>
+                  <span>Direct Support: </span>
+                  <a href={`mailto:${contactEmail}`} className="font-medium text-foreground hover:underline">
+                    {contactEmail}
+                  </a>
+                </div>
+              )}
+              {supportPhone && (
+                <div>
+                  <span>Phone: </span>
+                  <span className="font-medium text-foreground">{supportPhone}</span>
+                </div>
+              )}
             </div>
           </div>
 

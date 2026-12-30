@@ -83,6 +83,8 @@ Each logical queue asserts a 3-queue topology with dead-letter exchange (DLX) ro
 - Spawns worker execution asynchronously in the Python event loop (`asyncio.create_task`) without blocking consumer throughput.
 - Routes inbound `QuestionAnswerEvent` messages from `USER_EVENT_QUEUE` by `job_id` to `UserInteractionManager`, resolving pending planner question waiters.
 - Enforces payload validation, expiration checks, and programmatic retry management before routing to the retry queue or DLQ.
+- **Workspace Cleanup (`_execute_job`):** After every init or develop job, whether it succeeds, fails, or is cancelled, removes the whole `workspace/store-{id}` directory through `CommandExecutionManager.remove_store_workspace`. S3 holds the saved copy, so unsaved work of a failed run is discarded. A cleanup failure is logged and does not fail the job.
+- **Per-Store Serialization:** Jobs of the same store run one at a time under an in-process lock that also covers cleanup; jobs of different stores run concurrently.
 - **Worker Map Resolution (`WORKER_MAP`):** Uses an extensible registry mapping `JobType` to `BaseJobWorker` classes (`dict[JobType, type[BaseJobWorker]]`). Workers are looked up by type and instantiated via dependency injection (`_instantiate_worker`), adhering to the Open/Closed Principle (OCP) without procedural branching.
 - Integrated into FastAPI application lifecycle (`src/app.py`).
 
@@ -224,11 +226,16 @@ Command execution is sandboxed within a dedicated Docker container defined in `d
 - **Strict Bounding:** Command executions specify `store_id`, causing commands to run under the store user's credentials (`docker exec -i -u <username> -e HOME=<store_home> -w <cwd>`). Any requested working directory is strictly verified against the store's workspace boundary (`/workspace/store-<store_id>`), rejecting traversal attempts.
 
 ### Command Execution Abstraction (`src/services/command_execution.py`)
-- `CommandExecutionManager`: Abstract Base Class defining `create_store_user(store_id: str)` and `execute(command, cwd=None, store_id=None)`.
+- `CommandExecutionManager`: Abstract Base Class defining `create_store_user(store_id: str)`, `remove_store_workspace(store_id: str)`, and `execute(command, cwd=None, store_id=None)`. `remove_store_workspace` runs `remove_store_workspace.sh` as root in the container, killing the store user's leftover processes and deleting its workspace directory; the Linux user is kept.
 - `DockerCommandExecutionManager`: Concrete implementation executing commands inside the dedicated Docker container via asynchronous subprocesses.
 - `CommandExecutionResult`: DTO carrying `exit_code`, `stdout`, and `stderr`.
 - `CommandExecutionError`: Exception indicating container command failures or path boundary violations.
 - Factory function: `get_command_execution_manager()` provides configured manager instances.
+
+### Easeinv Client (`src/services/easeinv_client.py`)
+- `EaseinvClient`: HTTP client for the worker API of the Easeinv server (`/backend/api/v1/worker`), authenticated with `EASEINV_WORKER_AUTH_TOKEN` and used by `StoreInitManager` and `GetStoreDetailsTool`. Raises `EaseinvApiError`.
+  - `get_or_create_store_key(store_id)`: Calls the worker endpoint `POST /backend/api/v1/worker/store-keys/<store_id>` for the development key.
+  - `get_store_details(store_id)`: Calls `GET /backend/api/v1/worker/store/<store_id>`.
 
 ### Workers (`src/workers/`) & Store Init Manager (`src/services/store_init_manager.py`)
 - `BaseJobWorker`: Abstract interface requiring async `execute(job: Job) -> None`.
@@ -264,7 +271,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
 
 ### Tool Registry & Tool Abstraction Layer
 - **Tool Protocol / Base Class:** `src/tools/base.py` defines `ToolCallResult` (Pydantic `BaseModel` wrapping `result: Any`) and `BaseTool` abstract base class requiring `name`, `description`, and async `__call__(...) -> ToolCallResult` execution. `src/tools/command_base.py` defines `CommandTool`, a shared base class injecting `CommandExecutionManager`, resolving `store_id` from bound instance state or the async `ContextVar` execution context (`set_current_store_id`/`store_execution_context`) so `store_id` is never exposed as an LLM tool parameter, and running every command inside the store's `repository/` directory with validated relative paths and `cwd`.
-- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`, `get_api_docs`).
+- **Tool Enums:** `src/tools/enums.py` defines `ToolName` Enum identifying tools (`web_search`, `web_fetch`, `create_zip`, `create_file_or_folder`, `remove_file`, `read_file`, `read_files`, `update_file`, `get_dir_tree`, `search_files`, `search_content`, `execute_python`, `get_api_docs`, `get_store_details`).
 - **Registry:** `src/mcp/registry.py` defines `TOOLS_MAP` mapping each `ToolName` to its tool implementation, tool lookup utilities, `get_agent_tools()` for the tools bound directly to agents (all except `create_zip`, which runs on the host), and `register_tools(...)` to expose tools via FastMCP. Agents call the tool objects directly, not through the MCP client.
 - **Implementations:**
   - `src/tools/web_search.py`: `WebSearchTool` uses Exa API client to search the web.
@@ -280,6 +287,7 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
   - `src/tools/execute_python.py`: `ExecutePythonTool` executes inline Python 3.12 `code` directly inside the store working directory via `CommandExecutionManager`.
   - `src/tools/get_api_docs.py`: `GetApiDocsTool` returns the full `src/prompt/api-docs.md` on demand via `PromptLoader`.
+  - `src/tools/get_store_details.py`: `GetStoreDetailsTool` returns the current details of the store bound in the execution context through `EaseinvClient`. Agents use it to update the details hard coded in the store code. It runs on the host, so the worker token never reaches the agent.
   - `src/tools/git.py`: `GitTool` registers reusable git actions (`status`, `diff`, `collect_changes`, `add`, `commit`) for internal codebase orchestration (`VerificationManager`, `ResultManager`) without exposing git commit capabilities to agent workers. `AgentManager` gives it the `CommandExecutionManager`, so git runs in the sandbox and repository hooks never execute on the host.
 
 ---
@@ -313,7 +321,8 @@ web_builder/
 ├── docker-compose.yml             # Docker services (SeaweedFS, Qdrant, Command Executor)
 ├── main.py                        # Service entrypoint
 ├── scripts/                       # Container lifecycle scripts
-│   └── create_store_user.sh       # Isolated store user provisioning script
+│   ├── create_store_user.sh       # Isolated store user provisioning script
+│   └── remove_store_workspace.sh  # Store process and workspace removal script
 ├── src/
 │   ├── app.py                     # FastAPI application instance and lifecycle
 │   ├── settings.py                # Configuration and environment settings
@@ -355,6 +364,7 @@ web_builder/
 │   ├── services/                  # Business logic domain services (OOP classes)
 │   │   ├── __init__.py            # Services module exports
 │   │   ├── command_execution.py   # CommandExecutionManager ABC, DockerCommandExecutionManager, and execution results
+│   │   ├── easeinv_client.py      # EaseinvClient: store keys and store details from the Easeinv server
 │   │   └── job_manager.py         # JobManager RabbitMQ listener and worker dispatcher
 │   ├── tools/                     # MCP tools and execution implementations
 │   │   ├── __init__.py            # Tools module exports
@@ -366,6 +376,7 @@ web_builder/
 │   │   ├── execute_python.py      # ExecutePythonTool inline Python 3.12 execution
 │   │   ├── get_api_docs.py        # GetApiDocsTool on-demand external API docs reader
 │   │   ├── get_dir_tree.py        # GetDirTreeTool directory tree via tree command
+│   │   ├── get_store_details.py   # GetStoreDetailsTool current store details reader
 │   │   ├── read_file.py           # ReadFileTool file reading
 │   │   ├── remove_file.py         # RemoveFileTool file/directory removal
 │   │   ├── search_content.py      # SearchContentTool grep content search

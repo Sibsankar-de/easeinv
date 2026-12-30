@@ -9,6 +9,8 @@ interface LogoUploaderProps {
   id?: string;
   fallbackIcon?: React.FC<LucideProps>;
   buttonText?: string;
+  hint?: string;
+  accept?: string;
   imagePreviewUrl?: string;
   isUploading?: boolean;
   onFileSelect?: (file: File | undefined) => void;
@@ -18,6 +20,8 @@ export const LogoUploader = ({
   id,
   fallbackIcon: FallbackIcon,
   buttonText = "Upload Logo",
+  hint = "Recommended size: 200x200px. Max file size: 2MB",
+  accept = "image/*",
   imagePreviewUrl,
   isUploading = false,
   onFileSelect,
@@ -67,7 +71,7 @@ export const LogoUploader = ({
           {isUploading ? "Uploading..." : buttonText}
         </label>
         <p className="text-sm text-muted-foreground mt-2">
-          Recommended size: 200x200px. Max file size: 2MB
+          {hint}
         </p>
       </div>
       <input
@@ -76,7 +80,7 @@ export const LogoUploader = ({
         id={id}
         className="hidden"
         multiple={false}
-        accept="image/*"
+        accept={accept}
         disabled={isUploading}
         onChange={(e) => onFileSelect?.(e.target.files?.[0])}
       />

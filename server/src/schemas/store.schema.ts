@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { storeTypeList } from "../enums/store.enum";
 import { invoicePaymentMethodList } from "../enums/invoice.enum";
+import { productSeoSchema } from "./product.schema";
 
 export const storeCreateUpdateSchema = z.object({
   name: z.string().trim().min(1, "Store name is required"),
@@ -20,6 +21,13 @@ export const storeCreateUpdateSchema = z.object({
 export const createStoreSchema = storeCreateUpdateSchema;
 export const updateStoreSchema = storeCreateUpdateSchema;
 
+export const onlineStoreContactSchema = z.object({
+  email: z.email("Invalid email").or(z.literal("")).default(""),
+  phone: z.string().trim().max(40).default(""),
+  address: z.string().trim().max(300).default(""),
+  supportHours: z.string().trim().max(120).default(""),
+});
+
 export const updateStoreSettingsSchema = z
   .object({
     invoiceStoreName: z.string().trim().optional(),
@@ -34,9 +42,13 @@ export const updateStoreSettingsSchema = z
     enableExternalCustomerAuth: z.boolean().optional(),
     defaultPaymentMethod: z.enum(invoicePaymentMethodList).optional(),
     termsAndConditions: z.string().trim().optional(),
+    onlineStoreContact: onlineStoreContactSchema.optional(),
+    onlineStoreSeo: productSeoSchema.optional(),
+    autoAnswerQuestions: z.boolean().optional(),
   })
   .loose();
 
+export type OnlineStoreContactDto = z.infer<typeof onlineStoreContactSchema>;
 export type StoreCreateUpdateDTO = z.infer<typeof storeCreateUpdateSchema>;
 export type CreateStoreDTO = StoreCreateUpdateDTO;
 export type UpdateStoreDTO = StoreCreateUpdateDTO;

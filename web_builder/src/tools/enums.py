@@ -15,3 +15,4 @@ class ToolName(StrEnum):
     SEARCH_CONTENT = "search_content"
     EXECUTE_PYTHON = "execute_python"
     GET_API_DOCS = "get_api_docs"
+    GET_STORE_DETAILS = "get_store_details"

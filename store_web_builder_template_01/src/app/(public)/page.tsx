@@ -11,7 +11,7 @@ import { ArrowRight, Sparkles } from "lucide-react";
 export async function generateMetadata(): Promise<Metadata> {
   const store = await getStoreConfig();
   return {
-    title: `${store.name} — Modern Minimalist Storefront`,
+    title: { absolute: store.seo.metaTitle },
     description: store.seo.metaDescription,
     keywords: store.seo.keywords,
     openGraph: {

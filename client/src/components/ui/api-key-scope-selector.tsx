@@ -4,18 +4,32 @@ import {
   customerScope,
   orderScope,
   productScope,
+  shippingScope,
+  storeScope,
 } from "@/constants/apiKeyConstants";
 import { useEffect, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const apiKeyScopeData = [
   {
+    key: "store",
+    value: "Store scopes",
+    subScopes: [{ key: storeScope.STORE_READ, isClientSideAllowed: true }],
+  },
+  {
     key: "orders",
     value: "Order scopes",
     subScopes: [
-      { key: orderScope.ORDER_READ, isClientSideAllowed: true },
+      { key: orderScope.ORDER_READ, isClientSideAllowed: false },
       { key: orderScope.ORDER_CREATE, isClientSideAllowed: true },
       { key: orderScope.COUPON_VALIDATE, isClientSideAllowed: true },
+    ],
+  },
+  {
+    key: "shipping",
+    value: "Shipping scopes",
+    subScopes: [
+      { key: shippingScope.SHIPPING_READ, isClientSideAllowed: true },
     ],
   },
   {

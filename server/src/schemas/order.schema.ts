@@ -1,13 +1,12 @@
 import { z } from "zod";
-import { pricePerQuantityItemSchema } from "./product.schema";
 import { OrderStatus } from "../enums/order.enum";
 import { shippingAddressSchema } from "./shipping.schema";
 
+/** Amounts are never accepted: the server prices orders from the saved products, coupon and tax rate. */
 export const orderBillItemSchema = z.object({
   productId: z.uuid("Product ID must be a valid UUID"),
   netQuantity: z.number().positive("Net quantity must be greater than zero"),
   stockUnit: z.string().min(1, "Stock unit is required").optional(),
-  pricePerQuantity: pricePerQuantityItemSchema.optional(),
   variantId: z.uuid("Variant ID must be a valid UUID").optional(),
 });
 
@@ -18,9 +17,6 @@ export const orderInvoiceDataSchema = z.object({
     .or(z.date())
     .optional()
     .transform((val) => (val ? new Date(val) : new Date())),
-  paidAmount: z.number().min(0, "Paid amount must be non-negative").optional(),
-  discountPercent: z.number().min(0).optional().default(0),
-  taxRate: z.number().min(0).optional(),
   note: z.string().optional(),
   billItems: z
     .array(orderBillItemSchema)
@@ -39,9 +35,7 @@ export const orderCreateSchema = z.object({
 export const verifyCouponSchema = z.object({
   couponCode: z.string().trim().min(1, "Coupon code is required"),
   customerId: z.uuid("Valid customer ID is required").optional(),
-  items: z
-    .array(orderBillItemSchema)
-    .min(1, "At least one item is required"),
+  items: z.array(orderBillItemSchema).min(1, "At least one item is required"),
 });
 
 export const updateOrderStatusSchema = z

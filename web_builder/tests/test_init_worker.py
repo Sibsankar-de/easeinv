@@ -31,6 +31,9 @@ class MockCommandExecutionManager(CommandExecutionManager):
     async def create_store_user(self, store_id: str) -> None:
         self.created_users.append(store_id)
 
+    async def remove_store_workspace(self, store_id: str) -> None:
+        pass
+
     async def execute(
         self,
         command: str | list[str],

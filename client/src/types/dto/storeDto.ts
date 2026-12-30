@@ -13,6 +13,19 @@ export type CustomUnitType = {
   value: string;
 };
 
+export type OnlineStoreContactDto = {
+  email: string;
+  phone: string;
+  address: string;
+  supportHours: string;
+};
+
+export type OnlineStoreSeoDto = {
+  title: string;
+  description: string;
+  keywords: string[];
+};
+
 export type StoreSettingsDto = {
   invoiceStoreName: string;
   invoiceStoreAddress: string;
@@ -34,6 +47,10 @@ export type StoreSettingsDto = {
     bankCode: string;
   };
   customUnits: CustomUnitType[];
+  onlineStoreFaviconUrl?: string;
+  onlineStoreContact?: Partial<OnlineStoreContactDto>;
+  onlineStoreSeo?: Partial<OnlineStoreSeoDto>;
+  autoAnswerQuestions?: boolean;
 };
 
 export type StoreDto = {

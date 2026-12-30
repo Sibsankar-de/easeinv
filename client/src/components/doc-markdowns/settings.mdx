@@ -1,6 +1,6 @@
 # Store settings
 
-Store settings control how your store looks on invoices, how inventory is measured, how shipping is charged and who can access the store. Open **Settings** at the bottom of the store sidebar and choose a section.
+Store settings control how your store looks on invoices, how inventory is measured, how shipping is charged, how your online store presents itself and who can access the store. Open **Settings** at the bottom of the store sidebar and choose a section.
 
 > [!NOTE]
 > Settings apply to the current store only. Switch stores with the store switcher in the top bar to configure another one.
@@ -55,6 +55,18 @@ See [Customer authentication](/docs/customer-auth) for setup steps and API examp
 
 ---
 
+## Online store
+
+The details your online store shows to visitors and search engines:
+
+* **Favicon** — the small icon in the browser tab. Upload a square PNG or ICO image, at least 48x48px.
+* **Contact details** — email, phone, address and support hours. If you leave the email, phone or address empty, your details from **General** are used.
+* **Search engine listing** — page title, meta description and keywords of your home page.
+
+Click **Save Changes**, then ask for the update in the store editor, for example *Update my store details*. Your online store keeps the old details until then. See [Requesting changes](/docs/online-store/editor).
+
+---
+
 ## Shipping
 
 Create shipping profiles with delivery zones and rate rules, and choose a default profile. See [Shipping & delivery](/docs/shipping).
@@ -76,8 +88,8 @@ Create shipping profiles with delivery zones and rate rules, and choose a defaul
 Create API keys to connect EaseInv with your website or tools:
 
 1. Click **Create API Key** and give it a name.
-2. Choose the storefront **scopes** the key needs (`product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `coupon:validate`).
+2. Choose the storefront **scopes** the key needs (`store:read`, `product:read`, `category:read`, `collection:read`, `customer:auth`, `order:read`, `order:create`, `coupon:validate`, `shipping:read`).
 3. Optionally set an **expiry date**.
-4. Turn on **Allow Client Request** only if the key is used from a browser, and list the **whitelisted origins** that may use it.
+4. Turn on **Allow Client Request** only if the key is used from a browser, and list the **whitelisted origins** that may use it. These keys can't read orders.
 
 You can update a key's scopes and status, or remove it at any time. Direct platform integrations are coming soon. Read [Authentication](/docs/authentication) before using keys in code.

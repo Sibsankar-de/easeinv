@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiResponse } from "../../utils/apiResponseHandler";
 import { StatusCodes } from "http-status-codes";
+import { toExternalCustomerDto } from "../../dto/external.dto";
 import * as customerAuthService from "../../services/customerAuth.service";
 
 export const authenticateCustomer = asyncHandler(
@@ -32,7 +33,11 @@ export const verifyCustomerSession = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(
-        new ApiResponse(StatusCodes.OK, result, "Customer session is valid"),
+        new ApiResponse(
+          StatusCodes.OK,
+          { ...result, customer: toExternalCustomerDto(result.customer) },
+          "Customer session is valid",
+        ),
       );
   },
 );

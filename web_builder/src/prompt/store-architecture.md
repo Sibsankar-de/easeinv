@@ -94,7 +94,7 @@ Client Component ─▶ app/api/ route ─┘
 - Raw API shapes are typed in `src/types/easeinv.ts` with the `Easeinv*DTO` prefix. Catalog services map them to store DTOs (`ProductDTO`, `ProductCollectionDTO`) before they reach components.
 - `easeinvFetch` throws `EaseinvApiError` with the upstream status and message.
 - Catalog detail reads return `null`, and collection and review reads return an empty result, when the API fails. A missing product or collection leads to `notFound()`.
-- Store branding and contact details come from `getStoreConfig()`, because no API exposes them. Never hardcode them in components.
+- Store branding, contact, and SEO details come from `getStoreConfig()`, which returns the values hard coded in the store code (section 14). The storefront never fetches them from an API at runtime. Never hardcode them in components.
 
 ## 7. Route Handler Contract
 
@@ -115,7 +115,7 @@ Client Component ─▶ app/api/ route ─┘
 
 - The server is authoritative. The browser sends product IDs, variant IDs, quantities, address, and coupon code; it never sends prices, discounts, totals, or a customer ID.
 - The customer ID comes from the verified session. An order is returned only to the customer who owns it.
-- Payment collection is not available: orders are created with `paidAmount: 0`. Never collect card details or show payment methods that do not work.
+- Payment collection is not available: Easeinv creates every order as unpaid and calculates all amounts itself. Never collect card details or show payment methods that do not work.
 - Cart totals are estimates. Shipping, discounts, and the final total come from the shipping, coupon, and order APIs.
 
 ## 10. Client State
@@ -149,14 +149,29 @@ Client Component ─▶ app/api/ route ─┘
 
 ## 13. SEO
 
+- The root layout builds the default title, description, keywords, and favicon from `getStoreConfig()`.
 - Every server-rendered page exports metadata. Dynamic pages use `generateMetadata` with real product or collection data.
 - The product page keeps its schema.org `Product` JSON-LD with price, currency, availability, and rating. Escape `<` when changing how JSON-LD is serialized.
 - Keep one `h1` per page and a logical heading order.
 
-## 14. Store Placeholders
+## 14. Store Details and Placeholders
 
 - Store-specific text uses `[STORE_*]` flags, defined in `src/config/placeholders.ts` and documented in `placeholders.md`.
-- Store values live in `src/data/mock/mock-store.ts`. Replace a flag with a real value only when the store owner's request or the store context provides it. Never invent contact details, policies, reviews, or claims.
+- Store values are hard coded in `src/data/mock/mock-store.ts`, the only place that holds them.
+- To fill in or update them, call the `get_store_details` tool first, then edit that file with the returned values. Do this when the file still has flags for these details, or when the owner asks to update the store's name, logo, favicon, contact, or SEO details.
+- Map the result as follows. Everything else in the file is store copy, not store details.
+
+| `get_store_details` | Store config |
+|---|---|
+| `id`, `name` | `id`, `name` |
+| `logoUrl`, `faviconUrl` | `logoUrl`, `faviconUrl` |
+| `currencyCode` | `currency`, with the matching `currencySymbol` |
+| `contact.email`, `contact.phone`, `contact.address`, `contact.supportHours` | The same keys in `contact` |
+| `seo.title`, `seo.description`, `seo.keywords` | `seo.metaTitle`, `seo.metaDescription`, `seo.keywords` |
+
+- Values the owner states in the request take precedence over the tool result.
+- When a detail is `null` or empty, never invent it and never show its flag to visitors. Leave optional fields out, use an empty string for `contact.email`, and hide the elements that would show them. Use the store name for a missing `seo.metaTitle`, a short neutral sentence about the store for a missing `seo.metaDescription`, and `/favicon.ico` for a missing favicon.
+- Replace any other flag only when the store owner's request or the store context provides the value. Never invent contact details, policies, reviews, or claims.
 
 ## 15. TypeScript
 

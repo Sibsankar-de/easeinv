@@ -7,6 +7,7 @@ import {
   deleteStore,
   updateStoreSettings,
   uploadStoreLogo,
+  uploadStoreFavicon,
   uploadInvoicePaymentQrCode,
 } from "../../controllers/internal/store.controller";
 import {
@@ -54,6 +55,12 @@ router.post(
   verifyManagerLevelAccess,
   upload.single("storeLogo"),
   uploadStoreLogo,
+);
+router.post(
+  "/:storeId/upload-favicon",
+  verifyManagerLevelAccess,
+  upload.single("favicon"),
+  uploadStoreFavicon,
 );
 router.post(
   "/:storeId/upload-qr",

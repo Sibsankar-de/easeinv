@@ -5,19 +5,25 @@ import zipfile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.llm.openrouter import OpenRouterLLM
 from src.mcp.client import MCPClientManager
+from src.mcp.registry import get_agent_tools
 from src.mcp.server import MCPServer
 from src.services.command_execution import CommandExecutionError, CommandExecutionResult
+from src.services.easeinv_client import EaseinvApiError, EaseinvClient
+from src.settings import Settings
 from src.tools.base import ToolCallResult
+from src.tools.command_base import store_execution_context
 from src.tools.create_file_or_folder import CreateFileOrFolderTool
 from src.tools.create_zip import CreateZipTool
 from src.tools.enums import ToolName
 from src.tools.execute_python import ExecutePythonTool
 from src.tools.get_api_docs import GetApiDocsTool
 from src.tools.get_dir_tree import GetDirTreeTool
+from src.tools.get_store_details import GetStoreDetailsTool
 from src.tools.read_file import ReadFileTool
 from src.tools.read_files import ReadFilesTool
 from src.tools.remove_file import RemoveFileTool
@@ -513,6 +519,55 @@ class TestGetApiDocsTool(unittest.IsolatedAsyncioTestCase):
         async with client.connect():
             names = await client.list_tool_names()
         self.assertIn(ToolName.GET_API_DOCS, names)
+
+
+
+class TestGetStoreDetailsTool(unittest.IsolatedAsyncioTestCase):
+    def _build_tool(self, details_status: int = 200) -> GetStoreDetailsTool:
+        self.requests: list[tuple[str, str, str | None]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            self.requests.append(
+                (request.method, request.url.path, request.headers.get("authorization"))
+            )
+            if details_status >= 400:
+                return httpx.Response(details_status, json={"message": "Store is suspended"})
+            return httpx.Response(200, json={"data": {"name": "Test store"}})
+
+        return GetStoreDetailsTool(
+            EaseinvClient(
+                httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+                Settings(
+                    EASEINV_API_URL="http://localhost:4000/",
+                    EASEINV_WORKER_AUTH_TOKEN="worker-token",
+                ),
+            )
+        )
+
+    async def test_reads_details_of_the_bound_store(self) -> None:
+        tool = self._build_tool()
+        with store_execution_context("store-200"):
+            out = await tool()
+        self.assertEqual(out.result, {"name": "Test store"})
+        self.assertEqual(
+            self.requests,
+            [("GET", "/backend/api/v1/worker/store/200", "Bearer worker-token")],
+        )
+
+    async def test_api_error_raises(self) -> None:
+        tool = self._build_tool(details_status=403)
+        with store_execution_context("200"):
+            with self.assertRaisesRegex(EaseinvApiError, "Store is suspended"):
+                await tool()
+
+    async def test_requires_a_bound_store(self) -> None:
+        with self.assertRaises(ValueError):
+            await self._build_tool()()
+
+    def test_available_to_agents(self) -> None:
+        self.assertIn(
+            ToolName.GET_STORE_DETAILS, [tool.name for tool in get_agent_tools()]
+        )
 
 
 if __name__ == "__main__":

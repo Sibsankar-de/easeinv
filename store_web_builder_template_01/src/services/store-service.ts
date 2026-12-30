@@ -4,8 +4,7 @@ import { MOCK_STORE_CONFIG } from "@/data/mock/mock-store";
 
 /**
  * Server-side store configuration service.
- * Easeinv does not currently expose an external store config endpoint under /api/v1/*,
- * so storefront branding/metadata is loaded from store configuration placeholders.
+ * Store details are hard coded in the store config and updated there, never fetched at runtime.
  */
 export const getStoreConfig = cache(async (): Promise<StoreConfigDTO> => {
   return Promise.resolve(MOCK_STORE_CONFIG);

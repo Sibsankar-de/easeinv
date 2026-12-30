@@ -38,6 +38,16 @@ export const uploadStoreLogoThunk: any = createApiThunk(
     }),
 );
 
+export const uploadFaviconThunk: any = createApiThunk(
+  "/current-store/upload-favicon",
+  async (data: { storeId: string; formData: FormData }) =>
+    await api.post(`/stores/${data.storeId}/upload-favicon`, data.formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }),
+);
+
 export const uploadQRCodeThunk: any = createApiThunk(
   "/current-store/upload-qr-logo",
   async (data: { storeId: string; formData: FormData }) =>
@@ -85,6 +95,7 @@ const initialState = {
   settingsUpdateStatus: "idle",
   logoUploadStatus: "idle",
   qrUploadStatus: "idle",
+  faviconUploadStatus: "idle",
   accessorsStatus: "idle",
   accessorAddStatus: "idle",
   accessorUpdateStatus: "idle",
@@ -149,6 +160,18 @@ const currentStoreSlice = createSlice({
       .addCase(uploadStoreLogoThunk.fulfilled, (state, action) => {
         state.logoUploadStatus = "success";
         state.data.storeSettings.invoiceStoreLogoUrl = action.payload.logoUrl;
+        state.error = null;
+      })
+      .addCase(uploadFaviconThunk.pending, (state, action) =>
+        setState(state, action, "faviconUploadStatus"),
+      )
+      .addCase(uploadFaviconThunk.rejected, (state, action) =>
+        setState(state, action, "faviconUploadStatus"),
+      )
+      .addCase(uploadFaviconThunk.fulfilled, (state, action) => {
+        state.faviconUploadStatus = "success";
+        state.data.storeSettings.onlineStoreFaviconUrl =
+          action.payload.faviconUrl;
         state.error = null;
       })
       .addCase(uploadQRCodeThunk.pending, (state, action) =>
