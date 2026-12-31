@@ -1,3 +1,4 @@
+import { env } from "../configs/env";
 import { getChannel } from "../lib/rabbit";
 import { createModuleLogger } from "../utils/logger";
 
@@ -14,7 +15,7 @@ export interface ElasticsearchJob {
   data?: Record<string, unknown>;
 }
 
-export const ES_QUEUE_NAME = "elasticsearch_queue_v1";
+export const ES_QUEUE_NAME = `${env.RABBITMQ_ELASTICSEARCH_QUEUE}_v1`;
 
 export async function publishElasticsearchJob(
   job: ElasticsearchJob,

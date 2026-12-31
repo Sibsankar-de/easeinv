@@ -1,4 +1,4 @@
-.PHONY: dev dev-down serve test lint lint-fix build-sandbox build-executor docker-build help
+.PHONY: dev dev-down serve test lint lint-fix migrate migration build-sandbox build-executor docker-build help
 
 ifeq (test,$(firstword $(MAKECMDGOALS)))
   TEST_TARGET := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
@@ -36,3 +36,10 @@ lint:
 
 lint-fix:
 	uv run ruff check --fix .
+
+migrate:
+	uv run alembic upgrade head
+
+migration:
+	@if [ -z "$(NAME)" ]; then echo "Usage: make migration NAME=\"add job priority\""; exit 1; fi
+	uv run alembic revision --autogenerate -m "$(NAME)"

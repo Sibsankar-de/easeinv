@@ -16,17 +16,17 @@ const IN_PROGRESS_COPY: SummaryCopy = {
 };
 
 const SUMMARY_COPY: Record<WebBuilderMessageStatus, SummaryCopy> = {
-  PENDING: IN_PROGRESS_COPY,
-  RUNNING: IN_PROGRESS_COPY,
-  WAITING_FOR_ANSWER: {
+  [WebBuilderMessageStatus.PENDING]: IN_PROGRESS_COPY,
+  [WebBuilderMessageStatus.RUNNING]: IN_PROGRESS_COPY,
+  [WebBuilderMessageStatus.WAITING]: {
     title: "We need a few details from you",
     action: "Answer questions",
   },
-  COMPLETED: {
+  [WebBuilderMessageStatus.COMPLETED]: {
     title: "Your store is up to date",
     action: "Continue building",
   },
-  FAILED: {
+  [WebBuilderMessageStatus.FAILED]: {
     title: "The last request could not be completed",
     action: "Open editor",
   },

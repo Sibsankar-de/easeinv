@@ -7,6 +7,7 @@ import { useDispatch } from "react-redux";
 import { fetchNotificationsThunk } from "@/store/features/notificationSlice";
 import { NotificationDto } from "@/types/dto/notificationDto";
 import { toast } from "@/utils/toast";
+import { SocketEvent } from "@/types/socketEvent";
 
 interface NotificationContextType {
   socket: Socket | null;
@@ -57,7 +58,7 @@ export const NotificationProvider = ({
     });
 
     // Real-time Notification Listener
-    socketInstance.on("notification:new", (notification: NotificationDto) => {
+    socketInstance.on(SocketEvent.NOTIFICATION_NEW, (notification: NotificationDto) => {
       // 1. Immediately fetch page 1 to update Redux store & unread badge
       dispatch(fetchNotificationsThunk({ page: 1 }));
 

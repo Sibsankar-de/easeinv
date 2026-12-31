@@ -34,6 +34,18 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 - **Configuration Layer:** `src/config/qdrant.py` provides `QdrantConfig` (implementing `QdrantClientProvider` protocol) and client factory functions (`get_qdrant_config`, `get_qdrant_client` returning `AsyncQdrantClient`).
 - **Settings:** Configured via `QDRANT_HOST`, `QDRANT_PORT`, `QDRANT_GRPC_PORT`, `QDRANT_API_KEY`, `QDRANT_URL` in `src/settings.py`.
 
+### Job Database (PostgreSQL)
+- **Service:** `postgres:16-alpine`, container `easeinv_web_builder_postgres`, volume `postgres_data`. It is separate from the `server/` database.
+- **Host port:** `5435`, bound to localhost only.
+- **SDK:** SQLAlchemy (async) with `asyncpg`. `src/config/postgres.py` provides `PostgresConfig` and `get_postgres_engine`.
+- **Settings:** `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`.
+- **Migrations (`src/db/migrations/`):** Alembic. The service applies pending migrations at startup; `make migrate` does it by hand. After changing a model, create one with `make migration NAME="..."` and review it.
+- **Repositories (`src/db/repository/`):** the only code that queries the database. Services depend on the abstract `JobRepository`.
+- **Tables (`src/db/models/`):**
+  - `jobs`: one row per `job_id` with `store_id`, `type`, `status`, the reached `stage`, and the `base_commit` its changes build on.
+  - `agent_sessions`: one row per job and stage with the agent's conversation (`messages`), `output`, `error`, and token usage.
+  - `questionnaires`: one row per job that asked the owner, with the questions, the answers, the expiry, and the message that continues the job.
+
 ### Message Broker (RabbitMQ)
 - **Service:** RabbitMQ AMQP broker running with management plugin (`rabbitmq:3-management`).
 - **SDK:** `aio-pika` (asynchronous AMQP 0-9-1 client).
@@ -51,8 +63,8 @@ External infrastructure dependencies run via Docker Compose (`docker-compose.yml
 
 ### OpenRouter LLM
 - **SDK:** `langchain-openrouter` (official `ChatOpenRouter` integration)
-- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=10, store_id=None)` to run tool-calling reasoning loops (setting the async-safe `store_id` execution context via `ContextVar` when provided). Each `invoke_loop` execution generates a UUID `agent_run_id` (stored on `last_run` and registered with any active `RunTracker`), and each tool call generates a UUID `action_id`, human-readable `action_title`, and `action_state` (`running` → `completed` / `failed`). Factory function `get_openrouter_llm()` constructs from settings.
-- **Settings:** Configured via `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in `src/settings.py`.
+- **Configuration Layer:** `src/llm/openrouter.py` provides `OpenRouterLLM` wrapping settings, instantiating `ChatOpenRouter` via `get_chat_model()`, and providing `invoke_loop(messages, tools=None, output_schema=None, max_iterations=None, store_id=None)` to run tool-calling reasoning loops (setting the async-safe `store_id` execution context via `ContextVar` when provided). Each `invoke_loop` execution generates a UUID `agent_run_id` (stored on `last_run` and registered with any active `RunTracker`), and each tool call generates a UUID `action_id`, human-readable `action_title`, and `action_state` (`running` → `completed` / `failed`). Factory function `get_openrouter_llm()` constructs from settings.
+- **Settings:** Configured via `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `AGENT_MAX_ITERATIONS`, and `VERIFICATION_MAX_ITERATIONS` in `src/settings.py`.
 
 ---
 
@@ -76,17 +88,41 @@ Each logical queue asserts a 3-queue topology with dead-letter exchange (DLX) ro
   - `WEB_BUILDER_STORE_INIT`: Initial creation and setup of the store codebase.
   - `WEB_BUILDER_STORE_DEVELOP`: Ongoing iterative feature development driven by the Agent Manager.
 - `JobPayload`: DTO carrying user prompt and context.
-- `Job`: Envelope DTO containing `job_id`, `store_id`, `type`, `retry_count`, `max_retries`, `expiry`, and `payload`.
+- `Job`: Envelope DTO containing `job_id`, `store_id`, `type`, `stage` (attached by the web builder; producers leave it out), `retry_count`, `max_retries`, `expiry`, and `payload`.
 
-### Job Manager (`src/services/job_manager.py`) & User Interaction (`src/services/user_interaction.py`)
+### Job Manager (`src/services/job_manager.py`)
 - Service entrypoint and consumer listening to `WEB_BUILDER_JOB_QUEUE` and `USER_EVENT_QUEUE`.
 - Spawns worker execution asynchronously in the Python event loop (`asyncio.create_task`) without blocking consumer throughput.
-- Routes inbound `QuestionAnswerEvent` messages from `USER_EVENT_QUEUE` by `job_id` to `UserInteractionManager`, resolving pending planner question waiters.
+- Saves inbound `QuestionAnswerEvent` answers from `USER_EVENT_QUEUE` and releases the waiting job (see Waiting for Answers).
+- Reports the start of every attempt to the server (`EaseinvClient.start_job`), which marks the job as running. A job that the server has already ended (`409`) is dropped. When the server cannot be reached, the job runs anyway.
 - Enforces payload validation, expiration checks, and programmatic retry management before routing to the retry queue or DLQ.
-- **Workspace Cleanup (`_execute_job`):** After every init or develop job, whether it succeeds, fails, or is cancelled, removes the whole `workspace/store-{id}` directory through `CommandExecutionManager.remove_store_workspace`. S3 holds the saved copy, so unsaved work of a failed run is discarded. A cleanup failure is logged and does not fail the job.
+- **Workspace Cleanup (`_execute_job`):** After every init or develop job, whether it succeeds, fails, or is cancelled, removes the whole `workspace/store-{id}` directory through `CommandExecutionManager.remove_store_workspace`. S3 holds the saved copy, and the checkpoint of an unfinished job holds its unsaved work. A cleanup failure is logged and does not fail the job.
 - **Per-Store Serialization:** Jobs of the same store run one at a time under an in-process lock that also covers cleanup; jobs of different stores run concurrently.
 - **Worker Map Resolution (`WORKER_MAP`):** Uses an extensible registry mapping `JobType` to `BaseJobWorker` classes (`dict[JobType, type[BaseJobWorker]]`). Workers are looked up by type and instantiated via dependency injection (`_instantiate_worker`), adhering to the Open/Closed Principle (OCP) without procedural branching.
-- Integrated into FastAPI application lifecycle (`src/app.py`).
+- Integrated into FastAPI application lifecycle (`src/app.py`). No jobs are consumed when PostgreSQL or RabbitMQ is unreachable at startup.
+
+### Stages and Retry (`src/agent_manager/stage_runner.py`)
+A develop job runs as numbered stages: `1` planner, `2…N+1` one per planned worker, then verification, result, and save (commit and upload). `StageRunner` runs each one:
+1. **Retry in place:** a failed stage runs again up to `STAGE_MAX_RETRIES` times, waiting `STAGE_RETRY_DELAY_SECONDS` × attempt. It continues its `AgentSession` from the last finished step.
+2. **Retry of the job:** when the stage still fails, its progress is saved, `Job.stage` is attached to the message, and the job goes to the retry queue. The next attempt returns the saved output of completed stages without calling the LLM, and continues the failed stage. The database decides where to continue; `Job.stage` in the message is informative.
+3. **Repeated delivery:** a job that is already completed is not run again.
+
+- **`JobRepository` (`src/db/repository/job_repository.py`):** abstract store of job progress, implemented by `PostgresJobRepository`. Conversations are dropped once the job completes. Those of a dead-lettered job are kept, so publishing it again with the same `job_id` and `retry_count: 0` continues it.
+- **`WorkspaceCheckpoint` (`src/services/workspace_checkpoint.py`):** after every stage and failure, stores the changes since `base_commit` as a git patch, plus `.env`, under `web_stores/store-<store_id>/checkpoints/<job_id>/` in S3. It is written before the conversation, which must never describe lost edits. It is deleted when the job completes.
+- **Interrupted steps:** the loop saves every tool result as it arrives, so a stage continues with the calls of its last step that have no result yet.
+- **Fallback:** when the draft no longer matches `base_commit` or the checkpoint cannot be applied, the job starts over.
+- A process that is killed loses only the stage that was running. A normal shutdown saves it.
+
+### Waiting for Answers
+No process waits for the owner. The job ends its attempt and is continued by a new message:
+1. **Pause:** `AskQuestionsTool` saves the questions and raises `JobPausedError`. `StageRunner` saves the planner's conversation and the job becomes `waiting`. `JobManager` then emits the `questionnaire_event` and acknowledges the message.
+2. **Answered:** the answers are saved, and the job is released.
+3. **Not answered:** `JobManager` checks every `WAITING_JOBS_CHECK_INTERVAL_SECONDS` for waiting jobs whose questions are answered or older than `PLANNER_QUESTION_TIMEOUT_SECONDS`, and releases them.
+4. **Continue:** the planner's open `ask_questions` call runs again. It returns the saved answers, or the recommended `options[0]` of every question when the wait is over.
+
+- **Release (`JobRepository.release_waiting_jobs`):** changes the job from `waiting` to `running` and publishes it in one transaction with a row lock. A job is therefore published once, and keeps waiting when publishing fails.
+- A job asks only once. If it starts over, the saved questions and answers are used again.
+- The job expiry set by the server must be longer than the wait.
 
 ---
 
@@ -96,6 +132,16 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 
 ### LLM Provider (`src/llm/`)
 - `OpenRouterLLM`: Wrapper around `ChatOpenRouter` from `langchain-openrouter`, sourcing `model` and `openrouter_api_key` from settings via `get_chat_model()`. `invoke_loop(...)` runs the tool loop first and then makes one separate `with_structured_output(..., method="json_schema", strict=True)` call for the final output. Factory function `get_openrouter_llm()` constructs from settings.
+
+- `AgentSession` (`agent_session.py`): conversation and token usage of the current stage, passed through a `ContextVar`. Its `session_id` (`<job_id>:<stage>`) keeps the calls of a stage on one provider, so that its prompt cache is used.
+
+**Token limits.** Every step resends the whole conversation, so the loop bounds its length and the number of steps:
+- `ToolCallGuard` (`tool_call_guard.py`): skips a read that was already made while nothing changed, and any other call made three times, including the same successful edit. After three steps of only skipped calls the loop ends.
+- `compact_tool_results` (`context_compactor.py`): clears old tool results when they exceed 80,000 characters together, keeping the latest 30,000 and the owner's answers.
+- One tool result is cut at 30,000 characters. File reads are cut at the end of a line and tell the agent the `start_line` to continue from (`src/tools/file_view.py`); `read_files` shares the limit between its files.
+- `find_unsafe_overwrite` (`file_coverage.py`): refuses to replace a whole file of which the conversation shows only a part. The lines each result shows are kept in `ToolMessage.artifact`, which is saved with the session but not sent to the model. Cleared results count as unseen.
+- `AGENT_MAX_ITERATIONS` counts the steps of a stage over all its retries. The agent is warned near the limit; at the limit it must return its output and state what is undone.
+- Each completed agent run logs its steps and its input, cached, and output tokens.
 
 ### Prompt Assets (`src/prompt/`)
 - `agent-guidelines.md`: Shared behavioral guidelines injected into every agent node's context. Covers role boundaries, task completion criteria, output format constraints, error handling, and safety rules.
@@ -107,7 +153,7 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 - `planner-human.md`: Human message template holding the initial starter user prompt (`prompt`) and the rule for when to ask the owner: major open preferences, contradictions, or missing facts.
 - `verification-system.md`: System prompt for `VerificationManager` restricting verification scope to modified files, `changelog.md`, and graph execution worker statements, and requiring compliance with `store-architecture.md`.
 - `verification-human.md`: Human message template for `VerificationManager` carrying `prompt`, `worker_statements`, `modified_files`, and `git_diff`.
-- `result-system.md`: System prompt for `ResultManager` instructing it to update `changelog.md` and produce a git commit message and a non-technical `user_message`.
+- `result-system.md`: System prompt for `ResultManager` instructing it to write the `changelog.md` entry and produce a git commit message and a non-technical `user_message`.
 - `result-human.md`: Human message template for `ResultManager` carrying `prompt`, `worker_statements`, `modified_files`, and `git_diff`.
 - `skills/uiux_designer.md`: Skill instructions for designing UI/UX updates and producing structured UI design specifications without modifying code.
 - `skills/web_developer.md`: Skill instructions for implementing UI designs from `uiux_designer` and handling all general coding and engineering tasks.
@@ -118,12 +164,12 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 1. **Workspace Bootstrap (`_setup_workspace`):** Downloads `web_stores/store-{id}/draft/repository.zip` from S3 into memory (`download_fileobj`), extracts it to `workspace/store-{id}/repository/`, replacing any previous extraction, runs `create_store_user` so the sandbox user that the tools run as owns the files, and copies `web_stores/store-{id}/environments/development/.env` into `workspace/store-{id}/repository/.env`.
 2. **Context Build:** Delegates to `ContextBuilder`.
 3. **Workflow Planning:** Delegates to `Planner` (registering the resulting `task_list` with `RunTracker`).
-4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph, keeping the returned `worker_statements` in memory (`_job_statements`) keyed by `job_id` for the duration of that job's `run` call.
+4. **Graph Execution:** Delegates to `GraphExecutor` to compile and execute the planned workflow graph, keeping the returned `worker_statements` in memory (`_job_statements`) keyed by `job_id` for the duration of that job's `run` call. Completed workers of an earlier attempt return their saved output.
 5. **Verification:** Delegates to `VerificationManager` after graph execution to verify modified files using `git diff`, `changelog.md`, `store-architecture.md`, and the job's held `worker_statements`.
-6. **Result Finalization:** Delegates to `ResultManager` after verification to update `changelog.md` using the held `worker_statements` and repository git changes, then commits all changes to git.
+6. **Result Finalization:** Delegates to `ResultManager` after verification to add an entry to `changelog.md` using the held `worker_statements` and repository git changes. The save stage then commits all changes to git.
 7. **Workspace Finalization (`_save_workspace`):** Removes symlinks that leave the repository, moves any `.env` in `workspace/store-{id}/repository/.env` back to `web_stores/store-{id}/environments/development/.env`, purges gitignored files (`git clean -fdX`), zips `workspace/store-{id}/repository/` (without `.env`), and uploads `repository.zip` to `web_stores/store-{id}/draft/repository.zip`.
 
-`tools` and `command_executor` are required; `AgentManager` raises `AgentManagerError` when `tools` is empty.
+Steps 3 to 7 run as stages (see Stages and Retry). `tools`, `command_executor`, and `job_repository` are required; `AgentManager` raises `AgentManagerError` when `tools` is empty.
 
 ### Context Builder (`src/agent_manager/context_builder.py`)
 `ContextBuilder` assembles a `StoreContext` by reading four files:
@@ -132,12 +178,15 @@ The Agent Manager is the AI orchestration layer responsible for building and pla
 - `src/prompt/store-architecture.md`
 - `src/prompt/agent-guidelines.md`
 
+Only the latest 4,000 characters of the changelog are used, because it grows with every job.
+
 Raises `ContextBuildError` with a precise message if any required file is absent.
 
 ### Planner (`src/agent_manager/planner.py`)
 `Planner` coordinates workflow generation using `OpenRouterLLM.invoke_loop` with structured output (`WorkflowPlan`):
 - **Input:** Contexts (`design.md`, `changelog.md`, `store-architecture.md`, `agent-guidelines.md`) embedded in the system prompt alongside linear graph rules, and the starter user request (`prompt`) in the human prompt.
-- **Question Interruption (`AskQuestionsTool`):** Only `Planner` receives `AskQuestionsTool` (`src/tools/ask_questions.py`), allowing it to ask all clarifying questions in a single batch once per planning run. It registers a `job_id` waiter in `UserInteractionManager`, streams a `QuestionnaireEvent`, waits up to `PLANNER_QUESTION_TIMEOUT_SECONDS` for a `QuestionAnswerEvent`, and falls back to each question's recommended option (`options[0]`) on timeout.
+- **Question Interruption (`AskQuestionsTool`):** Only `Planner` receives `AskQuestionsTool` (`src/tools/ask_questions.py`), allowing it to ask all clarifying questions in a single batch once per planning run. It pauses the job until the owner answers or the wait ends (see Waiting for Answers).
+- **Tools:** The planner and `uiux_designer` workers only get `READ_ONLY_TOOLS`; `web_developer` workers get all agent tools.
 - **Loop Execution:** Delegates to `OpenRouterLLM.invoke_loop(...)` supporting tool calling and structured conclusions.
 - **Output:** Returns a `PlanResult` containing both:
   1. `graph`: A LangGraph `StateGraph` with a dynamically typed state schema (all context keys → `str`), connected sequentially `START → node_0 → … → node_N → END`.
@@ -168,8 +217,8 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - `EventStreamer`: Serializes and emits seven event types to `EVENT_STREAM_QUEUE` (logging warnings on broker errors without failing the active job):
   - `task_event` (`TaskEvent`): Emitted on task state transitions and task-scoped worker tool calls, carrying `job_id`, `task_id`, `agent_id`, and `task_list` (`id`, `name`, `state`, `action_log`).
   - `action_event` (`ActionEvent`): Emitted for tool calls by non-tasking agents outside the planned graph (e.g., `VerificationManager`, `Planner`, `ResultManager`), carrying `job_id`, `agent_id`, `stage`, and `action_log`.
-  - `message_event` (`MessageEvent`): Emitted by `ResultManager` after the git commit, carrying the `user_message` shown to the shop owner as the reply to their request.
-  - `questionnaire_event` (`QuestionnaireEvent`): Emitted by `AskQuestionsTool` during planning interruption, carrying `job_id`, `questionnaire_id`, `stage`, `agent_id`, `questions` (`QuestionItem` list with `options[0]` recommended), and `timeout_seconds`.
+  - `message_event` (`MessageEvent`): Emitted by `ResultManager` after writing the changelog entry, carrying the `user_message` shown to the shop owner as the reply to their request.
+  - `questionnaire_event` (`QuestionnaireEvent`): Emitted by `JobManager` when a job pauses for questions, carrying `job_id`, `questionnaire_id`, `stage`, `agent_id`, `questions` (`QuestionItem` list with `options[0]` recommended), and `timeout_seconds`.
   - `usage_event` (`UsageEvent`): Emitted once per LLM response by `TokenUsageCallback` (attached to every `ChatOpenRouter` model in `src/llm/openrouter.py`), carrying `job_id`, `input_tokens`, `output_tokens`, and `total_tokens` of that single call. The consumer sums them.
   - `end_event` (`EndEvent`): Emitted by `AgentManager` and `StoreInitWorker` upon job completion, and by `JobManager` with `status: failed` when a job is dead-lettered (retries exhausted or expired). It is the only terminal event.
   - `error_event` (`ErrorEvent`): Emitted upon job run, task, or action failure. Not terminal, since the job may still be retried.
@@ -190,19 +239,19 @@ Raises `ContextBuildError` with a precise message if any required file is absent
 - `NodeOutput`: Structured output schema for `AgentWorker` containing `outputs` and `summary: str`. `build_node_output_schema(output_keys)` creates the per-node version with one required field per output key.
 - `GraphExecutionResult`: Result envelope returned by `GraphExecutor` containing `run_id: str`, `final_state: dict[str, Any]`, `task_list: list[Task]`, and `worker_statements: list[str]`.
 - `VerificationResult`: Structured output schema for `VerificationManager` containing `passed: bool`, `issues: list[str]`, and `summary: str`.
-- `ResultOutput`: Structured output schema for `ResultManager` containing `changelog: str`, `commit_message: str`, and `user_message: str` (plain language, no file names or technical details).
+- `ResultOutput`: Structured output schema for `ResultManager` containing `changelog_entry: str`, `commit_message: str`, and `user_message: str` (plain language, no file names or technical details).
 
 ### Verification Manager (`src/agent_manager/verification_manager.py`)
 `VerificationManager` runs after `GraphExecutor` completes:
 - **Inputs:** Collects modified file names and patch via `GitTool.collect_changes(...)` from `resolve_repo_dir(store_id)` (`workspace/store-{id}/repository/`), combined with `StoreContext` (`changelog`, `architecture`, `agent_guidelines`, `prompt`) and the held `worker_statements` from graph execution.
-- **Execution:** Runs `OpenRouterLLM.invoke_loop(..., output_schema=VerificationResult)` with the configured tools to run tests and verify only the modified files against the changelog and the store architecture guide.
+- **Execution:** Runs `OpenRouterLLM.invoke_loop(..., output_schema=VerificationResult)` with the read-only tools and `execute_python`, limited to `VERIFICATION_MAX_ITERATIONS` steps, to verify only the modified files against the changelog and the store architecture guide.
 - **Issue Handling:** Currently logs any reported issues or verification failures and drops them without failing the job.
 
 ### Result Manager (`src/agent_manager/result_manager.py`)
 `ResultManager` runs after `VerificationManager` completes:
 - **Inputs:** Receives `StoreContext` and `AgentManager`'s held `worker_statements`, and collects changed files and `git diff` via `GitTool.collect_changes(...)` from `resolve_repo_dir(store_id)` (`workspace/store-{id}/repository/`).
-- **Execution:** Runs `OpenRouterLLM.invoke_loop(..., output_schema=ResultOutput)` to produce updated `changelog.md` content, a commit message, and the user message.
-- **Documentation & Git Commit:** Writes `changelog.md`, then stages and commits all pending changes via `GitTool.commit(...)` using `GIT_USER` from settings. Agent workers are prohibited from committing changes in git.
+- **Execution:** Runs `OpenRouterLLM.invoke_loop(..., output_schema=ResultOutput)` in a single call without tools, to produce the `changelog.md` entry, a commit message, and the user message.
+- **Documentation & Git Commit:** `finalize` appends the entry with a timestamp to `changelog.md`. `commit`, called in the save stage, stages and commits all pending changes via `GitTool.commit(...)` using `GIT_USER` from settings. Agent workers are prohibited from committing changes in git.
 
 ### Store Develop Worker (`src/workers/develop_worker.py`)
 `StoreDevelopWorker` implements `BaseJobWorker` for `WEB_BUILDER_STORE_DEVELOP` jobs. It instantiates `AgentManager` with the tools from `get_agent_tools()` and the `CommandExecutionManager`, and calls `run(job)`, which returns `GraphExecutionResult` after executing the planned workflow graph.
@@ -282,11 +331,11 @@ The service leverages FastMCP for tool discovery, registration, and invocation:
   - `src/tools/read_file.py`: `ReadFileTool` reads file contents (full or line-sliced) inside the store working directory via `CommandExecutionManager`.
   - `src/tools/read_files.py`: `ReadFilesTool` reads multiple files in a single call and returns a list of `{path, content}` entries (with per-file `error` on read failure).
   - `src/tools/update_file.py`: `UpdateFileTool` updates existing files via exact text replacement or full overwrite inside the store working directory via `CommandExecutionManager`.
-  - `src/tools/get_dir_tree.py`: `GetDirTreeTool` executes `tree` inside the store working directory with depth, hidden-file, directory-only, and exclusion controls.
+  - `src/tools/get_dir_tree.py`: `GetDirTreeTool` executes `tree` inside the store working directory with depth, hidden-file, directory-only, and exclusion controls. Like both search tools, it always skips `node_modules`, `.git`, and `.next`.
   - `src/tools/search_files.py`: `SearchFilesTool` searches for files/directories by name/glob using `find` bound to the store working directory.
   - `src/tools/search_content.py`: `SearchContentTool` searches file contents using `grep` bound to the store working directory.
   - `src/tools/execute_python.py`: `ExecutePythonTool` executes inline Python 3.12 `code` directly inside the store working directory via `CommandExecutionManager`.
-  - `src/tools/get_api_docs.py`: `GetApiDocsTool` returns the full `src/prompt/api-docs.md` on demand via `PromptLoader`.
+  - `src/tools/get_api_docs.py`: `GetApiDocsTool` returns the requested sections of `src/prompt/api-docs.md`, always with its common rules.
   - `src/tools/get_store_details.py`: `GetStoreDetailsTool` returns the current details of the store bound in the execution context through `EaseinvClient`. Agents use it to update the details hard coded in the store code. It runs on the host, so the worker token never reaches the agent.
   - `src/tools/git.py`: `GitTool` registers reusable git actions (`status`, `diff`, `collect_changes`, `add`, `commit`) for internal codebase orchestration (`VerificationManager`, `ResultManager`) without exposing git commit capabilities to agent workers. `AgentManager` gives it the `CommandExecutionManager`, so git runs in the sandbox and repository hooks never execute on the host.
 
@@ -315,10 +364,11 @@ web_builder/
 ├── uv.lock                        # Locked dependency graph
 ├── .python-version                # Pinned Python version (3.12+)
 ├── .env.example                   # Environment variable template
+├── alembic.ini                    # Alembic configuration
 ├── Makefile                       # Development, testing, linting, and container build automation
 ├── docker/
 │   └── Dockerfile                 # Command executor container definition (Node, npm, Python 3.12, pip, git)
-├── docker-compose.yml             # Docker services (SeaweedFS, Qdrant, Command Executor)
+├── docker-compose.yml             # Docker services (SeaweedFS, Qdrant, PostgreSQL, Command Executor)
 ├── main.py                        # Service entrypoint
 ├── scripts/                       # Container lifecycle scripts
 │   ├── create_store_user.sh       # Isolated store user provisioning script
@@ -327,22 +377,32 @@ web_builder/
 │   ├── app.py                     # FastAPI application instance and lifecycle
 │   ├── settings.py                # Configuration and environment settings
 │   ├── agent_manager/             # Agent Manager orchestration module
-│   │   ├── __init__.py            # Agent Manager module exports
+│   │   ├── __init__.py            # Empty: exports here would import the tools in a circle
 │   │   ├── agent_worker.py        # AgentWorker: node worker executing stage agent loop
 │   │   ├── context_builder.py     # ContextBuilder: assembles StoreContext from workspace and shared prompt md files
 │   │   ├── graph_executor.py      # GraphExecutor: compiles and executes LangGraph StateGraph
 │   │   ├── manager.py             # AgentManager: workspace bootstrap, context build, planning, execution
 │   │   ├── planner.py             # Planner: LLM call → WorkflowPlan → LangGraph StateGraph
 │   │   ├── schemas.py             # StoreContext, WorkflowNode, WorkflowPlan, Task, PlanResult, NodeOutput, GraphExecutionResult, tracking DTOs
+│   │   ├── stage_runner.py        # StageRunner: numbered stages, in-place retry, and resume
 │   │   └── tracking.py            # RunTracker, ContextVar helpers, and build_action_title
 │   ├── config/                    # Infrastructure and client connection configurations
 │   │   ├── __init__.py            # Config module exports
 │   │   ├── exa.py                 # Exa API configuration and async client provider
+│   │   ├── postgres.py            # PostgreSQL connection configuration and async engine
 │   │   ├── qdrant.py              # Qdrant vector DB connection configuration and async client provider
 │   │   ├── rabbitmq.py            # RabbitMQ connection configuration and queue declarations
 │   │   └── s3.py                  # S3/SeaweedFS connection configuration and client provider
+│   ├── db/                        # Database layer
+│   │   ├── migrations/            # Alembic environment, versions/, and the startup runner
+│   │   ├── models/                # SQLAlchemy models: jobs and agent_sessions
+│   │   └── repository/            # JobRepository: saved job progress and agent sessions
 │   ├── llm/                       # LLM provider layer
 │   │   ├── __init__.py            # LLM module exports
+│   │   ├── agent_session.py       # AgentSession: conversation and token usage of a stage
+│   │   ├── context_compactor.py   # Clears old tool results from long conversations
+│   │   ├── file_coverage.py       # Refuses overwriting files that were only partly read
+│   │   ├── tool_call_guard.py     # ToolCallGuard: skips repeated tool calls
 │   │   └── openrouter.py          # OpenRouterLLM: ChatOpenRouter integration for OpenRouter API
 │   ├── mcp/                       # FastMCP server and client infrastructure
 │   │   ├── __init__.py            # MCP module exports
@@ -364,8 +424,9 @@ web_builder/
 │   ├── services/                  # Business logic domain services (OOP classes)
 │   │   ├── __init__.py            # Services module exports
 │   │   ├── command_execution.py   # CommandExecutionManager ABC, DockerCommandExecutionManager, and execution results
-│   │   ├── easeinv_client.py      # EaseinvClient: store keys and store details from the Easeinv server
-│   │   └── job_manager.py         # JobManager RabbitMQ listener and worker dispatcher
+│   │   ├── easeinv_client.py      # EaseinvClient: store keys, store details, and job start on the Easeinv server
+│   │   ├── job_manager.py         # JobManager RabbitMQ listener and worker dispatcher
+│   │   └── workspace_checkpoint.py # WorkspaceCheckpoint: unfinished store changes in S3
 │   ├── tools/                     # MCP tools and execution implementations
 │   │   ├── __init__.py            # Tools module exports
 │   │   ├── base.py                # BaseTool abstract base class
@@ -374,6 +435,7 @@ web_builder/
 │   │   ├── create_zip.py          # CreateZipTool zip compression implementation
 │   │   ├── enums.py               # ToolName Enum definition
 │   │   ├── execute_python.py      # ExecutePythonTool inline Python 3.12 execution
+│   │   ├── file_view.py           # FileView: size-limited part of a file, cut at a line
 │   │   ├── get_api_docs.py        # GetApiDocsTool on-demand external API docs reader
 │   │   ├── get_dir_tree.py        # GetDirTreeTool directory tree via tree command
 │   │   ├── get_store_details.py   # GetStoreDetailsTool current store details reader
@@ -395,6 +457,9 @@ web_builder/
 │       ├── develop_worker.py      # StoreDevelopWorker: delegates to AgentManager
 │       └── init_worker.py         # StoreInitWorker implementation
 └── tests/                         # Unit and integration test suite
+    ├── fakes.py                   # In-memory job store, S3, and local command executor
+    ├── test_agent_loop.py         # Tool loop limits, repeated calls, and compaction tests
+    ├── test_job_resume.py         # Stage retry, job resume, checkpoint, and PostgresJobRepository tests
     ├── test_agent_worker.py       # AgentWorker execution, prompts, and output unit tests
     ├── test_command_execution.py  # Command execution manager unit and integration tests
     ├── test_graph_executor.py     # GraphExecutor sequential execution, state, and task tracking tests

@@ -4,6 +4,8 @@ import {
   WebBuilderAnswerDto,
   WebBuilderMessageDto,
   WebBuilderMessagesEvent,
+  WebStorePreviewDto,
+  WebStorePreviewEvent,
 } from "@/types/dto/webBuilderDto";
 import { RootState } from "../store";
 import { createApiThunk } from "../utils";
@@ -49,12 +51,23 @@ export const submitWebBuilderAnswersThunk = createApiThunk(
     }),
 );
 
+export const showWebStorePreviewThunk = createApiThunk(
+  "webBuilder/showPreview",
+  async (storeId: string) => api.post(`/web-builder/${storeId}/preview`),
+);
+
+export const stopWebStorePreviewThunk = createApiThunk(
+  "webBuilder/stopPreview",
+  async (storeId: string) => api.delete(`/web-builder/${storeId}/preview`),
+);
+
 const initialState = {
   storeId: null as string | null,
   isInitialized: false,
   /** Tokens used by the whole chat. Only grows, so the highest value is the newest. */
   contextLength: 0,
   messages: [] as WebBuilderMessageDto[],
+  preview: null as WebStorePreviewDto | null,
   /** Where the next older page starts; null when everything is loaded. */
   nextCursor: null as string | null,
   olderStatus: "idle" as "idle" | "loading" | "failed",
@@ -77,6 +90,14 @@ const mergeMessages = (
     a.createdAt.localeCompare(b.createdAt),
   );
 };
+
+const getNewestPreview = (
+  current: WebStorePreviewDto | null,
+  incoming: WebStorePreviewDto | null,
+): WebStorePreviewDto | null =>
+  current && (!incoming || incoming.updatedAt < current.updatedAt)
+    ? current
+    : incoming;
 
 /** More than a page arrived while offline, so the messages in between are missing. */
 const isDisconnected = (
@@ -103,6 +124,13 @@ const webBuilderSlice = createSlice({
       );
       state.messages = mergeMessages(state.messages, action.payload.messages);
     },
+    receiveWebStorePreview: (
+      state,
+      action: PayloadAction<WebStorePreviewEvent>,
+    ) => {
+      if (action.payload.storeId !== state.storeId) return;
+      state.preview = getNewestPreview(state.preview, action.payload.preview);
+    },
   },
   extraReducers(builder) {
     builder
@@ -112,7 +140,7 @@ const webBuilderSlice = createSlice({
       })
       .addCase(fetchWebBuilderThunk.fulfilled, (state, action) => {
         if (state.storeId !== action.meta.arg) return;
-        const { isInitialized, contextLength, messages, nextCursor } =
+        const { isInitialized, contextLength, preview, messages, nextCursor } =
           action.payload;
         const isFirstLoad = state.status !== "success";
         const hasGap = !isFirstLoad && isDisconnected(state.messages, messages);
@@ -120,6 +148,7 @@ const webBuilderSlice = createSlice({
         state.status = "success";
         state.isInitialized ||= isInitialized;
         state.contextLength = Math.max(state.contextLength, contextLength);
+        state.preview = getNewestPreview(state.preview, preview);
         state.messages = mergeMessages(hasGap ? [] : state.messages, messages);
         // A refresh keeps the older pages that are already loaded.
         if (isFirstLoad || hasGap) {
@@ -157,10 +186,20 @@ const webBuilderSlice = createSlice({
             action.payload.messages,
           );
         },
+      )
+      .addMatcher(
+        (action) =>
+          showWebStorePreviewThunk.fulfilled.match(action) ||
+          stopWebStorePreviewThunk.fulfilled.match(action),
+        (state, action) => {
+          if (state.storeId !== action.meta.arg) return;
+          state.preview = getNewestPreview(state.preview, action.payload);
+        },
       );
   },
 });
 
 export const selectWebBuilderState = (state: RootState) => state.webBuilder;
-export const { receiveWebBuilderMessages } = webBuilderSlice.actions;
+export const { receiveWebBuilderMessages, receiveWebStorePreview } =
+  webBuilderSlice.actions;
 export default webBuilderSlice.reducer;

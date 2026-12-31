@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     QDRANT_API_KEY: str | None = None
     QDRANT_URL: str | None = None
 
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = 5435
+    POSTGRES_USER: str = "admin"
+    POSTGRES_PASSWORD: str = "admin"
+    POSTGRES_DB: str = "web_builder"
+
     RABBITMQ_HOST: str = "localhost"
     RABBITMQ_PORT: int = 5672
     RABBITMQ_USER: str = "admin"
@@ -49,6 +55,12 @@ class Settings(BaseSettings):
     USER_EVENT_QUEUE: str = "user_event_queue"
     RABBITMQ_RETRY_DELAY_MS: int = 5000
     PLANNER_QUESTION_TIMEOUT_SECONDS: float = 43200.0
+    WAITING_JOBS_CHECK_INTERVAL_SECONDS: float = 60.0
+
+    STAGE_MAX_RETRIES: int = 2
+    STAGE_RETRY_DELAY_SECONDS: float = 5.0
+    AGENT_MAX_ITERATIONS: int = 80
+    VERIFICATION_MAX_ITERATIONS: int = 15
 
     STARTER_REPO_URL: str = "https://github.com/Sibsankar-de/easeinv.git"
     STARTER_TEMPLATE_DIR: str = "store_web_builder_template_01"

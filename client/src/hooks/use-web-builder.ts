@@ -9,8 +9,11 @@ import {
   fetchWebBuilderThunk,
   initWebStoreThunk,
   receiveWebBuilderMessages,
+  receiveWebStorePreview,
   selectWebBuilderState,
   sendWebBuilderMessageThunk,
+  showWebStorePreviewThunk,
+  stopWebStorePreviewThunk,
   submitWebBuilderAnswersThunk,
 } from "@/store/features/webBuilderSlice";
 import { AppDispatch } from "@/store/store";
@@ -18,12 +21,14 @@ import {
   WebBuilderAnswerDto,
   WebBuilderMessagesEvent,
   WebBuilderMessageStatus,
+  WebStorePreviewEvent,
 } from "@/types/dto/webBuilderDto";
+import { SocketEvent } from "@/types/socketEvent";
 
 const ACTIVE_STATUSES: WebBuilderMessageStatus[] = [
-  "PENDING",
-  "RUNNING",
-  "WAITING_FOR_ANSWER",
+  WebBuilderMessageStatus.PENDING,
+  WebBuilderMessageStatus.RUNNING,
+  WebBuilderMessageStatus.WAITING,
 ];
 
 export const useWebBuilder = () => {
@@ -31,8 +36,14 @@ export const useWebBuilder = () => {
   const dispatch = useDispatch<AppDispatch>();
   const { socket, isConnected } = useSocket();
   const state = useSelector(selectWebBuilderState);
-  const { isInitialized, contextLength, messages, nextCursor, olderStatus } =
-    state;
+  const {
+    isInitialized,
+    contextLength,
+    preview,
+    messages,
+    nextCursor,
+    olderStatus,
+  } = state;
 
   const refresh = useCallback(
     () => dispatch(fetchWebBuilderThunk(storeId)),
@@ -49,9 +60,14 @@ export const useWebBuilder = () => {
     const handleMessages = (event: WebBuilderMessagesEvent) => {
       dispatch(receiveWebBuilderMessages(event));
     };
-    socket.on("web-builder:messages", handleMessages);
+    const handlePreview = (event: WebStorePreviewEvent) => {
+      dispatch(receiveWebStorePreview(event));
+    };
+    socket.on(SocketEvent.WEB_BUILDER_MESSAGES, handleMessages);
+    socket.on(SocketEvent.WEB_BUILDER_PREVIEW, handlePreview);
     return () => {
-      socket.off("web-builder:messages", handleMessages);
+      socket.off(SocketEvent.WEB_BUILDER_MESSAGES, handleMessages);
+      socket.off(SocketEvent.WEB_BUILDER_PREVIEW, handlePreview);
     };
   }, [socket, dispatch]);
 
@@ -79,6 +95,14 @@ export const useWebBuilder = () => {
     if (submitWebBuilderAnswersThunk.rejected.match(result)) refresh();
   };
 
+  const showPreview = async (): Promise<void> => {
+    await dispatch(showWebStorePreviewThunk(storeId));
+  };
+
+  const stopPreview = async (): Promise<void> => {
+    await dispatch(stopWebStorePreviewThunk(storeId));
+  };
+
   const status = state.storeId === storeId ? state.status : "loading";
 
   return {
@@ -86,11 +110,15 @@ export const useWebBuilder = () => {
     /** Nothing was requested yet, so the store still has to be set up. */
     isNew: status === "success" && !isInitialized && messages.length === 0,
     contextLength,
+    /** Null until the store is set up, as there is nothing to show before. */
+    preview: isInitialized ? preview : null,
     messages,
     activeMessage: messages.find((m) => ACTIVE_STATUSES.includes(m.status)),
     olderMessages: { hasMore: !!nextCursor, status: olderStatus, load: loadOlder },
     refresh,
     sendPrompt,
     submitAnswers,
+    showPreview,
+    stopPreview,
   };
 };

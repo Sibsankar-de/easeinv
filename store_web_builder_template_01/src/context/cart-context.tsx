@@ -5,7 +5,7 @@ import type { ProductDTO, ProductVariantDTO } from "@/types";
 import { toast } from "sonner";
 
 export interface CartItem {
-  id: string; // composite key: productId-variantId
+  id: string;
   product: ProductDTO;
   variant?: ProductVariantDTO;
   quantity: number;
@@ -13,10 +13,16 @@ export interface CartItem {
 
 interface CartContextType {
   items: CartItem[];
-  addItem: (product: ProductDTO, quantity?: number, variant?: ProductVariantDTO) => void;
+  /** Adds one piece. A product that is already in the cart with this variant stays as it is. */
+  addItem: (product: ProductDTO, variant?: ProductVariantDTO) => void;
   removeItem: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearCart: () => void;
+  /** Product of the Buy Now checkout. It is never part of the cart. */
+  buyNowItem: CartItem | null;
+  setBuyNowItem: (item: CartItem | null) => void;
+  /** False until the saved cart is read, while it only looks empty. */
+  isReady: boolean;
   itemCount: number;
   subtotal: number;
   shipping: number;
@@ -29,9 +35,41 @@ interface CartContextType {
 const CartContext = React.createContext<CartContextType | undefined>(undefined);
 
 const STORAGE_KEY = "store_cart_v1";
+/** Kept per tab, so that it survives a reload and the sign-in redirect. */
+const BUY_NOW_STORAGE_KEY = "store_buy_now_v1";
+
+export const getCartItemId = (productId: string, variantId?: string): string =>
+  variantId ? `${productId}-${variantId}` : productId;
+
+/** Products without stock tracking are available while their stock is zero. */
+export const getMaxQuantity = ({ product, variant }: Pick<CartItem, "product" | "variant">): number => {
+  const stock = variant ? variant.stock : product.stockQuantity;
+  return stock > 0 ? stock : Infinity;
+};
+
+function readSavedItems(): CartItem[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    return Array.isArray(saved) ? (saved as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function readSavedBuyNowItem(): CartItem | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(BUY_NOW_STORAGE_KEY) ?? "null") as CartItem | null;
+  } catch {
+    return null;
+  }
+}
+
+export const getItemPrice = ({ product, variant }: Pick<CartItem, "product" | "variant">): number =>
+  variant ? variant.price : product.price;
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = React.useState<CartItem[]>([]);
+  const [buyNowItem, setBuyNowItem] = React.useState<CartItem | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [isMounted, setIsMounted] = React.useState(false);
 
@@ -39,14 +77,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsMounted(true);
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setItems(JSON.parse(saved));
-      }
-    } catch {
-      // Ignore storage errors in private browsing
-    }
+    setItems(readSavedItems());
+    setBuyNowItem(readSavedBuyNowItem());
+
+    // Keeps the cart the same in all open tabs, which would otherwise overwrite each other.
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) setItems(readSavedItems());
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
   // Save to localStorage when items update
@@ -59,33 +98,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items, isMounted]);
 
-  const getItemKey = (productId: string, variantId?: string) =>
-    variantId ? `${productId}-${variantId}` : productId;
+  React.useEffect(() => {
+    if (!isMounted) return;
+    try {
+      sessionStorage.setItem(BUY_NOW_STORAGE_KEY, JSON.stringify(buyNowItem));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [buyNowItem, isMounted]);
 
   const addItem = React.useCallback(
-    (product: ProductDTO, quantity = 1, variant?: ProductVariantDTO) => {
-      const key = getItemKey(product.id, variant?.id);
-      setItems((prev) => {
-        const existingIndex = prev.findIndex((item) => item.id === key);
-        if (existingIndex > -1) {
-          const updated = [...prev];
-          const newQty = updated[existingIndex].quantity + quantity;
-          updated[existingIndex] = { ...updated[existingIndex], quantity: newQty };
-          return updated;
-        }
-        return [
-          ...prev,
-          {
-            id: key,
-            product,
-            variant,
-            quantity,
-          },
-        ];
-      });
-
-      toast.success("Added to cart", {
-        description: `${product.title} ${variant ? `(${variant.title})` : ""} added to your bag.`,
+    (product: ProductDTO, variant?: ProductVariantDTO) => {
+      const id = getCartItemId(product.id, variant?.id);
+      setItems((prev) =>
+        prev.some((item) => item.id === id)
+          ? prev
+          : [...prev, { id, product, variant, quantity: 1 }]
+      );
+      toast.success("Added to bag", {
+        description: variant ? `${product.title} (${variant.title})` : product.title,
       });
     },
     []
@@ -102,7 +133,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setItems((prev) =>
-      prev.map((item) => (item.id === itemId ? { ...item, quantity } : item))
+      prev.map((item) => 
+        item.id === itemId
+          ? { ...item, quantity: Math.min(quantity, getMaxQuantity(item)) }
+          : item
+      )
     );
   }, []);
 
@@ -117,10 +152,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const subtotal = React.useMemo(
     () =>
-      items.reduce((sum, item) => {
-        const price = item.variant ? item.variant.price : item.product.price;
-        return sum + price * item.quantity;
-      }, 0),
+      items.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0),
     [items]
   );
 
@@ -136,6 +168,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeItem,
         updateQuantity,
         clearCart,
+        buyNowItem,
+        setBuyNowItem,
+        isReady: isMounted,
         itemCount,
         subtotal,
         shipping,

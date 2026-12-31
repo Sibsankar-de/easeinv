@@ -29,6 +29,10 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
 }
 
 
+_UNREVIEWED_FILES = ("package-lock.json",)
+_MAX_DIFF_CHARS = 60_000
+
+
 class GitToolError(Exception):
     pass
 
@@ -95,7 +99,12 @@ class GitTool:
             return []
         return [line.strip() for line in stdout.splitlines() if line.strip()]
 
-    async def diff(self, repo_dir: str | Path, name_only: bool = False) -> str:
+    async def diff(
+        self,
+        repo_dir: str | Path,
+        name_only: bool = False,
+        exclude: Sequence[str] = (),
+    ) -> str:
         repo_path = Path(repo_dir)
         if not repo_path.exists():
             logger.warning(
@@ -104,6 +113,8 @@ class GitTool:
             return ""
 
         args = ["diff", "--name-only"] if name_only else ["diff"]
+        if exclude:
+            args.extend(["--", ".", *(f":(exclude){pattern}" for pattern in exclude)])
         code, stdout, stderr = await self.run(repo_path, args)
         if code != 0:
             logger.warning(f"git {' '.join(args)} failed in {repo_path}: {stderr}")
@@ -128,8 +139,18 @@ class GitTool:
                 line.strip() for line in names_out.splitlines() if line.strip()
             ]
 
-        git_diff = await self.diff(repo_path, name_only=False)
+        git_diff = await self.diff(repo_path, exclude=_UNREVIEWED_FILES)
+        if len(git_diff) > _MAX_DIFF_CHARS:
+            git_diff = (
+                f"{git_diff[:_MAX_DIFF_CHARS]}\n[Diff cut off: {len(git_diff)} characters]"
+            )
         return GitChanges(modified_files=modified_files, diff=git_diff)
+
+    async def get_head(self, repo_dir: str | Path) -> str:
+        code, stdout, stderr = await self.run(repo_dir, ["rev-parse", "HEAD"])
+        if code != 0:
+            raise GitToolError(f"git rev-parse failed in {repo_dir}: {stderr}")
+        return stdout.strip()
 
     async def add(
         self, repo_dir: str | Path, paths: Sequence[str] | None = None

@@ -16,43 +16,49 @@ import {
 import { useElapsedSeconds } from "@/hooks/use-elapsed-seconds";
 import {
   WebBuilderMessageDto,
+  WebBuilderMessageStatus,
   WebBuilderTaskDto,
+  WebBuilderTaskState,
 } from "@/types/dto/webBuilderDto";
 import { formatElapsed } from "../shared/format";
-import { getPhaseIndex, RUN_PHASES } from "../shared/runPhases";
+import { getPhaseIndex, RUN_PHASES, RunPhase } from "../shared/runPhases";
 
-type StepState = WebBuilderTaskDto["state"] | "waiting";
-type StartedState = Exclude<StepState, "pending">;
+type StepState = WebBuilderTaskState | "waiting";
+type StartedState = Exclude<StepState, WebBuilderTaskState.PENDING>;
 
 const STEP_ICONS: Record<StartedState, ReactNode> = {
-  running: <Spinner className="text-primary" />,
+  [WebBuilderTaskState.RUNNING]: <Spinner className="text-primary" />,
   waiting: <CirclePause className="text-warning" />,
-  completed: <CircleCheck className="text-success" />,
-  failed: <CircleX className="text-destructive" />,
+  [WebBuilderTaskState.COMPLETED]: <CircleCheck className="text-success" />,
+  [WebBuilderTaskState.FAILED]: <CircleX className="text-destructive" />,
 };
 
-const CURRENT_STATE: Record<WebBuilderMessageDto["status"], StepState> = {
-  PENDING: "running",
-  RUNNING: "running",
-  WAITING_FOR_ANSWER: "waiting",
-  COMPLETED: "completed",
-  FAILED: "failed",
+const CURRENT_STATE: Record<WebBuilderMessageStatus, StepState> = {
+  [WebBuilderMessageStatus.PENDING]: WebBuilderTaskState.RUNNING,
+  [WebBuilderMessageStatus.RUNNING]: WebBuilderTaskState.RUNNING,
+  [WebBuilderMessageStatus.WAITING]: "waiting",
+  [WebBuilderMessageStatus.COMPLETED]: WebBuilderTaskState.COMPLETED,
+  [WebBuilderMessageStatus.FAILED]: WebBuilderTaskState.FAILED,
 };
 
 const getPhaseState = (run: WebBuilderMessageDto, index: number): StepState => {
   const current = getPhaseIndex(run);
-  if (run.status === "COMPLETED" || index < current) return "completed";
-  return index === current ? CURRENT_STATE[run.status] : "pending";
+  if (run.status === WebBuilderMessageStatus.COMPLETED || index < current) {
+    return WebBuilderTaskState.COMPLETED;
+  }
+  return index === current
+    ? CURRENT_STATE[run.status]
+    : WebBuilderTaskState.PENDING;
 };
 
 const LINE_STATUS: Partial<Record<StartedState, "running" | "error">> = {
-  running: "running",
-  failed: "error",
+  [WebBuilderTaskState.RUNNING]: "running",
+  [WebBuilderTaskState.FAILED]: "error",
 };
 
 const isStarted = <T extends { state: StepState }>(
   step: T,
-): step is T & { state: StartedState } => step.state !== "pending";
+): step is T & { state: StartedState } => step.state !== WebBuilderTaskState.PENDING;
 
 function ElapsedTime({ startedAt }: { startedAt: string }) {
   return (
@@ -97,7 +103,7 @@ function TaskPhase({
 
   return (
     <TraceCollapsible
-      open={isOpen ?? state !== "completed"}
+      open={isOpen ?? state !== WebBuilderTaskState.COMPLETED}
       onOpenChange={setIsOpen}
     >
       <TraceCollapsibleTrigger>{children}</TraceCollapsibleTrigger>
@@ -124,10 +130,12 @@ export function RunTimeline({ run }: { run: WebBuilderMessageDto }) {
       {phases.map(({ id, title, state }) => {
         const step = (
           <Step key={id} state={state} title={title}>
-            {state === "running" && <ElapsedTime startedAt={run.createdAt} />}
+            {state === WebBuilderTaskState.RUNNING && (
+              <ElapsedTime startedAt={run.createdAt} />
+            )}
           </Step>
         );
-        if (id !== "tasks" || !run.tasks.some(isStarted)) return step;
+        if (id !== RunPhase.TASKS || !run.tasks.some(isStarted)) return step;
         return (
           <TaskPhase key={id} state={state} tasks={run.tasks}>
             {step}

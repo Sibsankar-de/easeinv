@@ -3,6 +3,7 @@ import { Server as SocketIOServer, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
 import cookieParser from "cookie-parser";
 import { env } from "../configs/env";
+import { SocketEvent } from "../enums/socket.enum";
 import { uuidSchema } from "../schemas/base.schema";
 import { prisma } from "./prisma";
 import { createModuleLogger } from "../utils/logger";
@@ -85,7 +86,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
     log.info(`[Socket.IO] Connected: socket:${socket.id} -> room:${userRoom}`);
 
     // Join store room event handler (for store-level real-time updates)
-    socket.on("join:store", async (storeId: string) => {
+    socket.on(SocketEvent.JOIN_STORE, async (storeId: string) => {
       if (!uuidSchema.safeParse(storeId).success) return;
       try {
         const storeUser = await prisma.storeUser.findFirst({
@@ -104,7 +105,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
       }
     });
 
-    socket.on("leave:store", (storeId: string) => {
+    socket.on(SocketEvent.LEAVE_STORE, (storeId: string) => {
       if (storeId && typeof storeId === "string") {
         const storeRoom = `store:${storeId}`;
         socket.leave(storeRoom);
@@ -135,7 +136,7 @@ export function getIO(): SocketIOServer {
 /**
  * Safely emits a real-time event to a specific user's socket room.
  */
-export function emitToUser(userId: string, event: string, data: any) {
+export function emitToUser(userId: string, event: SocketEvent, data: any) {
   if (!io) return;
   io.to(`user:${userId}`).emit(event, data);
 }
@@ -143,7 +144,7 @@ export function emitToUser(userId: string, event: string, data: any) {
 /**
  * Safely emits a real-time event to a specific store's socket room.
  */
-export function emitToStore(storeId: string, event: string, data: any) {
+export function emitToStore(storeId: string, event: SocketEvent, data: any) {
   if (!io) return;
   io.to(`store:${storeId}`).emit(event, data);
 }

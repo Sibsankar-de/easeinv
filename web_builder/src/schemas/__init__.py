@@ -1,3 +1,21 @@
-from src.schemas.job import Job, JobPayload, JobType
+from src.schemas.job import (
+    Job,
+    JobPausedError,
+    JobPayload,
+    JobRecord,
+    JobStatus,
+    JobType,
+    QuestionnaireRecord,
+    StageRecord,
+)
 
-__all__ = ["Job", "JobPayload", "JobType"]
+__all__ = [
+    "Job",
+    "JobPausedError",
+    "JobPayload",
+    "JobRecord",
+    "JobStatus",
+    "JobType",
+    "QuestionnaireRecord",
+    "StageRecord",
+]

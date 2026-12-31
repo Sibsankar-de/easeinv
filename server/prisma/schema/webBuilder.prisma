@@ -3,28 +3,31 @@ enum WebBuilderMessageRole {
   AGENT
 }
 
-enum WebBuilderJobType {
-  WEB_BUILDER_STORE_INIT
-  WEB_BUILDER_STORE_DEVELOP
-}
-
-enum WebBuilderMessageStatus {
-  PENDING
+enum WebStorePreviewStatus {
+  STOPPED
+  STARTING
   RUNNING
-  WAITING_FOR_ANSWER
-  COMPLETED
   FAILED
 }
 
 model WebStore {
   id              String    @id @default(uuid()) @db.Uuid
   storeId         String    @unique @db.Uuid
+  /// Public hostname label of the web store, unrelated to its API key.
+  storeKey        String    @unique
   isDeployed      Boolean   @default(false)
   deployedVersion Int?
   versionCount    Int       @default(0)
   initializedAt   DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+
+  /// Latest preview job; results of older jobs are ignored.
+  previewJobId  String?               @unique @db.Uuid
+  previewStatus WebStorePreviewStatus @default(STOPPED)
+  /// Set only while the preview is running.
+  previewUrl    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -43,43 +46,51 @@ model WebBuilderSession {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  store    Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  messages WebBuilderMessage[]
+  store     Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  activeJob Job?                @relation(fields: [activeJobId], references: [id], onDelete: SetNull)
+  messages  WebBuilderMessage[]
 
   @@map("web_builder_sessions")
 }
 
 model WebBuilderMessage {
-  id        String                  @id @default(uuid()) @db.Uuid
-  sessionId String                  @db.Uuid
+  id        String                @id @default(uuid()) @db.Uuid
+  sessionId String                @db.Uuid
   role      WebBuilderMessageRole
-  content   String                  @default("")
-  status    WebBuilderMessageStatus @default(COMPLETED)
+  /// Text shown in the chat; empty on an agent message until its reply arrives.
+  content   String                @default("")
+  tasks     Json                  @default("[]")
 
-  // Job state, set on agent messages only
-  jobId       String?            @unique @db.Uuid
-  jobType     WebBuilderJobType?
-  stage       String?
-  tasks       Json               @default("[]")
-  error       String?
-  lastEventAt DateTime           @default(now())
-
-  // Summed over every LLM call of the job
+  // Summed over every LLM call that produced the message
   inputTokens  Int @default(0)
   outputTokens Int @default(0)
   totalTokens  Int @default(0)
 
-  questionnaireId    String?
-  questions          Json?
-  questionsExpiresAt DateTime?
-  answers            Json?
-
+  /// Job that answers the user, set on agent messages only.
+  jobId     String?  @unique @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
   session WebBuilderSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  job     Job?              @relation(fields: [jobId], references: [id], onDelete: SetNull)
 
   @@index([sessionId, createdAt])
   @@map("web_builder_messages")
+}
+
+model WebBuilderQuestionnaire {
+  /// Assigned by the web builder.
+  id        String   @id
+  jobId     String   @unique @db.Uuid
+  questions Json
+  answers   Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("web_builder_questionnaires")
 }

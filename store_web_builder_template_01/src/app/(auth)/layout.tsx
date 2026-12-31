@@ -22,7 +22,7 @@ export default async function AuthLayout({
         </Link>
         <Link href="/" className="flex items-center gap-2 font-bold text-sm tracking-tight">
           <span className="flex size-6 items-center justify-center rounded bg-brand text-brand-foreground text-xs font-semibold">
-            {store.name.startsWith("[") ? "S" : store.name.charAt(0).toUpperCase()}
+            {store.name.charAt(0).toUpperCase()}
           </span>
           <span>{store.name}</span>
         </Link>

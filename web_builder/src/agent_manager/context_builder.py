@@ -12,6 +12,9 @@ _GUIDELINES_PATH = _PROMPT_DIR / "agent-guidelines.md"
 _STORE_ARCHITECTURE_PATH = _PROMPT_DIR / "store-architecture.md"
 
 
+_MAX_CHANGELOG_CHARS = 4_000
+
+
 class ContextBuildError(Exception):
     pass
 
@@ -37,7 +40,7 @@ class ContextBuilder:
             store_id=store_id,
             prompt=prompt,
             design=design,
-            changelog=changelog,
+            changelog=self._keep_latest_entries(changelog),
             architecture=architecture,
             agent_guidelines=agent_guidelines,
         )
@@ -48,6 +51,13 @@ class ContextBuilder:
                 f"Required file '{label}' not found for store {store_id} at {path}"
             )
         return path.read_text(encoding="utf-8")
+
+    @staticmethod
+    def _keep_latest_entries(changelog: str) -> str:
+        """The changelog grows with every job, and every agent step pays for its length."""
+        if len(changelog) <= _MAX_CHANGELOG_CHARS:
+            return changelog
+        return f"[Older entries left out]\n{changelog[-_MAX_CHANGELOG_CHARS:]}"
 
     @staticmethod
     def _resolve_store_folder(store_id: str) -> str:

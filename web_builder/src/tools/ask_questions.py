@@ -1,9 +1,11 @@
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from src.agent_manager.schemas import QuestionAnswerEvent, QuestionItem
-from src.services.user_interaction import UserInteractionManager
+from src.agent_manager.schemas import QuestionAnswerItem, QuestionItem
+from src.schemas.job import JobPausedError, QuestionnaireRecord
 from src.tools.base import BaseTool, ToolCallResult
+
+OpenQuestionnaire = Callable[[list[QuestionItem]], Awaitable[QuestionnaireRecord]]
 
 
 class AskQuestionsTool(BaseTool):
@@ -23,18 +25,11 @@ class AskQuestionsTool(BaseTool):
 
     def __init__(
         self,
-        interaction_manager: UserInteractionManager | None = None,
-        timeout_seconds: float = 43200.0,
-        job_id: str | None = None,
-        emit_questionnaire: (
-            Callable[[list[QuestionItem], float], Awaitable[None]] | None
-        ) = None,
+        open_questionnaire: OpenQuestionnaire | None = None,
+        already_asked: bool = False,
     ) -> None:
-        self._interaction_manager = interaction_manager
-        self._timeout_seconds = timeout_seconds
-        self._job_id = job_id
-        self._emit_questionnaire = emit_questionnaire
-        self._asked = False
+        self._open_questionnaire = open_questionnaire
+        self._asked = already_asked
 
     async def __call__(self, questions: list[QuestionItem]) -> ToolCallResult:
         if self._asked:
@@ -53,34 +48,25 @@ class AskQuestionsTool(BaseTool):
                 result={"error": "At least one question must be provided."}
             )
 
-        self._asked = True
-
-        if self._interaction_manager is None or self._job_id is None:
+        if self._open_questionnaire is None:
+            self._asked = True
             return ToolCallResult(
-                result=self._build_response(
-                    questions=normalized,
-                    answer_event=None,
-                    timed_out=False,
-                    default_source="recommended_default",
-                )
+                result=self._build_response(normalized, None, "recommended_default")
             )
 
-        self._interaction_manager.register_waiter(self._job_id)
-        if self._emit_questionnaire is not None:
-            await self._emit_questionnaire(normalized, self._timeout_seconds)
+        record = await self._open_questionnaire(normalized)
+        is_expired = record.seconds_left <= 0
+        if record.answers is None and not is_expired:
+            raise JobPausedError(record)
 
-        answer_event = await self._interaction_manager.wait_for_answer(
-            job_id=self._job_id,
-            timeout_seconds=self._timeout_seconds,
-        )
+        self._asked = True
         return ToolCallResult(
             result=self._build_response(
-                questions=normalized,
-                answer_event=answer_event,
-                timed_out=answer_event is None,
+                questions=[QuestionItem.model_validate(q) for q in record.questions],
+                answers=record.answers,
                 default_source=(
                     "recommended_timeout"
-                    if answer_event is None
+                    if record.answers is None
                     else "recommended_default"
                 ),
             )
@@ -89,15 +75,14 @@ class AskQuestionsTool(BaseTool):
     @staticmethod
     def _build_response(
         questions: list[QuestionItem],
-        answer_event: QuestionAnswerEvent | None,
-        timed_out: bool,
+        answers: list[dict[str, Any]] | None,
         default_source: str,
     ) -> dict[str, Any]:
         answer_map: dict[str, str] = {}
-        if answer_event is not None:
-            for item in answer_event.answers:
-                if item.answer.strip():
-                    answer_map[item.question_id] = item.answer.strip()
+        for item in answers or []:
+            answer = QuestionAnswerItem.model_validate(item)
+            if answer.answer.strip():
+                answer_map[answer.question_id] = answer.answer.strip()
 
         resolved_answers: list[dict[str, str]] = []
         for question in questions:
@@ -119,6 +104,6 @@ class AskQuestionsTool(BaseTool):
             )
 
         return {
-            "timed_out": timed_out,
+            "timed_out": default_source == "recommended_timeout",
             "answers": resolved_answers,
         }

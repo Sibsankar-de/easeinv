@@ -34,6 +34,7 @@ This document defines the system architecture, layered structure, infrastructure
    - RabbitMQ Email worker (`startWorker`)
    - RabbitMQ Notification worker (`startNotificationWorker`)
    - Web builder event consumer (`startWebBuilderEventWorker`), which restarts itself when its channel closes
+   - Deployment event consumer (`startDeploymentEventWorker`), with the same restart behavior
    - Elasticsearch connection + indexing worker (`connectElasticsearch` → `startElasticsearchWorker`), gracefully degrading to Prisma search if Elasticsearch is unavailable
    - Cron scheduler (`startCronJobs`)
 
@@ -78,6 +79,7 @@ Mounted via `src/routes/worker/index.ts` for machine-to-machine worker integrati
   - `/store-keys` (`src/routes/worker/storeKey.routes.ts`):
     - `POST /:storeId`: Creates a store-wide accessor key (`sk_store_*`) for the requested `environment` (`DEVELOPMENT` or `PRODUCTION`) with `rotationAt` set to `now + env.STORE_KEY_ROTATION_PERIOD` days if none exists for that `(storeId, environment)`, or returns the existing key (`200`) if already present.
     - `GET /:storeId?environment=DEVELOPMENT|PRODUCTION`: Fetches the store's accessor key for that environment (`404` if not created yet).
+  - `/jobs` (`src/routes/worker/job.routes.ts`): `POST /:jobId/start` (`retryCount`) marks a job as `RUNNING` when its worker picks it up, on the first attempt and on each retry. It keeps open questions open, and returns `409` for a job that ended or does not exist, which the worker then drops.
 
 ### Internal Application API (`/backend/api/v1`)
 Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed CORS (`env.CORS_ORIGIN`).
@@ -110,7 +112,8 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 - **Sales & Customers:** `customer.prisma` (indexed on `[storeId, email]` for store-scoped OTP lookups; `source` enum `INTERNAL | EXTERNAL` distinguishing dashboard/billing-created customers from external storefront signups), `customerQuery.prisma`, `coupon.prisma`, `invoice.prisma`, `order.prisma`.
 - **Shipping & Fulfillment:**
   - `shipping.prisma`: `ShippingProfile` (store-scoped default/active profiles and fallback rate), `ShippingZone` (`PINCODE`, `CITY`, `STATE`, `COUNTRY`), `ShippingRule` (`FLAT`, `PRICE_BASED`, `WEIGHT_BASED`), and `ShippingProduct` (`shipping_products` join table linking products to specific shipping profiles).
-- **Web Builder:** `webBuilder.prisma`: `WebStore` (one per store; deployment checkpoints `isDeployed`, `deployedVersion`, `versionCount`, not written yet, and `initializedAt`), `WebBuilderSession` (one per store; `activeJobId` is the job lock, `contextLength` the running token total of the chat) and `WebBuilderMessage` (`USER` / `AGENT`; agent messages carry the job status, stage, tasks, questionnaire, answers and the token usage summed over the job's LLM calls). `Store.isWebStoreInitialized` is set once the init job succeeds.
+- **Jobs:** `job.prisma`: `Job`, one row per unit of work done by another service (see Jobs).
+- **Web Builder:** `webBuilder.prisma`: `WebStore` (one per store; `storeKey` is the unique `store_<8 hex characters>` key generated when the row is created and used as the hostname label of the store; deployment checkpoints `isDeployed`, `deployedVersion`, `versionCount`, not written yet, `initializedAt`, and the preview state `previewStatus`, `previewUrl` and `previewJobId`), `WebBuilderSession` (one per store; `activeJobId` is the job lock, `contextLength` the running token total of the chat) and `WebBuilderMessage` (`USER` / `AGENT`; both hold their own text; agent messages also carry the tasks, the token usage summed over the job's LLM calls, and the `jobId`) and `WebBuilderQuestionnaire` (questions and answers of a job). `Store.isWebStoreInitialized` is set once the init job succeeds.
 - **Engagement & Analytics:** `notification.prisma`, `webhook.prisma`, `stats.prisma` (pre-aggregated daily invoice, product, and customer statistics).
 
 ---
@@ -134,14 +137,15 @@ Every queue declares a durable 3-queue topology using `assertQueueTriplet(base)`
 Active queues and consumers:
 - **Email (`${RABBITMQ_EMAIL_QUEUE}_v2`):** `emailPublisher.service.ts` processes email jobs with concurrency `5`, rendering MJML + Handlebars templates and sending via Nodemailer.
 - **Notifications (`${RABBITMQ_NOTIFICATION_QUEUE}_v1`):** `notificationPublisher.service.ts` processes notification jobs with concurrency `10`, persists notifications to PostgreSQL, pushes real-time events to authenticated Socket.IO user rooms (`emitToUser`), and triggers store webhooks (`triggerWebhooks`).
-- **Elasticsearch Sync (`elasticsearch_queue_v1`):** `elasticsearchPublisher.service.ts` and `elasticsearchWorker.service.ts` asynchronously index/delete product and customer documents in Elasticsearch.
+- **Elasticsearch Sync (`${RABBITMQ_ELASTICSEARCH_QUEUE}_v1`):** `elasticsearchPublisher.service.ts` and `elasticsearchWorker.service.ts` asynchronously index/delete product and customer documents in Elasticsearch.
 
-- **Web Builder jobs (`WEB_BUILDER_JOB_QUEUE`) and answers (`WEB_BUILDER_USER_EVENT_QUEUE`):** `webBuilderPublisher.service.ts` publishes on a dedicated confirm channel (`createConfirmChannel`). Queue names and arguments must match `web_builder`.
-- **Web Builder events (`WEB_BUILDER_EVENT_QUEUE`):** `webBuilderWorker.service.ts` consumes on its own channel, running jobs in parallel and the events of one job in order. Invalid or repeatedly failing events go to `<queue>_dlq`. Ordering is kept in process memory, so only one server instance may consume this queue.
+- **Web Builder jobs (`WEB_BUILDER_JOB_QUEUE`) and answers (`WEB_BUILDER_USER_EVENT_QUEUE`):** `webBuilderPublisher.service.ts` publishes on a dedicated confirm channel (`createQueuePublisher`). Queue names and arguments must match `web_builder`.
+- **Web Builder events (`WEB_BUILDER_EVENT_QUEUE`):** `webBuilderWorker.service.ts` consumes on its own channel (`createEventConsumer` in `src/lib/eventConsumer.ts`), running jobs in parallel and the events of one job in order. Invalid or repeatedly failing events go to `<queue>_dlq`. Ordering is kept in process memory, so only one server instance may consume this queue.
+- **Deployment jobs (`DEPLOYMENT_JOB_QUEUE`) and events (`DEPLOYMENT_EVENT_QUEUE`):** `deploymentPublisher.service.ts` queues jobs for `deployment_service`; `deploymentWorker.service.ts` handles its events strictly one at a time, with the same consumer. Queue names and arguments must match `deployment_service`.
 
 ### Real-Time WebSockets (`src/lib/socket.ts`)
 - Socket.IO authenticates connections via `handshake.auth.token` or access-token cookies verified with `ACCESS_TOKEN_SECRET`.
-- Authenticated sockets join user-scoped rooms (`user:<userId>`) for live notification delivery and `web-builder:messages` updates.
+- Authenticated sockets join user-scoped rooms (`user:<userId>`) for live notification delivery and `web-builder:messages` and `web-builder:preview` updates.
 - `join:store` admits a socket to `store:<storeId>` only if its user is a member of that store.
 
 ### Scheduled Jobs (`src/cron/index.ts`)
@@ -170,13 +174,29 @@ Active queues and consumers:
 - `calculateOrderBillItem` uses the variant price, or `calculatePrice` (the same tiers and unit groups as billing), and falls back to the MRP. A unit the product is not sold in returns `400`. The buying price is never used as a selling price.
 - Discounts come only from the coupon and tax from `StoreSettings.defaultTaxRate`. New orders are unpaid (`paidAmount` 0).
 
+### Jobs (`src/services/job.service.ts`)
+- **`Job` (`jobs`):** one row per unit of work done by another service, whatever its type: `type`, `status`, `payload`, `result`, `error`, `stage`, `retryCount`, `maxRetries` and `expiresAt`. The queue message is built from the row, and its consumer picks the worker by `type`.
+- **JSON fields:** the shapes of `payload`, `result` and `error` are defined in `job.schema.ts` and written through `job.converter.ts`. `error` is `{ code, message }` (`JobErrorCode`) for every type.
+- **Separate from `web_builder`:** the stages, conversations and context needed to resume a job are kept only in the database of `web_builder`.
+- **New job types:** add the value to `JobType`, its expiry and retry limit to `JOB_SETTINGS`, and its payload and result schemas.
+- **Lifecycle:** `createJob` → `startJob` (called through the worker API) → `finishJob`. Only active jobs can change, so late events cannot reopen a finished one.
+- **Expiry:** 24 hours for both web builder types. The worker checks it on every attempt, so it must outlast the 12-hour wait for answers.
+- **Stale jobs (`isJobStale`):** a running job without events for 2 hours, a waiting job 1 hour past its question deadline, or a queued job past its expiry.
+
 ### Web Builder Jobs (`src/services/webBuilder.service.ts`, `webBuilderEvent.service.ts`)
-- **Routes (`/web-builder/:storeId`, manager level and above):** `GET /` (state and the latest 20 messages), `GET /messages?cursor=` (the 20 messages before `cursor`; both return `nextCursor`, null on the oldest page), `POST /init`, `POST /messages`, `POST /jobs/:jobId/answers`.
-- **Single active job:** `submitJob` claims `WebBuilderSession.activeJobId` with a conditional update in the transaction that stores the user and agent messages; a second prompt gets `409`. The lock is released when the job ends or cannot be published.
-- **Init chaining:** a successful `WEB_BUILDER_STORE_INIT` job marks the store initialized and moves the same agent message to a new `WEB_BUILDER_STORE_DEVELOP` job, whose prompt is the user message that started the init.
+- **Routes (`/web-builder/:storeId`, manager level and above):** `GET /` (state and the latest 20 messages), `GET /messages?cursor=` (the 20 messages before `cursor`; both return `nextCursor`, null on the oldest page), `POST /init`, `POST /messages`, `POST /jobs/:jobId/answers`, `POST /preview`, `DELETE /preview`.
+- **Data:** `WebBuilderMessage` holds what the user sees: the text, the agent's tasks and token usage, and the `jobId`. Status and stage come from the `Job`. When a job completes, its `result` gets a copy of the reply, tasks and tokens. Questions and answers are in `WebBuilderQuestionnaire`, one per job. `toWebBuilderMessageDto` joins them for the client.
+- **Single active job:** `submitJob` creates the job and claims `WebBuilderSession.activeJobId` with a conditional update in the transaction that stores the user and agent messages; a second prompt gets `409`. The lock is released when the job ends, cannot be published, or is deleted.
+- **Init chaining:** a successful `WEB_BUILDER_STORE_INIT` job marks the store initialized and creates a `WEB_BUILDER_STORE_DEVELOP` job with the same prompt. The agent message then points to the new job; the init job keeps its row.
 - **Results:** `handleWebBuilderEvent` persists each change, then emits it to managers, admins and owners. Events for finished jobs are ignored. `error_event` is only logged; a failed `end_event` is final. Each `usage_event` (one LLM call) increments the message token counts and the session `contextLength` in one transaction. It is not emitted by itself: each `web-builder:messages` payload and `GET /` carry the current `contextLength`, and each message its `totalTokens`. Tool calls and raw errors are never sent to the client.
 - **Questions:** answers are accepted once, while the questionnaire is open, and forwarded to the worker.
-- **Stale jobs:** a job without events for 2 hours, or 1 hour past its question deadline, is failed on the next read or submission.
+- **Stale jobs:** failed on the next read or submission.
+
+### Web Store Preview (`src/services/webStorePreview.service.ts`)
+- **Trigger:** a completed `WEB_BUILDER_STORE_DEVELOP` job calls `startWebStorePreview`, which sets the preview to `STARTING` and queues a `WEB_STORE_PREVIEW` job, so the preview is rebuilt from the latest draft. If the job cannot be queued, the preview becomes `FAILED`; the web builder job stays completed.
+- **Show and stop:** `POST /preview` starts a preview that is not running and otherwise returns its current state. `DELETE /preview` queues a `WEB_STORE_PREVIEW_STOP` job and marks the preview `STOPPED`; the next completed job starts it again. Both answer `409` before the online store is set up.
+- **State:** `WebStore.previewStatus` is `STOPPED`, `STARTING`, `RUNNING` or `FAILED`; `previewUrl` is set only while `RUNNING`. Events of any job other than `previewJobId` are ignored. A `preview_sync_event`, sent when `deployment_service` starts, marks every `RUNNING` preview it does not list as `STOPPED`.
+- **Client:** `GET /web-builder/:storeId` returns `preview` (`status`, `url`, `updatedAt`; null before setup), and each change is emitted as `web-builder:preview`. Errors are only logged.
 
 ### Shared Store Verification (`src/services/store.service.ts`)
 - `assertStoreActive` throws `403` when a store's status is `DELETED` or `SUSPENDED`.

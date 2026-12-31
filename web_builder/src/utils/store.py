@@ -63,6 +63,11 @@ def get_store_env_s3_key(
     return f"web_stores/{folder}/environments/{environment}/{filename}"
 
 
+def get_checkpoint_s3_key(store_id: str, job_id: str, filename: str) -> str:
+    folder = normalize_store_id(store_id)
+    return f"web_stores/{folder}/checkpoints/{job_id}/{filename}"
+
+
 def remove_external_symlinks(repo_dir: Path) -> None:
     """Agents can create links, and the host would follow them out of the repository."""
     root = repo_dir.resolve()

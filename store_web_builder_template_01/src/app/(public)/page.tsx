@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { getStoreConfig, getProducts, getCollections } from "@/services";
+import { StoreImage } from "@/components/common/store-image";
 import { ProductCard } from "@/components/common/product-card";
 import { Price } from "@/components/common/price";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -29,6 +29,7 @@ export default async function HomePage() {
     getCollections({ limit: 12 }),
   ]);
 
+  const heroCopy = [store.tagline, store.heroSubtitle].filter(Boolean).join(". ");
   const flagshipProduct = products[0];
   const primaryCollection = collections[0];
   const featuredCollections = collections.slice(0, 3);
@@ -47,12 +48,14 @@ export default async function HomePage() {
               </Badge>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.1]">
-                {store.heroTitle ?? "[STORE_HERO_TITLE]"}
+                {store.heroTitle ?? store.name}
               </h1>
 
-              <p className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed">
-                {store.tagline ?? "[STORE_TAGLINE]"}. {store.heroSubtitle ?? "[STORE_HERO_SUBTITLE]"}
-              </p>
+              {heroCopy && (
+                <p className="max-w-xl text-base sm:text-lg text-muted-foreground leading-relaxed">
+                  {heroCopy}
+                </p>
+              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <a
@@ -94,13 +97,11 @@ export default async function HomePage() {
               {flagshipProduct && (
                 <div className="group relative rounded-2xl border border-border/80 bg-card overflow-hidden shadow-sm">
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted/40">
-                    <Image
-                      src={flagshipProduct.images[0]?.url ?? "/file.svg"}
+                    <StoreImage
+                      src={flagshipProduct.images[0]?.url}
                       alt={flagshipProduct.title}
-                      fill
                       priority
-                      unoptimized
-                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      className="transition-transform duration-700 group-hover:scale-105"
                     />
                     <div className="absolute top-4 left-4">
                       <Badge className="bg-foreground text-background text-xs font-semibold uppercase tracking-wider">
@@ -164,12 +165,10 @@ export default async function HomePage() {
                 >
                   {collection.thumbnailUrl && (
                     <>
-                      <Image
+                      <StoreImage
                         src={collection.thumbnailUrl}
                         alt={collection.name}
-                        fill
-                        unoptimized
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                        className="transition-transform duration-700 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/50 to-background/20" />
                     </>
@@ -279,19 +278,23 @@ export default async function HomePage() {
       </section>
 
       {/* 4. EDITORIAL BRAND STATEMENT */}
-      <section className="border-t border-border/60 bg-muted/30 py-20">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-6">
-          <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
-            The Design Manifesto
-          </span>
-          <blockquote className="text-2xl sm:text-3xl md:text-4xl font-serif italic font-normal text-foreground leading-snug">
-            &ldquo;{store.manifestoQuote ?? "[STORE_BRAND_MANIFESTO]"}&rdquo;
-          </blockquote>
-          <p className="text-xs uppercase tracking-widest text-muted-foreground font-mono">
-            {store.manifestoAuthor ?? "[STORE_BRAND_MANIFESTO_AUTHOR]"}
-          </p>
-        </div>
-      </section>
+      {store.manifestoQuote && (
+        <section className="border-t border-border/60 bg-muted/30 py-20">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-6">
+            <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
+              The Design Manifesto
+            </span>
+            <blockquote className="text-2xl sm:text-3xl md:text-4xl font-serif italic font-normal text-foreground leading-snug">
+              &ldquo;{store.manifestoQuote}&rdquo;
+            </blockquote>
+            {store.manifestoAuthor && (
+              <p className="text-xs uppercase tracking-widest text-muted-foreground font-mono">
+                {store.manifestoAuthor}
+              </p>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

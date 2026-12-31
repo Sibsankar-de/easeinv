@@ -66,15 +66,17 @@ function mapProductSummary(product: EaseinvProductSummaryDTO): ProductDTO {
     isFeatured: false,
     collections: (product.collections ?? []).map(mapCollectionRef),
     tags: [],
-    images: [
-      {
-        id: `thumbnail-${product.id}`,
-        url: product.thumbnailUrl || "/file.svg",
-        altText: product.name,
-        isPrimary: true,
-        sortOrder: 1,
-      },
-    ],
+    images: product.thumbnailUrl
+      ? [
+          {
+            id: `thumbnail-${product.id}`,
+            url: product.thumbnailUrl,
+            altText: product.name,
+            isPrimary: true,
+            sortOrder: 1,
+          },
+        ]
+      : [],
     variants: [],
     averageRating: product.reviewCount > 0 ? product.averageRating : undefined,
     totalReviews: product.reviewCount,
@@ -107,24 +109,13 @@ function mapProductDetail(product: EaseinvProductDetailDTO): ProductDTO {
     isFeatured: false,
     collections: (product.collections ?? []).map(mapCollectionRef),
     tags: product.seo?.keywords ?? [],
-    images:
-      sortedImages.length > 0
-        ? sortedImages.map((img, index) => ({
-            id: img.id,
-            url: img.url,
-            altText: img.name || product.name,
-            isPrimary: index === 0,
-            sortOrder: img.priority,
-          }))
-        : [
-            {
-              id: `placeholder-${product.id}`,
-              url: "/file.svg",
-              altText: product.name,
-              isPrimary: true,
-              sortOrder: 1,
-            },
-          ],
+    images: sortedImages.map((img, index) => ({
+      id: img.id,
+      url: img.url,
+      altText: img.name || product.name,
+      isPrimary: index === 0,
+      sortOrder: img.priority,
+    })),
     variants: (product.variants ?? []).map((variant) => ({
       id: variant.id,
       productId: variant.productId,

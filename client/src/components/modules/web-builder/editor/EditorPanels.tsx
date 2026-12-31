@@ -25,7 +25,7 @@ export function EditorPanels({
 }) {
   const [activeTab, setActiveTab] = useState("chat");
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
-    id: "store-editor",
+    id: "store-editor-panels",
     panelIds: PANEL_IDS,
   });
 
@@ -51,7 +51,7 @@ export function EditorPanels({
         >
           <ResizablePanel
             id="chat"
-            defaultSize="40%"
+            defaultSize="30%"
             minSize={340}
             {...getTabState("chat")}
           >
@@ -64,7 +64,7 @@ export function EditorPanels({
           />
           <ResizablePanel
             id="preview"
-            defaultSize="60%"
+            defaultSize="70%"
             minSize={280}
             {...getTabState("preview")}
           >

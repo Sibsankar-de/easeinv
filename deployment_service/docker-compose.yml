@@ -1,0 +1,26 @@
+services:
+  preview:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: easeinv-preview
+    init: true
+    ports:
+      - "${PREVIEW_NGINX_PORT:-8090}:80"
+    environment:
+      - EASEINV_API_URL
+    networks:
+      - preview-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # In memory, so a container restart also drops the routes of the stopped previews.
+    tmpfs:
+      - /etc/nginx/previews
+    mem_limit: 4g
+    cpus: 2.0
+    restart: unless-stopped
+
+networks:
+  preview-network:
+    name: preview-network
+    driver: bridge

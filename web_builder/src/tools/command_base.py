@@ -12,6 +12,7 @@ from src.services.command_execution import (
 from src.tools.base import BaseTool
 
 _REPOSITORY_DIR = "repository"
+_GENERATED_DIRS = ("node_modules", ".git", ".next")
 
 _CURRENT_STORE_ID: ContextVar[str | None] = ContextVar("current_store_id", default=None)
 
@@ -83,6 +84,18 @@ class CommandTool(BaseTool):
             )
 
         return str(PurePosixPath(*parts))
+
+    @classmethod
+    def resolve_repository_path(cls, safe_path: str, cwd: str | None) -> str:
+        return cls.validate_relative_path(str(PurePosixPath(cwd or ".", safe_path)))
+
+    @staticmethod
+    def resolve_excluded_dirs(path: str, requested: list[str] | None) -> list[str]:
+        """Adds generated folders, whose huge output fills the context, unless `path` is in one."""
+        parts = PurePosixPath(path).parts
+        cleaned = [name.strip() for name in requested or [] if name.strip()]
+        generated = [name for name in _GENERATED_DIRS if name not in parts]
+        return list(dict.fromkeys([*cleaned, *generated]))
 
     async def execute_command(
         self,

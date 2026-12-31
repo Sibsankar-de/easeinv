@@ -51,7 +51,8 @@ Client Component ─▶ app/api/ route ─┘
 | `/collection/[slug]` | Server, streamed | Collection details and sortable product grid (`?sort=`) |
 | `/product/[slug]` | Server, streamed | Gallery, purchase panel, description, specifications, reviews, related products |
 | `/cart` | Client | Cart lines, quantities, summary |
-| `/checkout` | Client | Address, shipping, coupon, order placement |
+| `/checkout` | Client | Address, shipping, coupon, order placement for the whole cart |
+| `/checkout/buy-now` | Client | The same `CheckoutView` for one product |
 | `/sign-in` | Client | Starts the hosted customer sign-in |
 
 | Route Handler | Purpose |
@@ -61,6 +62,7 @@ Client Component ─▶ app/api/ route ─┘
 | `GET`, `POST /api/orders`, `GET /api/orders/[orderId]` | List, place, and read the customer's orders |
 | `POST /api/orders/verify-coupon` | Preview a coupon |
 | `POST /api/shipping/calculate`, `POST /api/shipping/deliverability` | Shipping charge and delivery check |
+| `GET /api/products/[slug]` | Product details for adding from a card, since lists carry no variants |
 | `GET /api/currency` | Exchange rates for display |
 
 - Keep these paths stable. The catalog is organized by collections: link to `/collection/[slug]` and never introduce a parallel category route.
@@ -120,7 +122,8 @@ Client Component ─▶ app/api/ route ─┘
 
 ## 10. Client State
 
-- Cart state lives in `CartProvider` and is used through `useCart()`. It is stored in `localStorage` and read after mount, so server and client markup match.
+- Cart state lives in `CartProvider` and is used through `useCart()`. It is stored in `localStorage` and read after mount, so server and client markup match. A product has one cart line per variant: show `QuantityStepper` in place of the add button once it is in the cart, and never add a product with variants without a chosen one.
+- Buy Now sets `buyNowItem`, kept in `sessionStorage`, and opens `/checkout/buy-now`. It never adds to, orders, or clears the cart.
 - Global client state belongs in `src/context/`, and providers are mounted only in `AppProviders`. Do not add a state library.
 - Keep shareable view state, such as sorting, in the URL. Keep everything else local to its component.
 - Never read `window`, `localStorage`, or the current time during render.
@@ -143,7 +146,8 @@ Client Component ─▶ app/api/ route ─┘
 - Adjust primitives through `className` and variants. Edit files in `components/ui/` only when a change must apply everywhere, and keep existing props working.
 - Style with Tailwind utilities and semantic tokens (`bg-background`, `text-muted-foreground`, `bg-brand`). Change the look by changing tokens in `globals.css`, not by hardcoding colors in components.
 - Merge conditional classes with `cn()` from `@/lib/utils`.
-- Use `next/image` with meaningful `alt` text and a sized container. Use `next/link` for internal navigation.
+- Show every product and collection picture with `StoreImage` (`components/common/store-image.tsx`) inside a sized `relative` container. It shows the placeholder when a picture is missing or broken, so never pass a fallback URL. Use `next/image` for other pictures, with meaningful `alt` text. Use `next/link` for internal navigation.
+- `PageProgress` in the root layout shows the loading bar. Render `<PendingView />` in the skeleton of every page-level `<Suspense>`, and call `startNavigation()` before `router.push`.
 - Every data view handles loading, empty, and error states. Every page works from mobile to desktop.
 - Use semantic landmarks, visible focus states, and labels on icon-only buttons.
 
@@ -157,7 +161,7 @@ Client Component ─▶ app/api/ route ─┘
 ## 14. Store Details and Placeholders
 
 - Store-specific text uses `[STORE_*]` flags, defined in `src/config/placeholders.ts` and documented in `placeholders.md`.
-- Store values are hard coded in `src/data/mock/mock-store.ts`, the only place that holds them.
+- Store values are hard coded in `src/data/mock/mock-store.ts`, the only place that holds them. `getStoreConfig()` drops flags that are not filled in, so components hide the elements of missing values and never use a flag as a fallback.
 - To fill in or update them, call the `get_store_details` tool first, then edit that file with the returned values. Do this when the file still has flags for these details, or when the owner asks to update the store's name, logo, favicon, contact, or SEO details.
 - Map the result as follows. Everything else in the file is store copy, not store details.
 

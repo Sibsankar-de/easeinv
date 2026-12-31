@@ -1,5 +1,6 @@
 import { env } from "../configs/env";
 import { getChannel } from "../lib/rabbit";
+import { SocketEvent } from "../enums/socket.enum";
 import { prisma } from "../lib/prisma";
 import { NotificationJob } from "../types/notification";
 import { createModuleLogger } from "../utils/logger";
@@ -60,7 +61,7 @@ export async function startNotificationWorker() {
         const notificationDto = toNotificationDto(createdNotification);
 
         // 1. Emit real-time WebSocket event via Socket.IO
-        emitToUser(job.userId, "notification:new", notificationDto);
+        emitToUser(job.userId, SocketEvent.NOTIFICATION_NEW, notificationDto);
 
         // 2. Trigger webhook delivery (fire-and-forget)
         void triggerWebhooks({

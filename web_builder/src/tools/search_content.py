@@ -6,6 +6,9 @@ from src.tools.base import ToolCallResult
 from src.tools.command_base import CommandTool
 from src.tools.enums import ToolName
 
+_GENERATED_FILES = ("package-lock.json", "*.tsbuildinfo")
+_MAX_LINE_CHARS = 300
+
 TOOL_DESCRIPTIONS: dict[str, Any] = {
     "description": (
         "Search text or regular expression patterns inside files within the store working "
@@ -20,7 +23,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "is_regex": "Set True to treat query as an extended regex (-E); False for literal (-F).",
         "case_insensitive": "Set True for case-insensitive matching (-i).",
         "include_glob": "Optional filename glob filter (e.g. '*.ts', '*.py').",
-        "exclude_dirs": "Directory names to skip during search (e.g. ['node_modules', '.git']).",
+        "exclude_dirs": "More directory names to skip; node_modules, .git and .next always are.",
         "max_results": "Maximum number of matching lines to return.",
         "cwd": "Optional working directory relative to the store repository.",
     },
@@ -73,16 +76,15 @@ class SearchContentTool(CommandTool):
 
         safe_path = self.validate_relative_path(path, allow_dot=True)
 
-        command: list[str] = ["grep", "-rn", "-m", str(max_results)]
+        command: list[str] = ["grep", "-rnI", "-m", str(max_results)]
         command.append("-E" if is_regex else "-F")
         if case_insensitive:
             command.append("-i")
         if include_glob and include_glob.strip():
             command.append(f"--include={include_glob.strip()}")
-        for dirname in exclude_dirs or []:
-            cleaned = dirname.strip()
-            if cleaned:
-                command.append(f"--exclude-dir={cleaned}")
+        for dirname in self.resolve_excluded_dirs(safe_path, exclude_dirs):
+            command.append(f"--exclude-dir={dirname}")
+        command.extend(f"--exclude={pattern}" for pattern in _GENERATED_FILES)
         command.extend(["--", query, safe_path])
 
         result = await self.execute_command(command, cwd=cwd)
@@ -94,5 +96,5 @@ class SearchContentTool(CommandTool):
                 error_detail or f"grep failed with exit code {result.exit_code}"
             )
 
-        lines = result.stdout.splitlines()
+        lines = [line[:_MAX_LINE_CHARS] for line in result.stdout.splitlines()]
         return ToolCallResult(result="\n".join(lines[:max_results]))

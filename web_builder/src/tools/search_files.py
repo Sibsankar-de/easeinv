@@ -18,7 +18,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "path": "Relative directory path to search within (defaults to '.').",
         "entry_type": "Filter by 'f' (files) or 'd' (directories), or None for both.",
         "max_depth": "Optional maximum directory depth to search.",
-        "exclude_dirs": "Directory names to prune from search (e.g. ['node_modules', '.git']).",
+        "exclude_dirs": "More directory names to skip; node_modules, .git and .next always are.",
         "max_results": "Maximum number of matching paths to return.",
         "case_insensitive": "Set True for case-insensitive pattern matching (-iname).",
         "cwd": "Optional working directory relative to the store repository.",
@@ -80,7 +80,7 @@ class SearchFilesTool(CommandTool):
         if max_depth is not None:
             command.extend(["-maxdepth", str(max_depth)])
 
-        cleaned_excludes = [d.strip() for d in (exclude_dirs or []) if d.strip()]
+        cleaned_excludes = self.resolve_excluded_dirs(safe_path, exclude_dirs)
         if cleaned_excludes:
             command.append("(")
             for idx, dirname in enumerate(cleaned_excludes):

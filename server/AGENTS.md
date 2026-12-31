@@ -55,6 +55,7 @@ Keep code clean and self-documenting. Bad or AI-generated filler comments are st
 - **Never add AI-tic or obvious comments:** Do not write comments that narrate what the code visibly does (e.g., `// Validate input`, `// Update product in DB`, `// Loop through items`, `// Step 1: ...`, `// Added for ...`).
 - **No decorative banners or signatures:** Never add separator lines (`// ======== ... ========`), file-header fluff, or AI/author attribution comments.
 - **No dead or commented-out code:** Delete unused code immediately rather than leaving it commented out.
+- **No future-supportive comments:** Never write comments about planned, upcoming, or possible later work (e.g., `// Will be done in future`, `// TODO: support X later`, `// Placeholder for ...`). Comments describe only what the code does today.
 - **No redundant docstrings:** Do not add JSDoc comments that merely restate a function or module name.
 - **When comments are allowed:** Only comment the non-obvious *why* — subtle business invariants, non-intuitive workarounds, or transaction/concurrency constraints.
 

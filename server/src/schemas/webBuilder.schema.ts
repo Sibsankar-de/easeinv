@@ -1,4 +1,8 @@
 import z from "zod";
+import {
+  WebBuilderEventType,
+  WebBuilderTaskState,
+} from "../enums/webBuilder.enum";
 
 const MAX_PROMPT_LENGTH = 5000;
 
@@ -38,34 +42,36 @@ export const submitWebBuilderAnswersSchema = z.object({
     .min(1, "Please answer every question"),
 });
 
+export const webBuilderTasksSchema = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    state: z.enum(WebBuilderTaskState),
+  }),
+);
+
 const eventBase = { job_id: z.uuid() };
 
 export const webBuilderEventSchema = z.discriminatedUnion("event_type", [
   z.object({
     ...eventBase,
-    event_type: z.literal("task_event"),
-    task_list: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        state: z.enum(["pending", "running", "completed", "failed"]),
-      }),
-    ),
+    event_type: z.literal(WebBuilderEventType.TASK_EVENT),
+    task_list: webBuilderTasksSchema,
   }),
   z.object({
     ...eventBase,
-    event_type: z.literal("action_event"),
+    event_type: z.literal(WebBuilderEventType.ACTION_EVENT),
     stage: z.string(),
   }),
   z.object({
     ...eventBase,
-    event_type: z.literal("message_event"),
+    event_type: z.literal(WebBuilderEventType.MESSAGE_EVENT),
     stage: z.string(),
     message: z.string(),
   }),
   z.object({
     ...eventBase,
-    event_type: z.literal("questionnaire_event"),
+    event_type: z.literal(WebBuilderEventType.QUESTIONNAIRE_EVENT),
     questionnaire_id: z.string(),
     questions: z.array(
       z.object({
@@ -80,20 +86,20 @@ export const webBuilderEventSchema = z.discriminatedUnion("event_type", [
   }),
   z.object({
     ...eventBase,
-    event_type: z.literal("usage_event"),
+    event_type: z.literal(WebBuilderEventType.USAGE_EVENT),
     input_tokens: z.int().nonnegative(),
     output_tokens: z.int().nonnegative(),
     total_tokens: z.int().nonnegative(),
   }),
   z.object({
     ...eventBase,
-    event_type: z.literal("end_event"),
-    status: z.enum(["pending", "running", "completed", "failed"]),
+    event_type: z.literal(WebBuilderEventType.END_EVENT),
+    status: z.enum(WebBuilderTaskState),
     message: z.string(),
   }),
   z.object({
     ...eventBase,
-    event_type: z.literal("error_event"),
+    event_type: z.literal(WebBuilderEventType.ERROR_EVENT),
     error: z.string(),
   }),
 ]);

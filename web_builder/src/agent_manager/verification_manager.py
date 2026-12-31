@@ -8,6 +8,8 @@ from src.agent_manager.tracking import stage_execution_context
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
 from src.settings import Settings, settings
+from src.tools.base import select_tools
+from src.tools.enums import READ_ONLY_TOOLS, ToolName
 from src.tools.git import GitTool
 from src.utils.logger import get_logger
 from src.utils.message_builder import build_message
@@ -25,7 +27,9 @@ class VerificationManager:
         app_settings: Settings = settings,
     ) -> None:
         self._llm: OpenRouterLLM = llm
-        self._tools: Sequence[Any] | None = tools
+        self._tools: Sequence[Any] | None = select_tools(
+            tools, READ_ONLY_TOOLS | {ToolName.EXECUTE_PYTHON}
+        )
         self._git_tool: GitTool = git_tool if git_tool is not None else GitTool()
         self._settings: Settings = app_settings
         self._system_template: str = PromptLoader.load("verification-system.md")
@@ -62,6 +66,7 @@ class VerificationManager:
                     messages=messages,
                     tools=self._tools,
                     output_schema=VerificationResult,
+                    max_iterations=self._settings.VERIFICATION_MAX_ITERATIONS,
                     store_id=context.store_id,
                 )
         except Exception as error:

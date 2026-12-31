@@ -10,7 +10,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "Inspect the directory structure inside the store working directory using the 'tree' "
         "command (bound to store_id and optional cwd). Supports path (default '.'), max_depth "
         "(default 3), show_hidden (default False), dirs_only (default False, shows only folders), "
-        "and exclude_patterns (e.g. ['node_modules', '.git', 'dist', '.next']). "
+        "and exclude_patterns (node_modules, .git and .next are always excluded). "
         "IMPORTANT: Always scope calls with max_depth, dirs_only, narrower path, and "
         "exclude_patterns, and keep show_hidden=False unless hidden files are specifically "
         "needed—never print the entire tree with hidden files, as large tree outputs "
@@ -21,7 +21,7 @@ TOOL_DESCRIPTIONS: dict[str, Any] = {
         "max_depth": "Maximum directory depth to descend (defaults to 3 to avoid huge output).",
         "show_hidden": "Set True to include hidden files and directories (-a). Keep False by default.",
         "dirs_only": "Set True to list only directories and omit files (-d).",
-        "exclude_patterns": "Folder or file patterns to exclude via -I (e.g. ['node_modules', '.git', 'dist']).",
+        "exclude_patterns": "Folder or file patterns to exclude via -I (e.g. ['dist']).",
         "cwd": "Optional working directory relative to the store repository.",
     },
 }
@@ -70,10 +70,9 @@ class GetDirTreeTool(CommandTool):
             command.append("-d")
         if max_depth is not None:
             command.extend(["-L", str(max_depth)])
-        if exclude_patterns:
-            cleaned = [p.strip() for p in exclude_patterns if p.strip()]
-            if cleaned:
-                command.extend(["-I", "|".join(cleaned)])
+        excluded = self.resolve_excluded_dirs(safe_path, exclude_patterns)
+        if excluded:
+            command.extend(["-I", "|".join(excluded)])
         command.append(safe_path)
 
         result = await self.execute_checked(command, cwd=cwd)

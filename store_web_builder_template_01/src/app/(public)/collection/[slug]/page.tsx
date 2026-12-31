@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import {
   getStoreConfig,
@@ -9,6 +8,8 @@ import {
   getProducts,
   getCollections,
 } from "@/services";
+import { StoreImage } from "@/components/common/store-image";
+import { PendingView } from "@/components/common/page-progress";
 import { ProductCard } from "@/components/common/product-card";
 import {
   Breadcrumb,
@@ -160,6 +161,7 @@ async function CollectionProductsList({
 function ProductGridSkeleton() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 pt-6">
+      <PendingView />
       {[1, 2, 3].map((i) => (
         <div
           key={i}
@@ -212,13 +214,10 @@ async function CollectionContent({
 
       {collection.thumbnailUrl && (
         <div className="relative mb-8 h-52 sm:h-64 w-full overflow-hidden rounded-2xl border border-border/70 bg-muted/40">
-          <Image
+          <StoreImage
             src={collection.thumbnailUrl}
             alt={collection.name}
-            fill
             priority
-            unoptimized
-            className="object-cover"
           />
         </div>
       )}

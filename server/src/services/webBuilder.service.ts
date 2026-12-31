@@ -1,25 +1,42 @@
-import { randomUUID } from "crypto";
 import {
+  Job,
+  JobStatus,
+  JobType,
   Prisma,
-  WebBuilderJobType,
-  WebBuilderMessage,
   WebBuilderMessageRole,
-  WebBuilderMessageStatus,
 } from "@prisma/client";
 import { StatusCodes } from "http-status-codes";
 import { ManagerLevelRoles } from "../constants/userStoreRoles";
 import {
+  jobErrorConverter,
+  webBuilderJobPayloadConverter,
+  webBuilderJobResultConverter,
+} from "../converters/job.converter";
+import {
   toWebBuilderMessageDto,
+  toWebStorePreviewDto,
   WebBuilderJobDto,
   WebBuilderMessagePageDto,
+  webBuilderMessageSelect,
+  WebBuilderMessageWithJob,
   WebBuilderQuestion,
   WebBuilderStateDto,
 } from "../dto/webBuilder.dto";
+import { JobErrorCode } from "../enums/job.enum";
+import { SocketEvent } from "../enums/socket.enum";
 import { prisma } from "../lib/prisma";
 import { emitToUser } from "../lib/socket";
 import { SubmitWebBuilderAnswersDTO } from "../schemas/webBuilder.schema";
 import { ApiError } from "../utils/apiErrorHandler";
 import { createModuleLogger } from "../utils/logger";
+import { generateSecureToken } from "../utils/token-generator";
+import {
+  createJob,
+  finishJob,
+  JobOutcome,
+  isJobStale,
+  startJob,
+} from "./job.service";
 import {
   publishWebBuilderAnswers,
   publishWebBuilderJob,
@@ -28,67 +45,115 @@ import {
 const log = createModuleLogger(import.meta.url);
 
 const MESSAGE_PAGE_SIZE = 20;
-const JOB_IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
-const ANSWER_GRACE_MS = 60 * 60 * 1000;
 
-export const ACTIVE_JOB_STATUSES: WebBuilderMessageStatus[] = [
-  WebBuilderMessageStatus.PENDING,
-  WebBuilderMessageStatus.RUNNING,
-  WebBuilderMessageStatus.WAITING_FOR_ANSWER,
-];
+const generateWebStoreKey = () => `store_${generateSecureToken(32)}`;
 
-const getJobExpiry = () => new Date(Date.now() + JOB_IDLE_TIMEOUT_MS);
+/** Pushes an event to every store member who may use the web builder. */
+export const emitToWebBuilderUsers = async (
+  storeId: string,
+  event: SocketEvent,
+  payload: unknown,
+): Promise<void> => {
+  const members = await prisma.storeUser.findMany({
+    where: { storeId, role: { in: ManagerLevelRoles } },
+    select: { userId: true },
+  });
+  members.forEach(({ userId }) => emitToUser(userId, event, payload));
+};
 
-/** Pushes messages to every store member who may use the web builder. */
 export const emitWebBuilderMessages = async (
   storeId: string,
-  messages: WebBuilderMessage[],
+  messages: WebBuilderMessageWithJob[],
 ): Promise<void> => {
-  const [store, members] = await Promise.all([
-    prisma.store.findUnique({
-      where: { id: storeId },
-      select: {
-        isWebStoreInitialized: true,
-        webBuilderSession: { select: { contextLength: true } },
-      },
-    }),
-    prisma.storeUser.findMany({
-      where: { storeId, role: { in: ManagerLevelRoles } },
-      select: { userId: true },
-    }),
-  ]);
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      isWebStoreInitialized: true,
+      webBuilderSession: { select: { contextLength: true } },
+    },
+  });
   if (!store) return;
 
-  const payload = {
+  await emitToWebBuilderUsers(storeId, SocketEvent.WEB_BUILDER_MESSAGES, {
     storeId,
     isInitialized: store.isWebStoreInitialized,
     contextLength: store.webBuilderSession?.contextLength ?? 0,
     messages: messages.map(toWebBuilderMessageDto),
-  };
-  members.forEach(({ userId }) =>
-    emitToUser(userId, "web-builder:messages", payload),
-  );
+  });
 };
 
-/** Ends an active job and releases the session lock. Returns null if it already ended. */
-export const finishWebBuilderJob = async (
+/** Sends the message of a job to the users of the web builder. */
+export const emitWebBuilderJob = async (
+  storeId: string,
   jobId: string,
-  status: "COMPLETED" | "FAILED",
-  error: string | null = null,
-): Promise<WebBuilderMessage | null> =>
-  prisma.$transaction(async (tx) => {
-    const { count } = await tx.webBuilderMessage.updateMany({
-      where: { jobId, status: { in: ACTIVE_JOB_STATUSES } },
-      data: { status, error, lastEventAt: new Date() },
-    });
-    if (count === 0) return null;
+): Promise<void> => {
+  const message = await prisma.webBuilderMessage.findUnique({
+    where: { jobId },
+    select: webBuilderMessageSelect,
+  });
+  if (message) await emitWebBuilderMessages(storeId, [message]);
+};
 
+/** Ends an active job and releases the session lock. Returns false if it already ended. */
+const endWebBuilderJob = async (
+  storeId: string,
+  jobId: string,
+  buildOutcome: (tx: Prisma.TransactionClient) => Promise<JobOutcome>,
+): Promise<boolean> => {
+  const isEnded = await prisma.$transaction(async (tx) => {
+    if (!(await finishJob(tx, jobId, await buildOutcome(tx)))) return false;
     await tx.webBuilderSession.updateMany({
       where: { activeJobId: jobId },
       data: { activeJobId: null },
     });
-    return tx.webBuilderMessage.findUnique({ where: { jobId } });
+    return true;
   });
+  if (isEnded) await emitWebBuilderJob(storeId, jobId);
+  return isEnded;
+};
+
+export const completeWebBuilderJob = (
+  storeId: string,
+  jobId: string,
+): Promise<boolean> =>
+  endWebBuilderJob(storeId, jobId, async (tx) => {
+    const { content, ...output } = await tx.webBuilderMessage.findUniqueOrThrow(
+      {
+        where: { jobId },
+        select: {
+          content: true,
+          tasks: true,
+          inputTokens: true,
+          outputTokens: true,
+          totalTokens: true,
+        },
+      },
+    );
+    return {
+      status: JobStatus.COMPLETED,
+      result: webBuilderJobResultConverter({ message: content, ...output }),
+    };
+  });
+
+export const failWebBuilderJob = (
+  storeId: string,
+  jobId: string,
+  code: JobErrorCode,
+  message: string,
+): Promise<boolean> =>
+  endWebBuilderJob(storeId, jobId, async () => ({
+    status: JobStatus.FAILED,
+    error: jobErrorConverter({ code, message }),
+  }));
+
+export const startWebBuilderJob = async (
+  jobId: string,
+  retryCount: number,
+): Promise<{ jobId: string; status: JobStatus }> => {
+  const { storeId, status } = await startJob(jobId, retryCount);
+  await emitWebBuilderJob(storeId, jobId);
+  return { jobId, status };
+};
 
 /** Frees a session whose worker died without reporting a result. */
 const releaseStaleJob = async (storeId: string): Promise<void> => {
@@ -96,61 +161,36 @@ const releaseStaleJob = async (storeId: string): Promise<void> => {
     where: { storeId },
     select: { activeJobId: true },
   });
-  if (!session?.activeJobId) return;
+  if (!session?.activeJobId || !(await isJobStale(session.activeJobId))) return;
 
-  const message = await prisma.webBuilderMessage.findUnique({
-    where: { jobId: session.activeJobId },
-    select: { status: true, lastEventAt: true, questionsExpiresAt: true },
-  });
-  if (!message) return;
-
-  const isWaiting =
-    message.status === WebBuilderMessageStatus.WAITING_FOR_ANSWER;
-  const deadline =
-    isWaiting && message.questionsExpiresAt
-      ? message.questionsExpiresAt.getTime() + ANSWER_GRACE_MS
-      : message.lastEventAt.getTime() + JOB_IDLE_TIMEOUT_MS;
-  if (Date.now() < deadline) return;
-
-  const failed = await finishWebBuilderJob(
+  await failWebBuilderJob(
+    storeId,
     session.activeJobId,
-    "FAILED",
+    JobErrorCode.TIMED_OUT,
     "Job timed out without a result",
   );
-  if (failed) await emitWebBuilderMessages(storeId, [failed]);
 };
 
 /** Publishes a registered job, failing it (and unlocking the session) if the broker is down. */
-export const dispatchWebBuilderJob = async (
-  storeId: string,
-  jobId: string,
-  type: WebBuilderJobType,
-  prompt: string,
-): Promise<boolean> => {
+export const dispatchWebBuilderJob = async (job: Job): Promise<boolean> => {
   try {
-    await publishWebBuilderJob({
-      jobId,
-      storeId,
-      type,
-      prompt,
-      expiry: getJobExpiry(),
-    });
+    await publishWebBuilderJob(job);
     return true;
   } catch (error) {
-    log.error(`[Web Builder] Failed to publish job ${jobId}: ${error}`);
-    const failed = await finishWebBuilderJob(
-      jobId,
-      "FAILED",
+    log.error(`[Web Builder] Failed to publish job ${job.id}: ${error}`);
+    await failWebBuilderJob(
+      job.storeId,
+      job.id,
+      JobErrorCode.QUEUE_UNAVAILABLE,
       "Job could not be queued",
     );
-    if (failed) await emitWebBuilderMessages(storeId, [failed]);
     return false;
   }
 };
 
 const submitJob = async (
   storeId: string,
-  type: WebBuilderJobType,
+  type: JobType,
   prompt: string,
 ): Promise<WebBuilderJobDto> => {
   await releaseStaleJob(storeId);
@@ -161,13 +201,18 @@ const submitJob = async (
     select: { id: true },
   });
 
-  const jobId = randomUUID();
   const now = Date.now();
 
-  const messages = await prisma.$transaction(async (tx) => {
+  const { job, messages } = await prisma.$transaction(async (tx) => {
+    const job = await createJob(
+      tx,
+      storeId,
+      type,
+      webBuilderJobPayloadConverter({ prompt }),
+    );
     const { count } = await tx.webBuilderSession.updateMany({
       where: { id: session.id, activeJobId: null },
-      data: { activeJobId: jobId },
+      data: { activeJobId: job.id },
     });
     if (count === 0) {
       throw new ApiError(
@@ -180,7 +225,7 @@ const submitJob = async (
       where: { id: storeId },
       select: { isWebStoreInitialized: true },
     });
-    const isInit = type === WebBuilderJobType.WEB_BUILDER_STORE_INIT;
+    const isInit = type === JobType.WEB_BUILDER_STORE_INIT;
     if (store.isWebStoreInitialized === isInit) {
       throw new ApiError(
         StatusCodes.CONFLICT,
@@ -192,7 +237,7 @@ const submitJob = async (
     if (isInit) {
       await tx.webStore.upsert({
         where: { storeId },
-        create: { storeId },
+        create: { storeId, storeKey: generateWebStoreKey() },
         update: {},
       });
     }
@@ -204,24 +249,24 @@ const submitJob = async (
         content: prompt,
         createdAt: new Date(now),
       },
+      select: webBuilderMessageSelect,
     });
     // History is ordered by createdAt, so the reply must sort after the prompt.
     const agentMessage = await tx.webBuilderMessage.create({
       data: {
         sessionId: session.id,
         role: WebBuilderMessageRole.AGENT,
-        status: WebBuilderMessageStatus.PENDING,
-        jobId,
-        jobType: type,
+        jobId: job.id,
         createdAt: new Date(now + 1),
       },
+      select: webBuilderMessageSelect,
     });
-    return [userMessage, agentMessage];
+    return { job, messages: [userMessage, agentMessage] };
   });
 
   await emitWebBuilderMessages(storeId, messages);
 
-  const isQueued = await dispatchWebBuilderJob(storeId, jobId, type, prompt);
+  const isQueued = await dispatchWebBuilderJob(job);
   if (!isQueued) {
     throw new ApiError(
       StatusCodes.SERVICE_UNAVAILABLE,
@@ -230,17 +275,17 @@ const submitJob = async (
   }
 
   return {
-    jobId,
-    status: WebBuilderMessageStatus.PENDING,
+    jobId: job.id,
+    status: job.status,
     messages: messages.map(toWebBuilderMessageDto),
   };
 };
 
 export const initWebStore = (storeId: string, requirements: string) =>
-  submitJob(storeId, WebBuilderJobType.WEB_BUILDER_STORE_INIT, requirements);
+  submitJob(storeId, JobType.WEB_BUILDER_STORE_INIT, requirements);
 
 export const submitWebBuilderMessage = (storeId: string, message: string) =>
-  submitJob(storeId, WebBuilderJobType.WEB_BUILDER_STORE_DEVELOP, message);
+  submitJob(storeId, JobType.WEB_BUILDER_STORE_DEVELOP, message);
 
 /** One page of messages, oldest first. Starts at the latest, or before `cursor`. */
 export const getWebBuilderMessages = async (
@@ -252,6 +297,7 @@ export const getWebBuilderMessages = async (
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MESSAGE_PAGE_SIZE + 1,
     ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+    select: webBuilderMessageSelect,
   });
   const messages = rows
     .slice(0, MESSAGE_PAGE_SIZE)
@@ -274,6 +320,9 @@ export const getWebBuilderState = async (
       select: {
         isWebStoreInitialized: true,
         webBuilderSession: { select: { contextLength: true } },
+        webStore: {
+          select: { previewStatus: true, previewUrl: true, updatedAt: true },
+        },
       },
     }),
     getWebBuilderMessages(storeId),
@@ -282,6 +331,7 @@ export const getWebBuilderState = async (
   return {
     isInitialized: store.isWebStoreInitialized,
     contextLength: store.webBuilderSession?.contextLength ?? 0,
+    preview: store.webStore && toWebStorePreviewDto(store.webStore),
     ...page,
   };
 };
@@ -314,68 +364,65 @@ export const submitWebBuilderAnswers = async (
   jobId: string,
   { questionnaireId, answers }: SubmitWebBuilderAnswersDTO,
 ): Promise<WebBuilderJobDto> => {
-  const message = await prisma.webBuilderMessage.findFirst({
-    where: { jobId, session: { storeId } },
-    select: { questionnaireId: true, questions: true },
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, storeId },
+    select: { questionnaire: { select: { id: true, questions: true } } },
   });
-  if (!message) {
+  if (!job) {
     throw new ApiError(StatusCodes.NOT_FOUND, "Job not found.");
   }
 
-  const openQuestionnaire = {
-    jobId,
-    questionnaireId,
-    status: WebBuilderMessageStatus.WAITING_FOR_ANSWER,
-    questionsExpiresAt: { gt: new Date() },
-  };
   const closedError = new ApiError(
     StatusCodes.CONFLICT,
     "These questions are no longer open.",
   );
-  if (message.questionnaireId !== questionnaireId) throw closedError;
+  if (job.questionnaire?.id !== questionnaireId) throw closedError;
   assertAnswersMatch(
-    message.questions as unknown as WebBuilderQuestion[],
+    job.questionnaire.questions as unknown as WebBuilderQuestion[],
     answers,
   );
 
-  const { count } = await prisma.webBuilderMessage.updateMany({
-    where: openQuestionnaire,
-    data: {
-      answers,
-      status: WebBuilderMessageStatus.RUNNING,
-      lastEventAt: new Date(),
-    },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.job.updateMany({
+      where: {
+        id: jobId,
+        status: JobStatus.WAITING,
+        questionnaire: { id: questionnaireId, expiresAt: { gt: new Date() } },
+      },
+      data: { status: JobStatus.RUNNING, lastEventAt: new Date() },
+    });
+    if (count === 0) throw closedError;
+    await tx.webBuilderQuestionnaire.update({
+      where: { id: questionnaireId },
+      data: { answers },
+    });
   });
-  if (count === 0) throw closedError;
 
   try {
     await publishWebBuilderAnswers(jobId, answers);
   } catch (error) {
     log.error(`[Web Builder] Failed to publish answers ${jobId}: ${error}`);
-    await prisma.webBuilderMessage.updateMany({
-      where: {
-        jobId,
-        questionnaireId,
-        status: WebBuilderMessageStatus.RUNNING,
-      },
-      data: {
-        answers: Prisma.DbNull,
-        status: WebBuilderMessageStatus.WAITING_FOR_ANSWER,
-      },
-    });
+    await prisma.$transaction([
+      prisma.webBuilderQuestionnaire.update({
+        where: { id: questionnaireId },
+        data: { answers: Prisma.DbNull },
+      }),
+      prisma.job.updateMany({
+        where: { id: jobId, status: JobStatus.RUNNING },
+        data: { status: JobStatus.WAITING },
+      }),
+    ]);
     throw new ApiError(
       StatusCodes.SERVICE_UNAVAILABLE,
       "Your answers could not be sent. Please try again.",
     );
   }
 
-  const updated = await prisma.webBuilderMessage.findUniqueOrThrow({
+  const message = await prisma.webBuilderMessage.findUniqueOrThrow({
     where: { jobId },
+    select: webBuilderMessageSelect,
   });
-  await emitWebBuilderMessages(storeId, [updated]);
-  return {
-    jobId,
-    status: updated.status,
-    messages: [toWebBuilderMessageDto(updated)],
-  };
+  await emitWebBuilderMessages(storeId, [message]);
+  const dto = toWebBuilderMessageDto(message);
+  return { jobId, status: dto.status, messages: [dto] };
 };

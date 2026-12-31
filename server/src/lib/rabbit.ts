@@ -113,7 +113,7 @@ export async function getChannel(): Promise<Channel> {
           await assertQueueTriplet(channel, `${env.RABBITMQ_NOTIFICATION_QUEUE}_v1`);
 
           // Elasticsearch indexing queue
-          await assertQueueTriplet(channel, "elasticsearch_queue_v1");
+          await assertQueueTriplet(channel, `${env.RABBITMQ_ELASTICSEARCH_QUEUE}_v1`);
         }
       }
 
@@ -139,4 +139,36 @@ export async function getChannel(): Promise<Channel> {
 export async function createConfirmChannel(): Promise<ConfirmChannel> {
   await getChannel();
   return connection.createConfirmChannel();
+}
+
+/** Publishes persistent JSON messages on its own confirm channel, reopened after it closes. */
+export function createQueuePublisher(
+  assertQueues: (channel: ConfirmChannel) => Promise<void>,
+): (queue: string, payload: unknown) => Promise<void> {
+  let publisherPromise: Promise<ConfirmChannel> | null = null;
+
+  const openPublisherChannel = async (): Promise<ConfirmChannel> => {
+    const publisher = await createConfirmChannel();
+    publisher.on("error", (err: Error) => {
+      log.error(`RabbitMQ publisher channel error: ${err}`);
+    });
+    publisher.on("close", () => {
+      publisherPromise = null;
+    });
+    await assertQueues(publisher);
+    return publisher;
+  };
+
+  return async (queue, payload) => {
+    publisherPromise ??= openPublisherChannel().catch((err) => {
+      publisherPromise = null;
+      throw err;
+    });
+    const publisher = await publisherPromise;
+    publisher.sendToQueue(queue, Buffer.from(JSON.stringify(payload)), {
+      persistent: true,
+      contentType: "application/json",
+    });
+    await publisher.waitForConfirms();
+  };
 }

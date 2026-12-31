@@ -16,3 +16,22 @@ class ToolName(StrEnum):
     EXECUTE_PYTHON = "execute_python"
     GET_API_DOCS = "get_api_docs"
     GET_STORE_DETAILS = "get_store_details"
+
+
+READ_ONLY_TOOLS: frozenset[ToolName] = frozenset(
+    {
+        ToolName.WEB_SEARCH,
+        ToolName.WEB_FETCH,
+        ToolName.READ_FILE,
+        ToolName.READ_FILES,
+        ToolName.GET_DIR_TREE,
+        ToolName.SEARCH_FILES,
+        ToolName.SEARCH_CONTENT,
+        ToolName.GET_API_DOCS,
+        ToolName.GET_STORE_DETAILS,
+    }
+)
+
+WRITE_TOOLS: frozenset[ToolName] = frozenset(
+    {ToolName.CREATE_FILE_OR_FOLDER, ToolName.UPDATE_FILE, ToolName.REMOVE_FILE}
+)

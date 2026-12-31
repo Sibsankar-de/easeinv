@@ -8,6 +8,7 @@ import {
   webBuilderMessagesQuerySchema,
 } from "../../schemas/webBuilder.schema";
 import * as webBuilderService from "../../services/webBuilder.service";
+import * as webStorePreviewService from "../../services/webStorePreview.service";
 import { ApiResponse } from "../../utils/apiResponseHandler";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { validateBody } from "../../utils/validate.utils";
@@ -79,5 +80,29 @@ export const submitWebBuilderAnswers = asyncHandler(
     return res
       .status(StatusCodes.OK)
       .json(new ApiResponse(StatusCodes.OK, job, "Answers submitted"));
+  },
+);
+
+export const showWebStorePreview = asyncHandler(
+  async (req: Request, res: Response) => {
+    const preview = await webStorePreviewService.showWebStorePreview(
+      req.params.storeId as string,
+    );
+
+    return res
+      .status(StatusCodes.ACCEPTED)
+      .json(new ApiResponse(StatusCodes.ACCEPTED, preview, "Preview requested"));
+  },
+);
+
+export const stopWebStorePreview = asyncHandler(
+  async (req: Request, res: Response) => {
+    const preview = await webStorePreviewService.stopWebStorePreview(
+      req.params.storeId as string,
+    );
+
+    return res
+      .status(StatusCodes.OK)
+      .json(new ApiResponse(StatusCodes.OK, preview, "Preview stopped"));
   },
 );

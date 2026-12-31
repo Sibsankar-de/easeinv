@@ -1,6 +1,6 @@
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
@@ -25,12 +25,10 @@ class ResultManager:
     def __init__(
         self,
         llm: OpenRouterLLM,
-        tools: Sequence[Any] | None = None,
         git_tool: GitTool | None = None,
         app_settings: Settings = settings,
     ) -> None:
         self._llm: OpenRouterLLM = llm
-        self._tools: Sequence[Any] | None = tools
         self._git_tool: GitTool = git_tool if git_tool is not None else GitTool()
         self._settings: Settings = app_settings
         self._system_template: str = PromptLoader.load("result-system.md")
@@ -70,7 +68,6 @@ class ResultManager:
             with stage_execution_context("result"):
                 result = await self._llm.invoke_loop(
                     messages=messages,
-                    tools=self._tools,
                     output_schema=ResultOutput,
                     store_id=context.store_id,
                 )
@@ -87,7 +84,6 @@ class ResultManager:
 
         remove_external_symlinks(repo_dir)
         self._write_changelog(repo_dir, result)
-        await self._commit_changes(repo_dir, context.store_id, result.commit_message)
         tracker = get_current_run_tracker()
         if tracker is not None:
             await tracker.emit_message(
@@ -100,12 +96,16 @@ class ResultManager:
         return result
 
     def _write_changelog(self, repo_dir: Path, result: ResultOutput) -> None:
-        if result.changelog.strip():
-            (repo_dir / "changelog.md").write_text(result.changelog, encoding="utf-8")
+        entry = result.changelog_entry.strip()
+        if not entry:
+            return
+        path = repo_dir / "changelog.md"
+        current = path.read_text(encoding="utf-8").rstrip() if path.exists() else ""
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        path.write_text(f"{current}\n\n### {timestamp}\n\n{entry}\n", encoding="utf-8")
 
-    async def _commit_changes(
-        self, repo_dir: Path, store_id: str, commit_message: str
-    ) -> None:
+    async def commit(self, store_id: str, commit_message: str) -> None:
+        repo_dir = resolve_repo_dir(store_id, self._settings.WORKSPACE_DIR)
         try:
             committed = await self._git_tool.commit(
                 repo_dir=repo_dir,

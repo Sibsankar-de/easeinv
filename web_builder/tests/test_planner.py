@@ -14,9 +14,9 @@ from src.agent_manager.schemas import (
     WorkflowPlan,
 )
 from src.llm.openrouter import get_openrouter_llm
-from src.services.user_interaction import UserInteractionManager
 from src.settings import Settings
 from src.tools.ask_questions import AskQuestionsTool
+from src.tools.enums import ToolName
 
 
 class TestPlannerLive(unittest.IsolatedAsyncioTestCase):
@@ -83,13 +83,13 @@ class TestPlannerQuestionAccess(unittest.IsolatedAsyncioTestCase):
                 ]
             )
         )
-        shared_tool = MagicMock(name="read_file_tool")
-        interaction_manager = UserInteractionManager()
+        shared_tool = MagicMock()
+        shared_tool.name = ToolName.READ_FILE
+        write_tool = MagicMock()
+        write_tool.name = ToolName.UPDATE_FILE
         planner = Planner(
             llm=mock_llm,
-            tools=[shared_tool],
-            user_interaction_manager=interaction_manager,
-            question_timeout_seconds=45.0,
+            tools=[shared_tool, write_tool],
         )
         context = StoreContext(
             store_id="store-1",
@@ -104,14 +104,14 @@ class TestPlannerQuestionAccess(unittest.IsolatedAsyncioTestCase):
 
         planner_tools = mock_llm.invoke_loop.call_args.kwargs["tools"]
         self.assertIn(shared_tool, planner_tools)
+        self.assertNotIn(write_tool, planner_tools)
         ask_tools = [t for t in planner_tools if isinstance(t, AskQuestionsTool)]
         self.assertEqual(len(ask_tools), 1)
-        self.assertEqual(ask_tools[0]._timeout_seconds, 45.0)
 
         self.assertIsNotNone(result.graph)
         assert result.graph is not None
         worker_runnable = result.graph.nodes["build_page"].runnable.afunc
-        self.assertEqual(worker_runnable.tools, [shared_tool])
+        self.assertEqual(worker_runnable.tools, [shared_tool, write_tool])
         self.assertFalse(
             any(isinstance(t, AskQuestionsTool) for t in worker_runnable.tools)
         )

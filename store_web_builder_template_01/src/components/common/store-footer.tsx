@@ -3,19 +3,19 @@ import { ShieldCheck, Truck, RotateCcw } from "lucide-react";
 import type { ProductCollectionDTO } from "@/types";
 
 interface StoreFooterProps {
-  storeName?: string;
+  storeName: string;
   contactEmail?: string;
   supportPhone?: string;
   collections?: ProductCollectionDTO[];
 }
 
 export function StoreFooter({
-  storeName = "[STORE_NAME]",
+  storeName,
   contactEmail,
   supportPhone,
   collections = [],
 }: StoreFooterProps) {
-  const brandInitial = storeName.startsWith("[") ? "S" : storeName.charAt(0).toUpperCase();
+  const brandInitial = storeName.charAt(0).toUpperCase();
 
   return (
     <footer className="mt-auto border-t border-border/70 bg-card/40 text-foreground">

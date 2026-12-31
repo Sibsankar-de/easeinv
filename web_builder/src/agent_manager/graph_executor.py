@@ -41,10 +41,9 @@ class GraphExecutor:
             f"(run_id={run_id or 'none'}) with {len(plan_result.task_list)} task(s)"
         )
 
-        if plan_result.task_list:
-            plan_result.task_list[0].status = TaskStatus.RUNNING
-            if tracker is not None:
-                await tracker.emit_task_event(task_id=plan_result.task_list[0].task_id)
+        first_task = self._start_next_task(plan_result.task_list)
+        if first_task is not None and tracker is not None:
+            await tracker.emit_task_event(task_id=first_task.task_id)
 
         try:
             async for chunk in compiled_graph.astream(
@@ -63,10 +62,7 @@ class GraphExecutor:
                     if task is not None:
                         task.status = TaskStatus.COMPLETED
                         task.completed = True
-                    for pending_task in plan_result.task_list:
-                        if pending_task.status == TaskStatus.PENDING:
-                            pending_task.status = TaskStatus.RUNNING
-                            break
+                    self._start_next_task(plan_result.task_list)
                     if tracker is not None:
                         await tracker.emit_task_event(
                             task_id=task.task_id if task is not None else None
@@ -102,3 +98,14 @@ class GraphExecutor:
             task_list=plan_result.task_list,
             worker_statements=worker_statements,
         )
+
+    @staticmethod
+    def _start_next_task(tasks: list[Task]) -> Task | None:
+        """Tasks completed in an earlier attempt also report back, while a later one runs."""
+        if any(task.status == TaskStatus.RUNNING for task in tasks):
+            return None
+        for task in tasks:
+            if task.status == TaskStatus.PENDING:
+                task.status = TaskStatus.RUNNING
+                return task
+        return None
