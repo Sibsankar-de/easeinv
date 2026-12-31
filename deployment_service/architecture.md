@@ -89,7 +89,7 @@ Tracks the pool `PREVIEW_PORT_START`-`PREVIEW_PORT_END` in memory. A port is ava
 - **Network:** The bridge network `preview-network` gives stores outbound access to external APIs, and `host.docker.internal` reaches services on the host. Only the nginx port is published.
 - **Access:** `PreviewContainer` runs `scripts/*.sh`, which are copied into the image, through `docker exec`. The archive is sent over stdin, so nothing is mounted from the host.
 - **Isolation:** Each store runs as its own system user, named after its key, in `/previews/<store_key>` (mode `700`). Dev servers listen on the container loopback; only the nginx port is exposed.
-- **Dev logo:** `start_preview.sh` hides the Next.js logo through the dev server's own endpoint, so stores need no setting for it. Error messages stay visible.
+- **Dev logo:** `start_preview.sh` hides the Next.js logo through the dev server's own endpoint, which covers stores whose `next.config.ts` does not set `devIndicators: false`. Error messages stay visible.
 - **Store API access:** `EASEINV_API_URL` in the container overrides the value in the store `.env`. Leave it unset when the store value is reachable from the container.
 
 ### Nginx (`nginx/main.conf`)
