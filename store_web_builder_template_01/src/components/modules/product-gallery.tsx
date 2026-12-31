@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import {
   Carousel,
   CarouselContent,
@@ -16,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { StoreImage } from "@/components/common/store-image";
 import { ZoomIn } from "lucide-react";
 
 interface ProductImage {
@@ -83,6 +83,14 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
     setIsModalOpen(true);
   };
 
+  if (images.length === 0) {
+    return (
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border/70">
+        <StoreImage alt={title} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {/* Primary Product Carousel (shadcn Carousel) */}
@@ -107,14 +115,12 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 className="group relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-border/70 bg-muted/20 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`Enlarge image ${index + 1} of ${images.length}`}
               >
-                <Image
+                <StoreImage
                   src={img.url}
                   alt={img.altText ?? `${title} - Image ${index + 1}`}
-                  fill
                   priority={index === 0}
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  unoptimized
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="transition-transform duration-500 group-hover:scale-105"
                 />
 
                 {/* Hover Zoom Hint */}
@@ -152,12 +158,9 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 }`}
                 aria-label={`Select image ${index + 1}`}
               >
-                <Image
+                <StoreImage
                   src={img.url}
                   alt={img.altText ?? `${title} preview ${index + 1}`}
-                  fill
-                  unoptimized
-                  className="object-cover"
                 />
               </button>
             );
@@ -193,13 +196,11 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 {images.map((img, index) => (
                   <CarouselItem key={img.id} className="pl-0 h-full">
                     <div className="relative h-full w-full p-2 sm:p-4 flex items-center justify-center">
-                      <Image
+                      <StoreImage
                         src={img.url}
                         alt={img.altText ?? `${title} enlarged view ${index + 1}`}
-                        fill
                         priority={index === modalIndex}
                         sizes="(max-width: 1200px) 96vw, 1800px"
-                        unoptimized
                         className="object-contain"
                       />
                     </div>
@@ -233,12 +234,9 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                     }`}
                     aria-label={`View image ${index + 1}`}
                   >
-                    <Image
+                    <StoreImage
                       src={img.url}
                       alt={img.altText ?? `Thumbnail ${index + 1}`}
-                      fill
-                      unoptimized
-                      className="object-cover"
                     />
                   </button>
                 );

@@ -1,19 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCart } from "@/context/cart-context";
 import { useCurrency } from "@/context/currency-context";
+import { QuantityStepper } from "@/components/common/quantity-stepper";
+import { StoreImage } from "@/components/common/store-image";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ShoppingBag, ArrowRight, Trash2, Minus, Plus, ArrowLeft, ShieldCheck, Truck } from "lucide-react";
+import { ShoppingBag, ArrowRight, Trash2, ArrowLeft, ShieldCheck, Truck } from "lucide-react";
 
 export default function CartPage() {
   const {
     items,
     removeItem,
-    updateQuantity,
     clearCart,
     itemCount,
     subtotal,
@@ -106,12 +106,9 @@ export default function CartPage() {
                     {/* Image & Title */}
                     <div className="flex items-center gap-4">
                       <div className="relative size-20 sm:size-24 shrink-0 rounded-xl overflow-hidden border border-border/60 bg-muted/30">
-                        <Image
-                          src={item.product.images[0]?.url ?? "/file.svg"}
+                        <StoreImage
+                          src={item.product.images[0]?.url}
                           alt={item.product.title}
-                          fill
-                          unoptimized
-                          className="object-cover"
                         />
                       </div>
                       <div className="space-y-1">
@@ -134,28 +131,7 @@ export default function CartPage() {
 
                     {/* Quantity & Item Subtotal */}
                     <div className="flex items-center justify-between w-full sm:w-auto sm:gap-6 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
-                      {/* Quantity Stepper */}
-                      <div className="flex items-center rounded-lg border border-border/80 bg-background">
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          className="flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
-                          aria-label="Decrease quantity"
-                        >
-                          <Minus className="size-3" />
-                        </button>
-                        <span className="w-8 text-center text-xs font-mono font-semibold">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus className="size-3" />
-                        </button>
-                      </div>
+                      <QuantityStepper item={item} />
 
                       {/* Total for this item */}
                       <span className="text-sm font-bold font-mono text-foreground w-20 text-right">

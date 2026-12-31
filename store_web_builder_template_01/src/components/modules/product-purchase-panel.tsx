@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { startNavigation } from "@/lib/page-progress";
 import type { ProductDTO, ProductVariantDTO } from "@/types";
-import { useCart } from "@/context/cart-context";
+import { QuantityStepper } from "@/components/common/quantity-stepper";
+import { getCartItemId, useCart } from "@/context/cart-context";
 import { useCurrency } from "@/context/currency-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ShoppingBag, ArrowRight, Check, ShieldCheck, Truck, RotateCcw, Minus, Plus } from "lucide-react";
+import { ShoppingBag, ArrowRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
 
 interface ProductPurchasePanelProps {
   product: ProductDTO;
@@ -18,13 +20,14 @@ export function ProductPurchasePanel({
   product,
 }: ProductPurchasePanelProps) {
   const router = useRouter();
-  const { addItem } = useCart();
+  const { items, addItem, setBuyNowItem } = useCart();
   const { format } = useCurrency();
   const [selectedVariant, setSelectedVariant] = React.useState<ProductVariantDTO | undefined>(
-    product.variants[0]
+    product.variants.find((variant) => variant.isAvailable) ?? product.variants[0]
   );
-  const [quantity, setQuantity] = React.useState(1);
-  const [isAdding, setIsAdding] = React.useState(false);
+  const cartItemId = getCartItemId(product.id, selectedVariant?.id);
+  const cartItem = items.find((item) => item.id === cartItemId);
+  const isAvailable = selectedVariant ? selectedVariant.isAvailable : product.isAvailable;
 
   const currentPrice = selectedVariant ? selectedVariant.price : product.price;
   const currentCompareAtPrice = selectedVariant
@@ -36,15 +39,15 @@ export function ProductPurchasePanel({
       ? Math.round(((currentCompareAtPrice - currentPrice) / currentCompareAtPrice) * 100)
       : null;
 
-  const handleAddToCart = () => {
-    addItem(product, quantity, selectedVariant);
-    setIsAdding(true);
-    setTimeout(() => setIsAdding(false), 1200);
-  };
-
   const handleBuyNow = () => {
-    addItem(product, quantity, selectedVariant);
-    router.push("/checkout");
+    setBuyNowItem({
+      id: cartItemId,
+      product,
+      variant: selectedVariant,
+      quantity: cartItem?.quantity ?? 1,
+    });
+    startNavigation();
+    router.push("/checkout/buy-now");
   };
 
   return (
@@ -106,62 +109,26 @@ export function ProductPurchasePanel({
         </div>
       )}
 
-      {/* Quantity Selector */}
-      <div className="space-y-2">
-        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Quantity
-        </label>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-lg border border-border/80 bg-card">
-            <button
-              type="button"
-              disabled={quantity <= 1}
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="flex size-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="size-3.5" />
-            </button>
-            <span className="w-10 text-center font-mono text-sm font-semibold">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              disabled={quantity >= product.stockQuantity}
-              onClick={() => setQuantity((q) => q + 1)}
-              className="flex size-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"
-              aria-label="Increase quantity"
-            >
-              <Plus className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <Button
-          size="lg"
-          onClick={handleAddToCart}
-          variant={isAdding ? "secondary" : "default"}
-          className="flex-1 gap-2 font-semibold h-11"
-        >
-          {isAdding ? (
-            <>
-              <Check className="size-4 text-emerald-600" />
-              <span>Added to Bag</span>
-            </>
-          ) : (
-            <>
-              <ShoppingBag className="size-4" />
-              <span>Add to Bag</span>
-            </>
-          )}
-        </Button>
+        {cartItem ? (
+          <QuantityStepper item={cartItem} className="h-11 w-full flex-1" />
+        ) : (
+          <Button
+            size="lg"
+            onClick={() => addItem(product, selectedVariant)}
+            disabled={!isAvailable}
+            className="flex-1 gap-2 font-semibold h-11"
+          >
+            <ShoppingBag className="size-4" />
+            <span>{isAvailable ? "Add to Bag" : "Out of Stock"}</span>
+          </Button>
+        )}
         <Button
           size="lg"
           variant="outline"
           onClick={handleBuyNow}
+          disabled={!isAvailable}
           className="flex-1 gap-2 border-foreground/30 hover:border-foreground font-semibold h-11"
         >
           <span>Buy Now</span>

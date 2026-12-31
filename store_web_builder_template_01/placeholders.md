@@ -10,6 +10,8 @@ Whenever this repository is cloned to spawn a new merchant storefront, developer
 
 All hardcoded store text strings use the standardized bracketed format: `[STORE_*]` (e.g., `[STORE_NAME]`).
 
+Flags that are not replaced are never shown to visitors: `getStoreConfig()` drops them, and the elements that would show them are hidden. The store name falls back to `Online Store`.
+
 ### Replacement Methods
 
 1. **Central DTO Update (Recommended for Next.js SSR)**:

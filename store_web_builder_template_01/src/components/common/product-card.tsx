@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import type { ProductDTO } from "@/types";
-import { Button } from "@/components/ui/button";
+import { ProductCardAction } from "@/components/common/product-card-action";
+import { StoreImage } from "@/components/common/store-image";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Star, ShoppingBag, Check } from "lucide-react";
-import { useCart } from "@/context/cart-context";
+import { Star } from "lucide-react";
 import { useCurrency } from "@/context/currency-context";
-import * as React from "react";
 
 interface ProductCardProps {
   product: ProductDTO;
@@ -17,17 +15,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { addItem } = useCart();
   const { format } = useCurrency();
-  const [justAdded, setJustAdded] = React.useState(false);
-
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    addItem(product, 1, product.variants[0]);
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1500);
-  };
 
   const discountPercent =
     product.compareAtPrice && product.compareAtPrice > product.price
@@ -35,16 +23,14 @@ export function ProductCard({ product }: ProductCardProps) {
       : null;
 
   return (
-    <Card className="group flex flex-col overflow-hidden border-border/70 bg-card transition-all duration-200 hover:border-foreground/30 hover:shadow-md">
+    <Card className="group flex flex-col overflow-hidden border-border/70 pt-0 bg-card transition-all duration-200 hover:border-foreground/30 hover:shadow-md">
       {/* Product Image Frame */}
       <Link href={`/product/${product.slug}`} className="relative aspect-[4/3] w-full overflow-hidden bg-muted/30">
-        <Image
-          src={product.images[0]?.url ?? "/file.svg"}
+        <StoreImage
+          src={product.images[0]?.url}
           alt={product.images[0]?.altText ?? product.title}
-          fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          unoptimized
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className="transition-transform duration-500 group-hover:scale-105"
         />
 
         {/* Badges Overlay */}
@@ -110,29 +96,14 @@ export function ProductCard({ product }: ProductCardProps) {
               </span>
             )}
           </div>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-            In stock ({product.stockQuantity} available)
-          </span>
+          {product.isAvailable && product.stockQuantity > 0 && (
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+              In stock ({product.stockQuantity} available)
+            </span>
+          )}
         </div>
 
-        <Button
-          size="sm"
-          onClick={handleAddToCart}
-          variant={justAdded ? "secondary" : "default"}
-          className="gap-1.5 text-xs font-medium h-8"
-        >
-          {justAdded ? (
-            <>
-              <Check className="size-3.5 text-emerald-600" />
-              <span>Added</span>
-            </>
-          ) : (
-            <>
-              <ShoppingBag className="size-3.5" />
-              <span>Add to Bag</span>
-            </>
-          )}
-        </Button>
+        <ProductCardAction product={product} />
       </CardFooter>
     </Card>
   );

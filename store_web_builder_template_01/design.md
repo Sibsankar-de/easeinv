@@ -22,7 +22,9 @@ To ensure the storefront feels like a high-end, genuine commercial product rathe
    - Asymmetric multi-tile layouts used on the Home page to balance visual weight between flagship product highlights, category previews, and platform trust marks.
 4. **Consistency Across All Pages**:
    - **Header & Navigation**: Sticky translucent backdrop blur, consistent brand mark, direct category links, and interactive live shopping bag counter.
-   - **Product Cards**: Identical aspect ratio (4:3), badge overlays, category kicker, bold price typography, and instant client-side "Add to Bag" interaction across Home, Category, and Recommendation sections.
+   - **Pictures**: `StoreImage` everywhere, with a small neutral icon on `bg-muted` when a picture is missing or broken.
+   - **Loading**: A 2px `bg-brand` bar at the top of the window during navigation and while a page skeleton is visible.
+   - **Product Cards**: Identical aspect ratio (4:3), badge overlays, category kicker, bold price typography, and "Add to Bag", which becomes a quantity stepper once the product is in the bag, across Home, Category, and Recommendation sections.
    - **Product Detail**: Unified 2-column layout (Left: gallery/carousel; Right: purchase metadata, variant selector, quantity stepper, action buttons) followed by tabbed HTML/Markdown prose, specs table, and related items.
    - **Cart & Checkout**: Structured 2-column flows with address form, shipping method toggles, and dedicated gateway authentication buttons (Easeinv 1-Click, Stripe, PayPal, Apple Pay) without cluttering forms.
    - **Authentication**: Minimalist centered card featuring email input and 6-slot OTP verification.
@@ -139,7 +141,7 @@ Base radius `--radius: 0.625rem` (10px):
 ### 5.3 Product Details (`/product/[slug]`)
 - **Dual Column Showcase**:
   - Left: Interactive gallery with primary viewer, thumbnail selector, and screen-sized lightbox view (96vw × 94vh) with cinematic darkened backdrop.
-  - Right: Category link, title, interactive rating anchor link (jumping to `#reviews`), price with discount tag, clean variant pill selectors, minimal quantity stepper, Add to Bag, and Buy Now buttons.
+  - Right: Category link, title, interactive rating anchor link (jumping to `#reviews`), price with discount tag, clean variant pill selectors, Add to Bag, and Buy Now buttons. Once the chosen variant is in the bag, the quantity stepper takes the place of Add to Bag.
 - **Tabbed In-Depth Information**: Line-variant tabbed interface (`<Tabs>`) dividing rich HTML/Markdown descriptions and technical specifications table, followed immediately by verified customer review cards.
 - **Recommendations**: 3-column "Complementary Objects" related products grid.
 
@@ -148,7 +150,8 @@ Base radius `--radius: 0.625rem` (10px):
 - Line items list with thumbnail, variant display, unit price, quantity stepper, and remove button.
 - Sticky order summary card with breakdown and primary CTA leading to checkout.
 
-### 5.5 Checkout (`/checkout`)
+### 5.5 Checkout (`/checkout`, `/checkout/buy-now`)
+- `/checkout` orders the whole bag. Buy Now opens the same view for that product only, with a quantity stepper in the overview.
 - Clean, unnumbered layout: Contact Information, Shipping Destination, and Shipping Method (Standard vs Priority).
 - Order overview card showing item previews, cost breakdown, 256-bit SSL encryption indicator, and direct "Place Order" trigger.
 

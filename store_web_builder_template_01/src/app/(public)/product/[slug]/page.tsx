@@ -13,6 +13,7 @@ import { ProductPurchasePanel } from "@/components/modules/product-purchase-pane
 import { ProductCard } from "@/components/common/product-card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PendingView } from "@/components/common/page-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Star } from "lucide-react";
 
@@ -68,7 +69,7 @@ async function ProductDetailContent({ params }: ProductPageProps) {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.title,
-    image: product.images.map((i) => i.url),
+    image: product.images.length > 0 ? product.images.map((i) => i.url) : undefined,
     description:
       product.shortDescription ??
       product.description.replace(/<[^>]+>/g, "").slice(0, 200),
@@ -345,6 +346,7 @@ async function ProductDetailContent({ params }: ProductPageProps) {
 function ProductDetailSkeleton() {
   return (
     <div className="py-8 sm:py-14">
+      <PendingView />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
         <Skeleton className="lg:col-span-7 aspect-square w-full rounded-xl" />
         <div className="lg:col-span-5 space-y-4">

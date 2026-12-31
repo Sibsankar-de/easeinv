@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { PageProgress } from "@/components/common/page-progress";
 import { AppProviders } from "@/components/providers/app-providers";
 import { getStoreConfig } from "@/services";
 import "./globals.css";
@@ -44,6 +45,7 @@ export default async function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
+        <PageProgress />
         <AppProviders storeCurrency={store.currency}>{children}</AppProviders>
       </body>
     </html>

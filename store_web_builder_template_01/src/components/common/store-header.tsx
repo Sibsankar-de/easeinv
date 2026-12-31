@@ -13,14 +13,14 @@ import { CountrySelector } from "@/components/common/country-selector";
 import { ShoppingBag, User, Menu, ArrowRight, LogOut } from "lucide-react";
 
 interface StoreHeaderProps {
-  storeName?: string;
+  storeName: string;
   announcementText?: string;
   collections?: ProductCollectionDTO[];
 }
 
 export function StoreHeader({
-  storeName = "[STORE_NAME]",
-  announcementText = "[STORE_ANNOUNCEMENT_TEXT]",
+  storeName,
+  announcementText,
   collections = [],
 }: StoreHeaderProps) {
   const pathname = usePathname();
@@ -53,7 +53,7 @@ export function StoreHeader({
     router.refresh();
   };
 
-  const brandInitial = storeName.startsWith("[") ? "S" : storeName.charAt(0).toUpperCase();
+  const brandInitial = storeName.charAt(0).toUpperCase();
 
   const navLinks = [
     { label: "All Catalog", href: "/" },
@@ -66,9 +66,11 @@ export function StoreHeader({
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md">
       {/* Top Editorial Announcement Bar */}
-      <div className="border-b border-border/40 bg-muted/30 px-4 py-1.5 text-center text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        <span>{announcementText}</span>
-      </div>
+      {announcementText && (
+        <div className="border-b border-border/40 bg-muted/30 px-4 py-1.5 text-center text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          <span>{announcementText}</span>
+        </div>
+      )}
 
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Left: Mobile Nav & Brand Logo */}
