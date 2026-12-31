@@ -1,7 +1,7 @@
 export enum WebBuilderMessageStatus {
   PENDING = "PENDING",
   RUNNING = "RUNNING",
-  WAITING_FOR_ANSWER = "WAITING_FOR_ANSWER",
+  WAITING = "WAITING",
   COMPLETED = "COMPLETED",
   FAILED = "FAILED",
 }

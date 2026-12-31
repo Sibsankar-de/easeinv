@@ -18,7 +18,7 @@ const IN_PROGRESS_COPY: SummaryCopy = {
 const SUMMARY_COPY: Record<WebBuilderMessageStatus, SummaryCopy> = {
   [WebBuilderMessageStatus.PENDING]: IN_PROGRESS_COPY,
   [WebBuilderMessageStatus.RUNNING]: IN_PROGRESS_COPY,
-  [WebBuilderMessageStatus.WAITING_FOR_ANSWER]: {
+  [WebBuilderMessageStatus.WAITING]: {
     title: "We need a few details from you",
     action: "Answer questions",
   },

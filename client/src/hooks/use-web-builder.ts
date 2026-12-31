@@ -28,7 +28,7 @@ import { SocketEvent } from "@/types/socketEvent";
 const ACTIVE_STATUSES: WebBuilderMessageStatus[] = [
   WebBuilderMessageStatus.PENDING,
   WebBuilderMessageStatus.RUNNING,
-  WebBuilderMessageStatus.WAITING_FOR_ANSWER,
+  WebBuilderMessageStatus.WAITING,
 ];
 
 export const useWebBuilder = () => {

@@ -35,7 +35,7 @@ export function EditorWorkspace({
   ) => Promise<void>;
 }) {
   const { status, jobId, questionnaire } = activeMessage ?? {};
-  const isWaitingForAnswer = status === WebBuilderMessageStatus.WAITING_FOR_ANSWER;
+  const isWaitingForAnswer = status === WebBuilderMessageStatus.WAITING;
 
   const renderDock = () => {
     if (isWaitingForAnswer && jobId && questionnaire) {

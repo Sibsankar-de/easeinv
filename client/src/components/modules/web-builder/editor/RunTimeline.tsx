@@ -36,7 +36,7 @@ const STEP_ICONS: Record<StartedState, ReactNode> = {
 const CURRENT_STATE: Record<WebBuilderMessageStatus, StepState> = {
   [WebBuilderMessageStatus.PENDING]: WebBuilderTaskState.RUNNING,
   [WebBuilderMessageStatus.RUNNING]: WebBuilderTaskState.RUNNING,
-  [WebBuilderMessageStatus.WAITING_FOR_ANSWER]: "waiting",
+  [WebBuilderMessageStatus.WAITING]: "waiting",
   [WebBuilderMessageStatus.COMPLETED]: WebBuilderTaskState.COMPLETED,
   [WebBuilderMessageStatus.FAILED]: WebBuilderTaskState.FAILED,
 };
