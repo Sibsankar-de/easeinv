@@ -13,6 +13,7 @@ from src.agent_manager.planner import Planner
 from src.agent_manager.schemas import (
     ActionState,
     GraphExecutionResult,
+    PlanResult,
     ResultOutput,
     SkillName,
     StoreContext,
@@ -34,6 +35,7 @@ from src.services.command_execution import CommandExecutionResult
 from src.settings import Settings
 from src.tools.base import BaseTool, ToolCallResult
 from src.tools.enums import ToolName
+from tests.fakes import InMemoryJobRepository, build_task
 
 
 def _fake_executor() -> AsyncMock:
@@ -187,6 +189,7 @@ class TestTracking(unittest.IsolatedAsyncioTestCase):
                 s3_client=s3_client,
                 command_executor=_fake_executor(),
                 tools=[MagicMock()],
+                job_repository=InMemoryJobRepository(),
                 llm=MagicMock(),
                 app_settings=app_settings,
             )
@@ -200,7 +203,9 @@ class TestTracking(unittest.IsolatedAsyncioTestCase):
                     agent_guidelines="g",
                 )
             )
-            manager._planner.plan = AsyncMock(return_value=MagicMock(task_list=[]))
+            manager._planner.plan = AsyncMock(
+                return_value=PlanResult(graph=None, task_list=[build_task()])
+            )
             manager._graph_executor.execute = AsyncMock(
                 return_value=GraphExecutionResult(final_state={}, task_list=[])
             )
@@ -208,7 +213,7 @@ class TestTracking(unittest.IsolatedAsyncioTestCase):
                 return_value=VerificationResult(passed=True)
             )
             manager._result_manager.finalize = AsyncMock(
-                return_value=ResultOutput(changelog="c", user_message="Done.")
+                return_value=ResultOutput(changelog_entry="c", user_message="Done.")
             )
 
             job = Job(

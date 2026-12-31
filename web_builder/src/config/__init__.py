@@ -4,6 +4,12 @@ from src.config.exa import (
     get_exa_client,
     get_exa_config,
 )
+from src.config.postgres import (
+    PostgresConfig,
+    PostgresEngineProvider,
+    get_postgres_config,
+    get_postgres_engine,
+)
 from src.config.qdrant import (
     QdrantClientProvider,
     QdrantConfig,
@@ -20,6 +26,8 @@ from src.config.s3 import S3ClientProvider, S3Config, get_s3_client, get_s3_conf
 __all__ = [
     "ExaClientProvider",
     "ExaConfig",
+    "PostgresConfig",
+    "PostgresEngineProvider",
     "QdrantClientProvider",
     "QdrantConfig",
     "RabbitMQConfig",
@@ -28,6 +36,8 @@ __all__ = [
     "S3Config",
     "get_exa_client",
     "get_exa_config",
+    "get_postgres_config",
+    "get_postgres_engine",
     "get_qdrant_client",
     "get_qdrant_config",
     "get_rabbitmq_config",

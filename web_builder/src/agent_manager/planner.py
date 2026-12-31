@@ -2,22 +2,33 @@ from collections.abc import Sequence
 from typing import Any, TypedDict
 from uuid import uuid4
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import (
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langgraph.graph import END, START, StateGraph
 
 from src.agent_manager.agent_worker import AgentWorker
 from src.agent_manager.schemas import (
     WORKER_STATEMENT_STATE_KEY,
     PlanResult,
+    SkillName,
     StoreContext,
     Task,
     TaskStatus,
+    WorkflowNode,
     WorkflowPlan,
 )
-from src.agent_manager.tracking import get_current_run_tracker, stage_execution_context
+from src.agent_manager.stage_runner import FIRST_WORKER_STAGE
+from src.agent_manager.tracking import stage_execution_context
+from src.llm.agent_session import get_current_agent_session
 from src.llm.openrouter import OpenRouterLLM
 from src.prompt.loader import PromptLoader
-from src.services.user_interaction import UserInteractionManager
+from src.tools.ask_questions import AskQuestionsTool, OpenQuestionnaire
+from src.tools.base import select_tools
+from src.tools.enums import READ_ONLY_TOOLS
 from src.utils.logger import get_logger
 from src.utils.message_builder import build_message
 
@@ -33,25 +44,33 @@ class Planner:
         self,
         llm: OpenRouterLLM,
         tools: Sequence[Any] | None = None,
-        user_interaction_manager: UserInteractionManager | None = None,
-        question_timeout_seconds: float = 43200.0,
     ) -> None:
         self._llm = llm
         self._tools = tools
-        self._user_interaction_manager = user_interaction_manager
-        self._question_timeout_seconds = question_timeout_seconds
         self._system_template = PromptLoader.load("planner-system.md")
         self._human_template = PromptLoader.load("planner-human.md")
 
-    async def plan(self, context: StoreContext) -> PlanResult:
-        workflow_plan = await self._call_llm(context)
+    async def plan(
+        self,
+        context: StoreContext,
+        open_questionnaire: OpenQuestionnaire | None = None,
+    ) -> PlanResult:
+        workflow_plan = await self._call_llm(context, open_questionnaire)
+        return self.build_plan(context, self.transform_task_list(workflow_plan))
+
+    def build_plan(self, context: StoreContext, task_list: list[Task]) -> PlanResult:
+        node_fields = set(WorkflowNode.model_fields)
         graph = self._build_graph(
-            plan=workflow_plan,
+            plan=WorkflowPlan(
+                nodes=[
+                    WorkflowNode(**task.model_dump(include=node_fields))
+                    for task in task_list
+                ]
+            ),
             context=context,
             llm=self._llm,
             tools=self._tools,
         )
-        task_list = self.transform_task_list(workflow_plan)
         logger.info(
             f"Workflow graph and task list built for store {context.store_id} "
             f"with {len(task_list)} task(s): "
@@ -59,26 +78,23 @@ class Planner:
         )
         return PlanResult(graph=graph, task_list=task_list)
 
-    async def _call_llm(self, context: StoreContext) -> WorkflowPlan:
+    async def _call_llm(
+        self, context: StoreContext, open_questionnaire: OpenQuestionnaire | None
+    ) -> WorkflowPlan:
         system_message = self._build_system_message(context)
         human_message = self._build_human_message(context)
         messages: list[BaseMessage] = [
             SystemMessage(content=system_message),
             HumanMessage(content=human_message),
         ]
-        tracker = get_current_run_tracker()
-
-        from src.tools.ask_questions import AskQuestionsTool
-
         ask_tool = AskQuestionsTool(
-            interaction_manager=self._user_interaction_manager,
-            timeout_seconds=self._question_timeout_seconds,
-            job_id=tracker.job_id if tracker is not None else None,
-            emit_questionnaire=(
-                tracker.emit_questionnaire_event if tracker is not None else None
-            ),
+            open_questionnaire=open_questionnaire,
+            already_asked=self._has_asked_questions(),
         )
-        planner_tools: list[Any] = [*(self._tools or []), ask_tool]
+        planner_tools: list[Any] = [
+            *select_tools(self._tools, READ_ONLY_TOOLS),
+            ask_tool,
+        ]
         with stage_execution_context("planner"):
             result = await self._llm.invoke_loop(
                 messages=messages,
@@ -93,6 +109,14 @@ class Planner:
         if not result.nodes:
             raise PlannerError("LLM returned an empty workflow plan with no nodes.")
         return result
+
+    @staticmethod
+    def _has_asked_questions() -> bool:
+        session = get_current_agent_session()
+        return session is not None and any(
+            isinstance(message, ToolMessage) and message.name == "ask_questions"
+            for message in session.messages
+        )
 
     def _build_system_message(self, context: StoreContext) -> str:
         return build_message(
@@ -149,13 +173,18 @@ class Planner:
         def _stub_node(state: dict[str, Any]) -> dict[str, Any]:
             return state
 
-        for node in plan.nodes:
+        for stage, node in enumerate(plan.nodes, start=FIRST_WORKER_STAGE):
             if context is not None and llm is not None:
                 worker = AgentWorker(
                     node=node,
                     context=context,
                     llm=llm,
-                    tools=tools,
+                    tools=(
+                        select_tools(tools, READ_ONLY_TOOLS)
+                        if node.skill == SkillName.UIUX_DESIGNER
+                        else tools
+                    ),
+                    stage=stage,
                 )
                 graph.add_node(node.node_id, worker)
             else:

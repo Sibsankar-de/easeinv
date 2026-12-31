@@ -11,7 +11,6 @@ from src.agent_manager.schemas import (
     ActionState,
     AgentRunRecord,
     JobRunState,
-    QuestionItem,
     Task,
     TaskEventItem,
     TaskStatus,
@@ -284,23 +283,6 @@ class RunTracker:
         await self._event_streamer.emit_message_event(
             job_id=self._state.job_id,
             message=message,
-            stage=stage,
-            agent_id=agent_id,
-        )
-
-    async def emit_questionnaire_event(
-        self,
-        questions: list[QuestionItem],
-        timeout_seconds: float,
-        stage: str = "planner",
-        agent_id: str | None = None,
-    ) -> None:
-        if self._event_streamer is None:
-            return
-        await self._event_streamer.emit_questionnaire_event(
-            job_id=self._state.job_id,
-            questions=questions,
-            timeout_seconds=timeout_seconds,
             stage=stage,
             agent_id=agent_id,
         )

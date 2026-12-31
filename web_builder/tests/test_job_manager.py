@@ -4,18 +4,30 @@ import json
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
+from pydantic import BaseModel
+
 from src.agent_manager.schemas import (
     QuestionAnswerEvent,
     QuestionAnswerItem,
     TaskStatus,
 )
 from src.config.rabbitmq import RabbitMQConfig
-from src.schemas.job import Job, JobPayload, JobType
+from src.schemas.job import (
+    Job,
+    JobPausedError,
+    JobPayload,
+    JobStatus,
+    JobType,
+    QuestionnaireRecord,
+    StageRecord,
+)
+from src.services.easeinv_client import EaseinvApiError
 from src.services.job_manager import JobManager, WORKER_MAP
 from src.workers.base import BaseJobWorker
 from src.tools.enums import ToolName
 from src.workers.develop_worker import StoreDevelopWorker
 from src.workers.init_worker import StoreInitWorker
+from tests.fakes import InMemoryJobRepository
 
 
 class DummyWorker(BaseJobWorker):
@@ -45,9 +57,14 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
             retry_delay_ms=2000,
         )
         self.worker = DummyWorker()
+        self.repository = InMemoryJobRepository()
+        self.easeinv_client = AsyncMock()
+        self.easeinv_client.start_job.return_value = True
         self.job_manager = JobManager(
             rabbitmq_config=self.rabbitmq_config,
             worker_factory=lambda _: self.worker,
+            job_repository=self.repository,
+            easeinv_client=self.easeinv_client,
         )
 
         mock_channel = MagicMock()
@@ -75,6 +92,19 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.worker.executed_jobs[0].job_id, "job-10")
         message.ack.assert_called_once()
         self.mock_exchange.publish.assert_not_called()
+
+    async def test_job_ended_by_the_server_is_dropped(self) -> None:
+        self.easeinv_client.start_job.return_value = False
+        message = self._job_message("job-ended", "s")
+        await self.job_manager._process_message(message)
+        self.assertEqual(self.worker.executed_jobs, [])
+        message.ack.assert_awaited_once()
+        self.mock_exchange.publish.assert_not_awaited()
+
+    async def test_job_runs_when_the_server_is_unreachable(self) -> None:
+        self.easeinv_client.start_job.side_effect = EaseinvApiError("down")
+        await self.job_manager._process_message(self._job_message("job-1", "s"))
+        self.assertEqual(len(self.worker.executed_jobs), 1)
 
     async def test_process_malformed_json_routes_to_dlq(self) -> None:
         message = MagicMock()
@@ -325,6 +355,7 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         manager = JobManager(
             rabbitmq_config=self.rabbitmq_config,
             worker_factory=lambda _: self.worker,
+            job_repository=self.repository,
         )
 
         await manager.start()
@@ -342,25 +373,83 @@ class TestJobManager(unittest.IsolatedAsyncioTestCase):
         mock_channel.close.assert_called_once()
         mock_conn.close.assert_called_once()
 
-    async def test_on_user_event_message_routes_answer_by_job_id(self) -> None:
-        self.job_manager.user_interaction_manager.register_waiter("job-99")
-        event = QuestionAnswerEvent(
+    async def _pause_job(self) -> tuple[Job, QuestionnaireRecord]:
+        """Leaves the job as an attempt does that has just asked its questions."""
+        job = Job(
+            job_id="job-99", store_id="s", type=JobType.WEB_BUILDER_STORE_DEVELOP, stage=1
+        )
+        await self.repository.open_job(job)
+        questionnaire = QuestionnaireRecord(
             job_id="job-99",
-            answers=[QuestionAnswerItem(question_id="q1", answer="Option A")],
+            questionnaire_id="q-1",
+            job=job,
+            questions=[{"question_id": "q1", "question": "?", "options": ["A"]}],
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=12),
         )
+        await self.repository.open_questionnaire(questionnaire)
+        await self.repository.save_stage(
+            "job-99", StageRecord(stage=1, name="planner", status=JobStatus.WAITING)
+        )
+        return job, questionnaire
+
+    def _build_message(self, model: BaseModel) -> MagicMock:
         message = MagicMock()
-        message.body = event.model_dump_json().encode("utf-8")
+        message.body = model.model_dump_json().encode("utf-8")
         message.ack = AsyncMock()
+        message.nack = AsyncMock()
+        return message
 
-        await self.job_manager._on_user_event_message(message)
+    async def test_paused_job_is_acknowledged_and_emits_its_questions(self) -> None:
+        job, questionnaire = await self._pause_job()
+        self.worker.execute = AsyncMock(side_effect=JobPausedError(questionnaire))
+        self.job_manager.event_streamer = AsyncMock()
+        message = self._build_message(job)
 
-        message.ack.assert_called_once()
-        resolved = await self.job_manager.user_interaction_manager.wait_for_answer(
-            "job-99", timeout_seconds=0.1
+        await self.job_manager._process_message(message)
+
+        message.ack.assert_awaited_once()
+        self.mock_exchange.publish.assert_not_awaited()
+        event = self.job_manager.event_streamer.emit_questionnaire_event.call_args.kwargs
+        self.assertEqual(event["questionnaire_id"], "q-1")
+        self.assertAlmostEqual(event["timeout_seconds"], 12 * 3600, delta=5)
+        self.job_manager.event_streamer.emit_end_event.assert_not_awaited()
+
+    async def test_answers_are_saved_and_continue_the_job_once(self) -> None:
+        _, questionnaire = await self._pause_job()
+        event = QuestionAnswerEvent(
+            job_id="job-99", answers=[QuestionAnswerItem(question_id="q1", answer="B")]
         )
-        self.assertIsNotNone(resolved)
-        assert resolved is not None
-        self.assertEqual(resolved.answers[0].answer, "Option A")
+        message = self._build_message(event)
+        await self.job_manager._on_user_event_message(message)
+        await self.job_manager._release_waiting_jobs()
+
+        message.ack.assert_awaited_once()
+        self.assertEqual(questionnaire.answers, [{"question_id": "q1", "answer": "B"}])
+        self.mock_exchange.publish.assert_awaited_once()
+        sent = self.mock_exchange.publish.call_args
+        self.assertEqual(sent.kwargs["routing_key"], "test_job_queue")
+        self.assertEqual(Job.model_validate_json(sent.args[0].body).job_id, "job-99")
+
+    async def test_check_continues_only_expired_jobs_and_survives_errors(self) -> None:
+        _, questionnaire = await self._pause_job()
+        await self.job_manager._release_waiting_jobs()
+        self.mock_exchange.publish.assert_not_awaited()
+
+        questionnaire.expires_at = datetime.now(timezone.utc)
+        self.mock_exchange.publish.side_effect = ConnectionError("broker down")
+        await self.job_manager._release_waiting_jobs()
+        self.mock_exchange.publish.side_effect = None
+        self.mock_exchange.publish.reset_mock()
+        await self.job_manager._release_waiting_jobs()
+        self.mock_exchange.publish.assert_awaited_once()
+
+    async def test_answers_stay_in_the_queue_when_they_cannot_be_saved(self) -> None:
+        self.repository.record_answers = AsyncMock(side_effect=OSError("db down"))
+        self.rabbitmq_config.retry_delay_ms = 0
+        message = self._build_message(QuestionAnswerEvent(job_id="job-99"))
+        await self.job_manager._on_user_event_message(message)
+        message.nack.assert_awaited_once_with(requeue=True)
+        message.ack.assert_not_awaited()
 
     async def test_on_user_event_message_acks_invalid_payload(self) -> None:
         message = MagicMock()

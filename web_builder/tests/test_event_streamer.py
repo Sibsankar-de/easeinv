@@ -49,6 +49,7 @@ from src.settings import Settings
 from src.tools.base import BaseTool, ToolCallResult
 from src.tools.enums import ToolName
 from src.tools.git import GitChanges
+from tests.fakes import InMemoryJobRepository, build_task
 
 
 def _fake_executor() -> AsyncMock:
@@ -391,7 +392,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             llm.last_run = MagicMock(agent_run_id="agent-res-1")
             llm.invoke_loop = AsyncMock(
                 return_value=ResultOutput(
-                    changelog="# Changelog",
+                    changelog_entry="- Banner",
                     commit_message="feat: update storefront",
                     user_message="Your home page has a new banner.",
                 )
@@ -441,6 +442,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                 S3_BUCKET_NAME="test-bucket",
                 OPENROUTER_API_KEY="test-key",
                 OPENROUTER_MODEL="test-model",
+                STAGE_RETRY_DELAY_SECONDS=0,
             )
             s3_client = MagicMock()
             buf = io.BytesIO()
@@ -461,6 +463,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                 s3_client=s3_client,
                 command_executor=_fake_executor(),
                 tools=[MagicMock()],
+                job_repository=InMemoryJobRepository(),
                 llm=MagicMock(),
                 app_settings=app_settings,
                 event_streamer=streamer,
@@ -475,7 +478,9 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                     agent_guidelines="g",
                 )
             )
-            manager._planner.plan = AsyncMock(return_value=MagicMock(task_list=[]))
+            manager._planner.plan = AsyncMock(
+                return_value=PlanResult(graph=None, task_list=[build_task()])
+            )
             manager._graph_executor.execute = AsyncMock(
                 return_value=GraphExecutionResult(final_state={}, task_list=[])
             )
@@ -483,7 +488,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
                 return_value=VerificationResult(passed=True)
             )
             manager._result_manager.finalize = AsyncMock(
-                return_value=ResultOutput(changelog="c", user_message="Done.")
+                return_value=ResultOutput(changelog_entry="c", user_message="Done.")
             )
 
             job = Job(
@@ -506,7 +511,7 @@ class TestEventStreamer(unittest.IsolatedAsyncioTestCase):
             publisher.published.clear()
             manager._planner.plan = AsyncMock(side_effect=RuntimeError("Planner failed"))
             with self.assertRaises(RuntimeError):
-                await manager.run(job)
+                await manager.run(job.model_copy(update={"job_id": "job-6"}))
 
             error_events = [
                 ErrorEvent.model_validate(p)

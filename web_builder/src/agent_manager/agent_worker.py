@@ -10,6 +10,10 @@ from src.agent_manager.schemas import (
     WorkflowNode,
     build_node_output_schema,
 )
+from src.agent_manager.stage_runner import (
+    FIRST_WORKER_STAGE,
+    get_current_stage_runner,
+)
 from src.agent_manager.tracking import (
     get_current_run_tracker,
     stage_execution_context,
@@ -34,17 +38,27 @@ class AgentWorker:
         context: StoreContext,
         llm: OpenRouterLLM,
         tools: Sequence[Any] | None = None,
+        stage: int = FIRST_WORKER_STAGE,
     ) -> None:
         self.node: WorkflowNode = node
         self.context: StoreContext = context
         self.llm: OpenRouterLLM = llm
         self.tools: Sequence[Any] | None = tools
+        self.stage: int = stage
         self._instruction_template: str = PromptLoader.load("agent-instruction.md")
         self._skill_instructions: str = PromptLoader.load_skill(node.skill)
         self._human_template: str = PromptLoader.load("agent-human.md")
 
     async def __call__(self, state: dict[str, Any]) -> dict[str, Any]:
-        return await self.execute(state)
+        runner = get_current_stage_runner()
+        if runner is None:
+            return await self.execute(state)
+        return await runner.run(
+            stage=self.stage,
+            name=f"worker:{self.node.node_id}",
+            output_type=dict[str, Any],
+            action=lambda: self.execute(state),
+        )
 
     async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
         logger.info(

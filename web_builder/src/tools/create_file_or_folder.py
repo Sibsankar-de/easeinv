@@ -1,9 +1,10 @@
 from typing import Annotated, Any
 from pydantic import Field
 
-from src.tools.base import ToolCallResult
+from src.tools.base import FileRange, ToolCallResult
 from src.tools.command_base import CommandTool
 from src.tools.enums import ToolName
+from src.tools.file_view import split_lines
 
 TOOL_DESCRIPTIONS: dict[str, Any] = {
     "description": (
@@ -66,4 +67,11 @@ class CreateFileOrFolderTool(CommandTool):
 
         command = ["bash", "-c", script, "_", safe_path, content]
         await self.execute_checked(command, cwd=cwd)
-        return ToolCallResult(result=f"Created file: {safe_path}")
+        lines = len(split_lines(content))
+        written = FileRange(
+            path=self.resolve_repository_path(safe_path, cwd),
+            first=1,
+            last=lines,
+            total=lines,
+        )
+        return ToolCallResult(result=f"Created file: {safe_path}", file_ranges=[written])

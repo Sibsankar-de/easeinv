@@ -22,6 +22,24 @@ services:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: easeinv_web_builder_postgres
+    ports:
+      - "127.0.0.1:5435:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: web_builder
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d web_builder"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   command_executor:
     build:
       context: .
@@ -57,3 +75,4 @@ networks:
 volumes:
   seaweedfs_data:
   qdrant_data:
+  postgres_data:

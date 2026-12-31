@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from src.agent_manager.manager import AgentManager, AgentManagerError
 from src.agent_manager.schemas import (
     GraphExecutionResult,
+    PlanResult,
     ResultOutput,
     StoreContext,
     VerificationResult,
@@ -19,6 +20,7 @@ from src.schemas.job import Job, JobPayload, JobType
 from src.services.command_execution import CommandExecutionResult
 from src.settings import Settings
 from src.utils.store import remove_external_symlinks
+from tests.fakes import InMemoryJobRepository, build_task
 
 
 def _build_zip_bytes(files: dict[str, bytes]) -> bytes:
@@ -52,6 +54,7 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
             s3_client=self.s3_client,
             command_executor=_fake_executor(),
             tools=[MagicMock()],
+            job_repository=InMemoryJobRepository(),
             llm=MagicMock(),
             app_settings=self.settings,
         )
@@ -107,6 +110,7 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
                 s3_client=self.s3_client,
                 command_executor=_fake_executor(),
                 tools=[],
+                job_repository=InMemoryJobRepository(),
                 llm=MagicMock(),
             )
 
@@ -171,13 +175,15 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
                 agent_guidelines="guidelines",
             )
         )
-        self.manager._planner.plan = AsyncMock(return_value=MagicMock())
+        self.manager._planner.plan = AsyncMock(
+            return_value=PlanResult(graph=None, task_list=[build_task()])
+        )
         self.manager._graph_executor.execute = AsyncMock(side_effect=fake_execute)
         self.manager._verification_manager.verify = AsyncMock(
             return_value=VerificationResult(passed=True)
         )
         self.manager._result_manager.finalize = AsyncMock(
-            return_value=ResultOutput(changelog="changelog", user_message="Done.")
+            return_value=ResultOutput(changelog_entry="- Done", user_message="Done.")
         )
 
         job = Job(
@@ -188,7 +194,7 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
         )
         await self.manager.run(job)
 
-        self.s3_client.put_object.assert_called_once_with(
+        self.s3_client.put_object.assert_any_call(
             Bucket="test-bucket",
             Key="web_stores/store-200/environments/development/.env",
             Body=b"INITIAL=1\nUPDATED=2\n",
@@ -229,7 +235,9 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
             agent_guidelines="guidelines",
         )
         self.manager._context_builder.build = AsyncMock(return_value=context)
-        self.manager._planner.plan = AsyncMock(return_value=MagicMock())
+        self.manager._planner.plan = AsyncMock(
+            return_value=PlanResult(graph=None, task_list=[build_task()])
+        )
         self.manager._graph_executor.execute = AsyncMock(
             return_value=GraphExecutionResult(
                 final_state={},
@@ -245,7 +253,7 @@ class TestAgentManager(unittest.IsolatedAsyncioTestCase):
 
         async def spy_finalize(**kwargs: object) -> ResultOutput:
             call_order.append("finalize")
-            return ResultOutput(changelog="changelog", user_message="Done.")
+            return ResultOutput(changelog_entry="- Done", user_message="Done.")
 
         self.manager._verification_manager.verify = AsyncMock(side_effect=spy_verify)
         self.manager._result_manager.finalize = AsyncMock(side_effect=spy_finalize)

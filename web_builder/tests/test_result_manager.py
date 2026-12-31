@@ -23,7 +23,6 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
         self.mock_llm = MagicMock(spec=OpenRouterLLM)
         self.result_manager = ResultManager(
             llm=self.mock_llm,
-            tools=None,
             app_settings=self.settings,
         )
         self.context = StoreContext(
@@ -67,10 +66,10 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
             hero.write_text("export const Hero = () => <section>New</section>;\n", encoding="utf-8")
         return repo_dir
 
-    async def test_finalize_updates_changelog_only_and_commits(self) -> None:
+    async def test_finalize_appends_changelog_entry_and_commit_saves_it(self) -> None:
         repo_dir = self._init_git_repo(modify_hero=True)
         expected = ResultOutput(
-            changelog="# Changelog\n\n- Added hero banner section\n- Initial release\n",
+            changelog_entry="- Added hero banner section",
             commit_message="feat: add hero banner section",
             user_message="Your home page now has a banner.",
         )
@@ -82,10 +81,12 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result, expected)
-        self.assertEqual(
+        self.assertRegex(
             (repo_dir / "changelog.md").read_text(encoding="utf-8"),
-            expected.changelog,
+            r"^# Changelog\n\n- Initial release\n\n### \S+ \S+ UTC\n\n"
+            r"- Added hero banner section\n$",
         )
+        await self.result_manager.commit("store-600", result.commit_message)
         self.assertFalse((repo_dir / "architecture.md").exists())
 
         status = subprocess.run(
@@ -107,7 +108,7 @@ class TestResultManager(unittest.IsolatedAsyncioTestCase):
     async def test_finalize_handles_no_changes_to_commit(self) -> None:
         self._init_git_repo(modify_hero=False)
         expected = ResultOutput(
-            changelog="",
+            changelog_entry="",
             commit_message="chore: no changes",
             user_message="Nothing needed to change.",
         )

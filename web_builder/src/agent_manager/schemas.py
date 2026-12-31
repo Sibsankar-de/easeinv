@@ -170,8 +170,11 @@ class VerificationResult(StrictOutput):
 
 
 class ResultOutput(StrictOutput):
-    changelog: str = Field(
-        description="Complete updated contents for changelog.md.",
+    changelog_entry: str = Field(
+        description=(
+            "Markdown list describing the changes of this run, appended to changelog.md. "
+            "Empty when nothing changed."
+        ),
     )
     commit_message: str = Field(
         default="chore: apply store updates",

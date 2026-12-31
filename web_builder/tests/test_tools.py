@@ -1,3 +1,4 @@
+import json
 import tempfile
 from typing import Any
 import unittest
@@ -15,7 +16,7 @@ from src.mcp.server import MCPServer
 from src.services.command_execution import CommandExecutionError, CommandExecutionResult
 from src.services.easeinv_client import EaseinvApiError, EaseinvClient
 from src.settings import Settings
-from src.tools.base import ToolCallResult
+from src.tools.base import MAX_TOOL_RESULT_CHARS, ToolCallResult
 from src.tools.command_base import store_execution_context
 from src.tools.create_file_or_folder import CreateFileOrFolderTool
 from src.tools.create_zip import CreateZipTool
@@ -119,7 +120,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
             content="export const x = 1;",
             overwrite=False,
         )
-        self.assertEqual(file_res, ToolCallResult(result="Created file: src/index.ts"))
+        self.assertEqual(file_res.result, "Created file: src/index.ts")
         called_cmd = self.mock_manager.execute.await_args.kwargs["command"]
         self.assertEqual(called_cmd[0], "bash")
         self.assertEqual(called_cmd[4], "src/index.ts")
@@ -139,14 +140,15 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
 
     async def test_read_file_and_line_slice(self) -> None:
         self.mock_manager.execute = AsyncMock(
-            return_value=CommandExecutionResult(exit_code=0, stdout="line1\nline2\n", stderr="")
+            return_value=CommandExecutionResult(exit_code=0, stdout="line1\nline2\nline3\n", stderr="")
         )
         tool = ReadFileTool(command_manager=self.mock_manager, store_id="store-1")
 
         out = await tool(path="README.md", start_line=1, end_line=2)
-        self.assertEqual(out, ToolCallResult(result="line1\nline2\n"))
-        called_cmd = self.mock_manager.execute.await_args.kwargs["command"]
-        self.assertIn("sed -n \"1,2p\"", called_cmd[2])
+        self.assertEqual(out.result, "line1\nline2\n\n[Lines 1-2 of 3.]")
+        self.assertEqual((await tool(path="README.md")).result, "line1\nline2\nline3\n")
+        with self.assertRaisesRegex(ValueError, "only 3 lines"):
+            await tool(path="README.md", start_line=4)
 
         with self.assertRaises(ValueError):
             await tool(path="README.md", start_line=5, end_line=2)
@@ -172,7 +174,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
             path="src/app.ts",
             content="const b = 3;",
         )
-        self.assertEqual(res_full, ToolCallResult(result="Updated file: src/app.ts"))
+        self.assertEqual(res_full.result, "Updated file: src/app.ts")
 
         with self.assertRaises(ValueError):
             await tool(path="src/app.ts")
@@ -203,7 +205,7 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
                 "-L",
                 "2",
                 "-I",
-                "node_modules|.git",
+                "node_modules|.git|.next",
                 "repository",
             ],
             cwd="repository",
@@ -238,6 +240,9 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
                 "-o",
                 "-name",
                 ".git",
+                "-o",
+                "-name",
+                ".next",
                 ")",
                 "-prune",
                 "-o",
@@ -272,13 +277,17 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         self.mock_manager.execute.assert_awaited_with(
             command=[
                 "grep",
-                "-rn",
+                "-rnI",
                 "-m",
                 "50",
                 "-F",
                 "-i",
                 "--include=*.ts",
                 "--exclude-dir=node_modules",
+                "--exclude-dir=.git",
+                "--exclude-dir=.next",
+                "--exclude=package-lock.json",
+                "--exclude=*.tsbuildinfo",
                 "--",
                 "hello",
                 "src",
@@ -457,15 +466,50 @@ class TestCommandBackedTools(unittest.IsolatedAsyncioTestCase):
         out = await tool(paths=["src/app.tsx", "package.json"])
 
         self.assertEqual(
-            out,
-            ToolCallResult(
-                result=[
-                    {"path": "src/app.tsx", "content": "app code"},
-                    {"path": "package.json", "content": '{"name":"store"}'},
-                ]
-            ),
+            out.result,
+            [
+                {"path": "src/app.tsx", "content": "app code"},
+                {"path": "package.json", "content": '{"name":"store"}'},
+            ],
         )
         self.assertEqual(self.mock_manager.execute.await_count, 2)
+
+    async def test_long_file_is_cut_at_a_line_and_can_be_continued(self) -> None:
+        text = "".join(f'const value{i} = "{i}";\n' for i in range(3_000))
+        self.mock_manager.execute.return_value = CommandExecutionResult(
+            exit_code=0, stdout=text, stderr=""
+        )
+        tool = ReadFileTool(command_manager=self.mock_manager, store_id="store-1")
+
+        seen = ""
+        start = 1
+        while start <= 3_000:
+            out = await tool(path="long.ts", start_line=start)
+            self.assertLessEqual(len(out.result), MAX_TOOL_RESULT_CHARS)
+            last = out.file_ranges[0].last
+            if last < 3_000:
+                self.assertIn(f"start_line={last + 1}.]", out.result)
+            seen += out.result.rsplit("\n[", 1)[0]
+            start = last + 1
+        self.assertEqual(seen, text)
+
+    async def test_read_files_shares_the_limit_between_files(self) -> None:
+        def reply(command: list[str], **_: Any) -> CommandExecutionResult:
+            size = {"big.ts": 5_000, "other.ts": 5_000, "small.ts": 3}[command[-1]]
+            return CommandExecutionResult(exit_code=0, stdout='a = "b"\n' * size, stderr="")
+
+        self.mock_manager.execute.side_effect = reply
+        tool = ReadFilesTool(command_manager=self.mock_manager, store_id="store-1")
+        out = await tool(paths=["big.ts", "other.ts", "small.ts"])
+
+        big, other, small = out.result
+        self.assertEqual(big["content"], other["content"])
+        self.assertGreater(len(big["content"]), 8_000)
+        self.assertIn("Continue with read_file", other["note"])
+        self.assertEqual(small, {"path": "small.ts", "content": 'a = "b"\n' * 3})
+        self.assertLessEqual(
+            len(json.dumps(out.result, ensure_ascii=False)), MAX_TOOL_RESULT_CHARS
+        )
 
     async def test_read_files_tool_handles_partial_read_failure(self) -> None:
         self.mock_manager.execute = AsyncMock(
@@ -503,15 +547,18 @@ class TestGetApiDocsTool(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.tool.name.value, "get_api_docs")
         self.assertIn("api", self.tool.description.lower())
 
-    async def test_returns_full_doc(self) -> None:
-        out = await self.tool()
-        self.assertIsInstance(out.result, str)
+    async def test_returns_requested_sections_with_common_rules(self) -> None:
+        out = await self.tool(sections=["products"])
         self.assertIn("/api/v1/inventory/products", out.result)
-        self.assertIn("/api/v1/customers/authenticate", out.result)
-        self.assertIn("/api/v1/orders", out.result)
+        self.assertNotIn("/api/v1/orders/verify-coupon", out.result)
+        self.assertLess(len(out.result), 15_000)
         self.assertIn("https://api.easeinv.app", out.result)
         self.assertIn("statuscode", out.result)
         self.assertIn("messege", out.result)
+
+    async def test_rejects_unknown_section(self) -> None:
+        with self.assertRaisesRegex(ValueError, "Available: store, products"):
+            await self.tool(sections=["wishlist"])
 
     async def test_registered_on_mcp_server(self) -> None:
         server = MCPServer(name="test-api-docs")
