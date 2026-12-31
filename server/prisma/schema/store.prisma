@@ -64,6 +64,7 @@ model Store {
   reviewTokens       ReviewToken[]
   webStore           WebStore?
   webBuilderSession  WebBuilderSession?
+  jobs               Job[]
 
   @@index([ownerId])
   @@map("stores")

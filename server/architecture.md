@@ -79,6 +79,7 @@ Mounted via `src/routes/worker/index.ts` for machine-to-machine worker integrati
   - `/store-keys` (`src/routes/worker/storeKey.routes.ts`):
     - `POST /:storeId`: Creates a store-wide accessor key (`sk_store_*`) for the requested `environment` (`DEVELOPMENT` or `PRODUCTION`) with `rotationAt` set to `now + env.STORE_KEY_ROTATION_PERIOD` days if none exists for that `(storeId, environment)`, or returns the existing key (`200`) if already present.
     - `GET /:storeId?environment=DEVELOPMENT|PRODUCTION`: Fetches the store's accessor key for that environment (`404` if not created yet).
+  - `/jobs` (`src/routes/worker/job.routes.ts`): `POST /:jobId/start` (`retryCount`) marks a job as `RUNNING` when its worker picks it up, on the first attempt and on each retry. It keeps open questions open, and returns `409` for a job that ended or does not exist, which the worker then drops.
 
 ### Internal Application API (`/backend/api/v1`)
 Mounted via `src/routes/internal/index.ts` with origin-restricted credentialed CORS (`env.CORS_ORIGIN`).
@@ -111,7 +112,8 @@ Prisma uses multi-file schema organization connected to PostgreSQL:
 - **Sales & Customers:** `customer.prisma` (indexed on `[storeId, email]` for store-scoped OTP lookups; `source` enum `INTERNAL | EXTERNAL` distinguishing dashboard/billing-created customers from external storefront signups), `customerQuery.prisma`, `coupon.prisma`, `invoice.prisma`, `order.prisma`.
 - **Shipping & Fulfillment:**
   - `shipping.prisma`: `ShippingProfile` (store-scoped default/active profiles and fallback rate), `ShippingZone` (`PINCODE`, `CITY`, `STATE`, `COUNTRY`), `ShippingRule` (`FLAT`, `PRICE_BASED`, `WEIGHT_BASED`), and `ShippingProduct` (`shipping_products` join table linking products to specific shipping profiles).
-- **Web Builder:** `webBuilder.prisma`: `WebStore` (one per store; `storeKey` is the unique `store_<8 hex characters>` key generated when the row is created and used as the hostname label of the store; deployment checkpoints `isDeployed`, `deployedVersion`, `versionCount`, not written yet, `initializedAt`, and the preview state `previewStatus`, `previewUrl` and `previewJobId`), `WebBuilderSession` (one per store; `activeJobId` is the job lock, `contextLength` the running token total of the chat) and `WebBuilderMessage` (`USER` / `AGENT`; agent messages carry the job status, stage, tasks, questionnaire, answers and the token usage summed over the job's LLM calls). `Store.isWebStoreInitialized` is set once the init job succeeds.
+- **Jobs:** `job.prisma`: `Job`, one row per unit of work done by another service (see Jobs).
+- **Web Builder:** `webBuilder.prisma`: `WebStore` (one per store; `storeKey` is the unique `store_<8 hex characters>` key generated when the row is created and used as the hostname label of the store; deployment checkpoints `isDeployed`, `deployedVersion`, `versionCount`, not written yet, `initializedAt`, and the preview state `previewStatus`, `previewUrl` and `previewJobId`), `WebBuilderSession` (one per store; `activeJobId` is the job lock, `contextLength` the running token total of the chat) and `WebBuilderMessage` (`USER` / `AGENT`; both hold their own text; agent messages also carry the tasks, the token usage summed over the job's LLM calls, and the `jobId`) and `WebBuilderQuestionnaire` (questions and answers of a job). `Store.isWebStoreInitialized` is set once the init job succeeds.
 - **Engagement & Analytics:** `notification.prisma`, `webhook.prisma`, `stats.prisma` (pre-aggregated daily invoice, product, and customer statistics).
 
 ---
@@ -172,13 +174,23 @@ Active queues and consumers:
 - `calculateOrderBillItem` uses the variant price, or `calculatePrice` (the same tiers and unit groups as billing), and falls back to the MRP. A unit the product is not sold in returns `400`. The buying price is never used as a selling price.
 - Discounts come only from the coupon and tax from `StoreSettings.defaultTaxRate`. New orders are unpaid (`paidAmount` 0).
 
+### Jobs (`src/services/job.service.ts`)
+- **`Job` (`jobs`):** one row per unit of work done by another service, whatever its type: `type`, `status`, `payload`, `result`, `error`, `stage`, `retryCount`, `maxRetries` and `expiresAt`. The queue message is built from the row, and its consumer picks the worker by `type`.
+- **JSON fields:** the shapes of `payload`, `result` and `error` are defined in `job.schema.ts` and written through `job.converter.ts`. `error` is `{ code, message }` (`JobErrorCode`) for every type.
+- **Separate from `web_builder`:** the stages, conversations and context needed to resume a job are kept only in the database of `web_builder`.
+- **New job types:** add the value to `JobType`, its expiry and retry limit to `JOB_SETTINGS`, and its payload and result schemas.
+- **Lifecycle:** `createJob` → `startJob` (called through the worker API) → `finishJob`. Only active jobs can change, so late events cannot reopen a finished one.
+- **Expiry:** 24 hours for both web builder types. The worker checks it on every attempt, so it must outlast the 12-hour wait for answers.
+- **Stale jobs (`isJobStale`):** a running job without events for 2 hours, a waiting job 1 hour past its question deadline, or a queued job past its expiry.
+
 ### Web Builder Jobs (`src/services/webBuilder.service.ts`, `webBuilderEvent.service.ts`)
 - **Routes (`/web-builder/:storeId`, manager level and above):** `GET /` (state and the latest 20 messages), `GET /messages?cursor=` (the 20 messages before `cursor`; both return `nextCursor`, null on the oldest page), `POST /init`, `POST /messages`, `POST /jobs/:jobId/answers`, `POST /preview`, `DELETE /preview`.
-- **Single active job:** `submitJob` claims `WebBuilderSession.activeJobId` with a conditional update in the transaction that stores the user and agent messages; a second prompt gets `409`. The lock is released when the job ends or cannot be published.
-- **Init chaining:** a successful `WEB_BUILDER_STORE_INIT` job marks the store initialized and moves the same agent message to a new `WEB_BUILDER_STORE_DEVELOP` job, whose prompt is the user message that started the init.
+- **Data:** `WebBuilderMessage` holds what the user sees: the text, the agent's tasks and token usage, and the `jobId`. Status and stage come from the `Job`. When a job completes, its `result` gets a copy of the reply, tasks and tokens. Questions and answers are in `WebBuilderQuestionnaire`, one per job. `toWebBuilderMessageDto` joins them for the client.
+- **Single active job:** `submitJob` creates the job and claims `WebBuilderSession.activeJobId` with a conditional update in the transaction that stores the user and agent messages; a second prompt gets `409`. The lock is released when the job ends, cannot be published, or is deleted.
+- **Init chaining:** a successful `WEB_BUILDER_STORE_INIT` job marks the store initialized and creates a `WEB_BUILDER_STORE_DEVELOP` job with the same prompt. The agent message then points to the new job; the init job keeps its row.
 - **Results:** `handleWebBuilderEvent` persists each change, then emits it to managers, admins and owners. Events for finished jobs are ignored. `error_event` is only logged; a failed `end_event` is final. Each `usage_event` (one LLM call) increments the message token counts and the session `contextLength` in one transaction. It is not emitted by itself: each `web-builder:messages` payload and `GET /` carry the current `contextLength`, and each message its `totalTokens`. Tool calls and raw errors are never sent to the client.
 - **Questions:** answers are accepted once, while the questionnaire is open, and forwarded to the worker.
-- **Stale jobs:** a job without events for 2 hours, or 1 hour past its question deadline, is failed on the next read or submission.
+- **Stale jobs:** failed on the next read or submission.
 
 ### Web Store Preview (`src/services/webStorePreview.service.ts`)
 - **Trigger:** a completed `WEB_BUILDER_STORE_DEVELOP` job calls `startWebStorePreview`, which sets the preview to `STARTING` and queues a `WEB_STORE_PREVIEW` job, so the preview is rebuilt from the latest draft. If the job cannot be queued, the preview becomes `FAILED`; the web builder job stays completed.

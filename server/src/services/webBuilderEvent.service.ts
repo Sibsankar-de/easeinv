@@ -1,12 +1,8 @@
-import { randomUUID } from "crypto";
-import {
-  Prisma,
-  WebBuilderJobType,
-  WebBuilderMessage,
-  WebBuilderMessageRole,
-  WebBuilderMessageStatus,
-} from "@prisma/client";
+import { JobStatus, JobType, Prisma } from "@prisma/client";
+import { webBuilderJobPayloadConverter } from "../converters/job.converter";
+import { webBuilderTasksConverter } from "../converters/webBuilder.converter";
 import { WebBuilderQuestion, WebBuilderTask } from "../dto/webBuilder.dto";
+import { JobErrorCode } from "../enums/job.enum";
 import {
   WebBuilderEventType,
   WebBuilderStage,
@@ -15,80 +11,66 @@ import {
 import { prisma } from "../lib/prisma";
 import { WebBuilderEvent } from "../schemas/webBuilder.schema";
 import { createModuleLogger } from "../utils/logger";
+import { ACTIVE_JOB_STATUSES, createJob, finishJob } from "./job.service";
 import {
-  ACTIVE_JOB_STATUSES,
+  completeWebBuilderJob,
   dispatchWebBuilderJob,
-  emitWebBuilderMessages,
-  finishWebBuilderJob,
+  emitWebBuilderJob,
+  failWebBuilderJob,
 } from "./webBuilder.service";
 import { startWebStorePreview } from "./webStorePreview.service";
 
 const log = createModuleLogger(import.meta.url);
 
-type ProgressEvent = Exclude<
-  WebBuilderEvent,
-  {
-    event_type:
-      | WebBuilderEventType.USAGE_EVENT
-      | WebBuilderEventType.END_EVENT
-      | WebBuilderEventType.ERROR_EVENT;
-  }
->;
-type UsageEvent = Extract<
-  WebBuilderEvent,
-  { event_type: WebBuilderEventType.USAGE_EVENT }
->;
-type MessageUpdate = Prisma.WebBuilderMessageUpdateManyMutationInput;
+const activeJobSelect = {
+  id: true,
+  storeId: true,
+  type: true,
+  status: true,
+  payload: true,
+  stage: true,
+  webBuilderMessage: { select: { tasks: true } },
+  questionnaire: { select: { id: true } },
+} satisfies Prisma.JobSelect;
 
-/** Maps an event to the message fields it changes; empty when nothing visible changed. */
+type ActiveJob = Prisma.JobGetPayload<{ select: typeof activeJobSelect }>;
+type EventOf<Type extends WebBuilderEventType> = Extract<
+  WebBuilderEvent,
+  { event_type: Type }
+>;
+type ProgressEvent = EventOf<
+  | WebBuilderEventType.TASK_EVENT
+  | WebBuilderEventType.ACTION_EVENT
+  | WebBuilderEventType.MESSAGE_EVENT
+>;
+
+interface ProgressUpdate {
+  job: Prisma.JobUpdateManyMutationInput;
+  message: Prisma.WebBuilderMessageUpdateInput;
+}
+
+/** Maps an event to the fields it changes; both are empty when nothing visible changed. */
 const buildProgressUpdate = (
-  message: WebBuilderMessage,
+  job: ActiveJob,
   event: ProgressEvent,
-): MessageUpdate => {
-  if (event.event_type === WebBuilderEventType.QUESTIONNAIRE_EVENT) {
-    // A redelivered event must not reopen questions that were already answered.
-    if (message.questionnaireId === event.questionnaire_id) return {};
-    const questions: WebBuilderQuestion[] = event.questions.map((q) => ({
-      id: q.question_id,
-      question: q.question,
-      options: q.options,
-      allowCustom: q.allow_custom,
-    }));
-    return {
-      status: WebBuilderMessageStatus.WAITING_FOR_ANSWER,
-      questionnaireId: event.questionnaire_id,
-      questions: questions as unknown as Prisma.InputJsonValue,
-      questionsExpiresAt: new Date(
-        event.timestamp.getTime() + event.timeout_seconds * 1000,
-      ),
-      answers: Prisma.DbNull,
-    };
-  }
-
-  const update: MessageUpdate = {};
-  if (message.status !== WebBuilderMessageStatus.RUNNING) {
-    update.status = WebBuilderMessageStatus.RUNNING;
-  }
+): ProgressUpdate => {
+  const update: ProgressUpdate = { job: {}, message: {} };
+  if (job.status !== JobStatus.RUNNING) update.job.status = JobStatus.RUNNING;
 
   if (event.event_type === WebBuilderEventType.TASK_EVENT) {
-    const tasks: WebBuilderTask[] = event.task_list.map(
-      ({ id, name, state }) => ({ id, name, state }),
-    );
-    if (message.stage !== WebBuilderStage.TASKS) {
-      update.stage = WebBuilderStage.TASKS;
+    const savedTasks = webBuilderTasksConverter(job.webBuilderMessage?.tasks);
+    if (job.stage !== WebBuilderStage.TASKS) {
+      update.job.stage = WebBuilderStage.TASKS;
     }
-    if (!isSameTasks(message.tasks as unknown as WebBuilderTask[], tasks)) {
-      update.tasks = tasks as unknown as Prisma.InputJsonValue;
+    if (!isSameTasks(savedTasks, event.task_list)) {
+      update.message.tasks = event.task_list;
     }
     return update;
   }
 
-  if (event.stage && message.stage !== event.stage) update.stage = event.stage;
-  if (
-    event.event_type === WebBuilderEventType.MESSAGE_EVENT &&
-    event.message !== message.content
-  ) {
-    update.content = event.message;
+  if (event.stage && job.stage !== event.stage) update.job.stage = event.stage;
+  if (event.event_type === WebBuilderEventType.MESSAGE_EVENT) {
+    update.message.content = event.message;
   }
   return update;
 };
@@ -102,29 +84,63 @@ const isSameTasks = (a: WebBuilderTask[], b: WebBuilderTask[]): boolean =>
       task.state === b[i].state,
   );
 
-/** Marks the store initialized and hands the same message over to the first develop job. */
-const continueWithDevelopJob = async (
-  message: WebBuilderMessage,
-  storeId: string,
-): Promise<void> => {
-  const initJobId = message.jobId as string;
-  const jobId = randomUUID();
+/** Saves the questions of a job. Returns false when nothing changed. */
+const openQuestionnaire = async (
+  job: ActiveJob,
+  event: EventOf<WebBuilderEventType.QUESTIONNAIRE_EVENT>,
+): Promise<boolean> => {
+  // A redelivered event must not reopen questions that were already answered.
+  if (job.questionnaire?.id === event.questionnaire_id) return false;
 
-  const result = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.webBuilderMessage.updateMany({
-      where: { jobId: initJobId, status: { in: ACTIVE_JOB_STATUSES } },
-      data: {
-        jobId,
-        jobType: WebBuilderJobType.WEB_BUILDER_STORE_DEVELOP,
-        status: WebBuilderMessageStatus.PENDING,
-        lastEventAt: new Date(),
-      },
+  const questions: WebBuilderQuestion[] = event.questions.map((q) => ({
+    id: q.question_id,
+    question: q.question,
+    options: q.options,
+    allowCustom: q.allow_custom,
+  }));
+  const data = {
+    id: event.questionnaire_id,
+    questions: questions as unknown as Prisma.InputJsonValue,
+    expiresAt: new Date(
+      event.timestamp.getTime() + event.timeout_seconds * 1000,
+    ),
+  };
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.job.updateMany({
+      where: { id: job.id, status: { in: ACTIVE_JOB_STATUSES } },
+      data: { status: JobStatus.WAITING, lastEventAt: new Date() },
     });
-    if (count === 0) return null;
+    if (count === 0) return false;
+    await tx.webBuilderQuestionnaire.upsert({
+      where: { jobId: job.id },
+      create: { ...data, jobId: job.id },
+      update: { ...data, answers: Prisma.DbNull },
+    });
+    return true;
+  });
+};
 
+/** Marks the store initialized and hands the same message over to the first develop job. */
+const continueWithDevelopJob = async (initJob: ActiveJob): Promise<void> => {
+  const { id: initJobId, storeId } = initJob;
+
+  const job = await prisma.$transaction(async (tx) => {
+    if (!(await finishJob(tx, initJobId, { status: JobStatus.COMPLETED })))
+      return null;
+
+    const developJob = await createJob(
+      tx,
+      storeId,
+      JobType.WEB_BUILDER_STORE_DEVELOP,
+      webBuilderJobPayloadConverter(initJob.payload),
+    );
+    await tx.webBuilderMessage.update({
+      where: { jobId: initJobId },
+      data: { jobId: developJob.id },
+    });
     await tx.webBuilderSession.update({
-      where: { id: message.sessionId },
-      data: { activeJobId: jobId },
+      where: { storeId },
+      data: { activeJobId: developJob.id },
     });
     await tx.store.update({
       where: { id: storeId },
@@ -134,33 +150,18 @@ const continueWithDevelopJob = async (
       where: { storeId },
       data: { initializedAt: new Date() },
     });
-    const { content: requirements } =
-      await tx.webBuilderMessage.findFirstOrThrow({
-        where: {
-          sessionId: message.sessionId,
-          role: WebBuilderMessageRole.USER,
-        },
-        orderBy: { createdAt: "desc" },
-        select: { content: true },
-      });
-    const updated = await tx.webBuilderMessage.findUniqueOrThrow({
-      where: { jobId },
-    });
-    return { updated, requirements };
+    return developJob;
   });
-  if (!result) return;
+  if (!job) return;
 
-  await emitWebBuilderMessages(storeId, [result.updated]);
-  await dispatchWebBuilderJob(
-    storeId,
-    jobId,
-    WebBuilderJobType.WEB_BUILDER_STORE_DEVELOP,
-    result.requirements,
-  );
+  await emitWebBuilderJob(storeId, job.id);
+  await dispatchWebBuilderJob(job);
 };
 
 /** Adds one LLM call to the message and session totals, even if the job already ended. */
-const recordTokenUsage = async (event: UsageEvent): Promise<void> => {
+const recordTokenUsage = async (
+  event: EventOf<WebBuilderEventType.USAGE_EVENT>,
+): Promise<void> => {
   const message = await prisma.webBuilderMessage.findUnique({
     where: { jobId: event.job_id },
     select: { id: true, sessionId: true },
@@ -174,12 +175,15 @@ const recordTokenUsage = async (event: UsageEvent): Promise<void> => {
         inputTokens: { increment: event.input_tokens },
         outputTokens: { increment: event.output_tokens },
         totalTokens: { increment: event.total_tokens },
-        lastEventAt: new Date(),
       },
     }),
     prisma.webBuilderSession.update({
       where: { id: message.sessionId },
       data: { contextLength: { increment: event.total_tokens } },
+    }),
+    prisma.job.update({
+      where: { id: event.job_id },
+      data: { lastEventAt: new Date() },
     }),
   ]);
 };
@@ -198,51 +202,64 @@ export const handleWebBuilderEvent = async (
   // end_event is final.
   if (event.event_type === WebBuilderEventType.ERROR_EVENT) {
     log.warn(`[Web Builder] Job ${jobId} reported an error: ${event.error}`);
-    await prisma.webBuilderMessage.updateMany({
-      where: { jobId, status: { in: ACTIVE_JOB_STATUSES } },
+    await prisma.job.updateMany({
+      where: { id: jobId, status: { in: ACTIVE_JOB_STATUSES } },
       data: { lastEventAt: new Date() },
     });
     return;
   }
 
-  const record = await prisma.webBuilderMessage.findFirst({
-    where: { jobId, status: { in: ACTIVE_JOB_STATUSES } },
-    include: { session: { select: { storeId: true } } },
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, status: { in: ACTIVE_JOB_STATUSES } },
+    select: activeJobSelect,
   });
-  if (!record) return;
-  const { session, ...message } = record;
+  if (!job) return;
+  const { storeId } = job;
 
   if (event.event_type === WebBuilderEventType.END_EVENT) {
     const isCompleted = event.status === WebBuilderTaskState.COMPLETED;
-    if (
-      isCompleted &&
-      message.jobType === WebBuilderJobType.WEB_BUILDER_STORE_INIT
-    ) {
-      await continueWithDevelopJob(message, session.storeId);
+    if (isCompleted && job.type === JobType.WEB_BUILDER_STORE_INIT) {
+      await continueWithDevelopJob(job);
       return;
     }
-    const finished = await finishWebBuilderJob(
-      jobId,
-      isCompleted
-        ? WebBuilderMessageStatus.COMPLETED
-        : WebBuilderMessageStatus.FAILED,
-      isCompleted ? null : event.message,
-    );
-    if (!finished) return;
-    await emitWebBuilderMessages(session.storeId, [finished]);
-    if (isCompleted) await startWebStorePreview(session.storeId);
+    if (!isCompleted) {
+      await failWebBuilderJob(
+        storeId,
+        jobId,
+        JobErrorCode.WORKER_FAILED,
+        event.message,
+      );
+      return;
+    }
+    if (await completeWebBuilderJob(storeId, jobId)) {
+      await startWebStorePreview(storeId);
+    }
     return;
   }
 
-  const update = buildProgressUpdate(message, event);
-  const { count } = await prisma.webBuilderMessage.updateMany({
-    where: { jobId, status: { in: ACTIVE_JOB_STATUSES } },
-    data: { ...update, lastEventAt: new Date() },
-  });
-  if (count === 0 || Object.keys(update).length === 0) return;
+  if (event.event_type === WebBuilderEventType.QUESTIONNAIRE_EVENT) {
+    if (await openQuestionnaire(job, event)) {
+      await emitWebBuilderJob(storeId, jobId);
+    }
+    return;
+  }
 
-  const updated = await prisma.webBuilderMessage.findUnique({
-    where: { jobId },
+  const update = buildProgressUpdate(job, event);
+  const hasMessageUpdate = Object.keys(update.message).length > 0;
+  const isVisible = hasMessageUpdate || Object.keys(update.job).length > 0;
+  const isUpdated = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.job.updateMany({
+      where: { id: jobId, status: { in: ACTIVE_JOB_STATUSES } },
+      data: { ...update.job, lastEventAt: new Date() },
+    });
+    if (count === 0) return false;
+    if (hasMessageUpdate) {
+      await tx.webBuilderMessage.update({
+        where: { jobId },
+        data: update.message,
+      });
+    }
+    return true;
   });
-  if (updated) await emitWebBuilderMessages(session.storeId, [updated]);
+  if (isUpdated && isVisible) await emitWebBuilderJob(storeId, jobId);
 };

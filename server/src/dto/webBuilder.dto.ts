@@ -1,11 +1,12 @@
 import {
-  WebBuilderJobType,
-  WebBuilderMessage,
+  JobStatus,
+  JobType,
+  Prisma,
   WebBuilderMessageRole,
-  WebBuilderMessageStatus,
   WebStore,
   WebStorePreviewStatus,
 } from "@prisma/client";
+import { webBuilderTasksConverter } from "../converters/webBuilder.converter";
 import { WebBuilderTaskState } from "../enums/webBuilder.enum";
 
 export interface WebBuilderTask {
@@ -26,13 +27,39 @@ export interface WebBuilderAnswer {
   answer: string;
 }
 
+export const webBuilderMessageSelect = {
+  id: true,
+  role: true,
+  content: true,
+  tasks: true,
+  totalTokens: true,
+  createdAt: true,
+  updatedAt: true,
+  job: {
+    select: {
+      id: true,
+      type: true,
+      status: true,
+      stage: true,
+      updatedAt: true,
+      questionnaire: {
+        select: { id: true, questions: true, expiresAt: true, answers: true },
+      },
+    },
+  },
+} satisfies Prisma.WebBuilderMessageSelect;
+
+export type WebBuilderMessageWithJob = Prisma.WebBuilderMessageGetPayload<{
+  select: typeof webBuilderMessageSelect;
+}>;
+
 export interface WebBuilderMessageDto {
   id: string;
   role: WebBuilderMessageRole;
   content: string;
-  status: WebBuilderMessageStatus;
+  status: JobStatus;
   jobId: string | null;
-  jobType: WebBuilderJobType | null;
+  jobType: JobType | null;
   stage: string | null;
   tasks: WebBuilderTask[];
   totalTokens: number;
@@ -67,7 +94,7 @@ export interface WebBuilderStateDto extends WebBuilderMessagePageDto {
 
 export interface WebBuilderJobDto {
   jobId: string;
-  status: WebBuilderMessageStatus;
+  status: JobStatus;
   messages: WebBuilderMessageDto[];
 }
 
@@ -79,26 +106,30 @@ export const toWebStorePreviewDto = (
   updatedAt: webStore.updatedAt,
 });
 
-export const toWebBuilderMessageDto = (
-  message: WebBuilderMessage,
-): WebBuilderMessageDto => ({
+export const toWebBuilderMessageDto = ({
+  job,
+  ...message
+}: WebBuilderMessageWithJob): WebBuilderMessageDto => ({
   id: message.id,
   role: message.role,
   content: message.content,
-  status: message.status,
-  jobId: message.jobId,
-  jobType: message.jobType,
-  stage: message.stage,
-  tasks: message.tasks as unknown as WebBuilderTask[],
+  status: job?.status ?? JobStatus.COMPLETED,
+  jobId: job?.id ?? null,
+  jobType: job?.type ?? null,
+  stage: job?.stage ?? null,
+  tasks: webBuilderTasksConverter(message.tasks),
   totalTokens: message.totalTokens,
-  questionnaire: message.questionnaireId
+  questionnaire: job?.questionnaire
     ? {
-        id: message.questionnaireId,
-        questions: message.questions as unknown as WebBuilderQuestion[],
-        expiresAt: message.questionsExpiresAt,
-        answers: message.answers as unknown as WebBuilderAnswer[] | null,
+        id: job.questionnaire.id,
+        questions: job.questionnaire
+          .questions as unknown as WebBuilderQuestion[],
+        expiresAt: job.questionnaire.expiresAt,
+        answers: job.questionnaire.answers as unknown as
+          | WebBuilderAnswer[]
+          | null,
       }
     : null,
   createdAt: message.createdAt,
-  updatedAt: message.updatedAt,
+  updatedAt: job?.updatedAt ?? message.updatedAt,
 });

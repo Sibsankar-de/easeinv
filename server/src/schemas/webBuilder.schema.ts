@@ -42,19 +42,21 @@ export const submitWebBuilderAnswersSchema = z.object({
     .min(1, "Please answer every question"),
 });
 
+export const webBuilderTasksSchema = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    state: z.enum(WebBuilderTaskState),
+  }),
+);
+
 const eventBase = { job_id: z.uuid() };
 
 export const webBuilderEventSchema = z.discriminatedUnion("event_type", [
   z.object({
     ...eventBase,
     event_type: z.literal(WebBuilderEventType.TASK_EVENT),
-    task_list: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        state: z.enum(WebBuilderTaskState),
-      }),
-    ),
+    task_list: webBuilderTasksSchema,
   }),
   z.object({
     ...eventBase,

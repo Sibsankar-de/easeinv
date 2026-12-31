@@ -1,0 +1,47 @@
+enum JobType {
+  WEB_BUILDER_STORE_INIT
+  WEB_BUILDER_STORE_DEVELOP
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+}
+
+/// Work done by another service. The queue message carries its ID, type and payload.
+model Job {
+  id      String    @id @default(uuid()) @db.Uuid
+  storeId String    @db.Uuid
+  type    JobType
+  status  JobStatus @default(PENDING)
+
+  /// Their shapes are defined in job.schema.ts and depend on the type.
+  payload Json
+  result  Json?
+  error   Json?
+
+  stage String?
+
+  /// Retries used so far, reported by the worker when it starts an attempt.
+  retryCount  Int      @default(0)
+  maxRetries  Int
+  /// Workers do not start an attempt after this time.
+  expiresAt   DateTime
+  lastEventAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  store             Store                    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  webBuilderMessage WebBuilderMessage?
+  webBuilderSession WebBuilderSession?
+  questionnaire     WebBuilderQuestionnaire?
+
+  @@index([storeId, createdAt])
+  @@index([type, status])
+  @@map("jobs")
+}
